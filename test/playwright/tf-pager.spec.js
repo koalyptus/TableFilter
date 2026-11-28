@@ -9,6 +9,7 @@
 // results-per-page select (#925) and the Paging bridge (#926) are
 // separate tickets. Fails CI on regression.
 const { test, expect } = require('@playwright/test');
+const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-pager.js';
@@ -1099,4 +1100,80 @@ test('disabled can be removed again', async ({ page }) => {
 
     expect(result.on).toBe(4);
     expect(result.off).toBe(0);
+});
+
+// #934 gate: scans the named landmark, both button-name paths, the select
+// and input selectors, and the disabled/buttonless states.
+test('passes a scoped axe scan', async ({ page }, testInfo) => {
+    test.setTimeout(60000);
+    await page.goto(FIXTURE);
+
+    const mounted = await page.evaluate(async (component) => {
+        await import(component);
+        const scope = document.createElement('div');
+        scope.id = 'tf-pager-scope';
+        document.body.appendChild(scope);
+
+        const pages = [1, 2, 3].map((n) => ({
+            text: String(n), value: String(n - 1)
+        }));
+
+        const labelled = document.createElement('tf-pager');
+        labelled.setAttribute('accessible-label', 'Labelled table pages');
+        labelled.setAttribute('accessible-first-label', 'First page');
+        labelled.setAttribute('accessible-prev-label', 'Previous page');
+        labelled.setAttribute('accessible-next-label', 'Next page');
+        labelled.setAttribute('accessible-last-label', 'Last page');
+        labelled.setAttribute('page', '2');
+        labelled.setAttribute('total-pages', '3');
+        labelled.setPages(pages);
+        scope.appendChild(labelled);
+
+        const textNamed = document.createElement('tf-pager');
+        textNamed.setAttribute('accessible-label', 'Text-named table pages');
+        textNamed.setAttribute('first-text', 'First');
+        textNamed.setAttribute('prev-text', 'Previous');
+        textNamed.setAttribute('next-text', 'Next');
+        textNamed.setAttribute('last-text', 'Last');
+        textNamed.setAttribute('page', '1');
+        textNamed.setAttribute('total-pages', '3');
+        textNamed.setPages(pages);
+        scope.appendChild(textNamed);
+
+        const input = document.createElement('tf-pager');
+        input.setAttribute('accessible-label', 'Table pages with input');
+        input.setAttribute('selector-type', 'input');
+        input.setAttribute('accessible-selector-label', 'Go to page');
+        input.setAttribute('page', '3');
+        input.setAttribute('total-pages', '3');
+        input.setAttribute('buttons', 'false');
+        input.setPages(pages);
+        scope.appendChild(input);
+
+        const disabled = document.createElement('tf-pager');
+        disabled.setAttribute('accessible-label', 'Disabled table pages');
+        disabled.setAttribute('accessible-first-label', 'First page');
+        disabled.setAttribute('accessible-prev-label', 'Previous page');
+        disabled.setAttribute('accessible-next-label', 'Next page');
+        disabled.setAttribute('accessible-last-label', 'Last page');
+        disabled.setAttribute('page', '1');
+        disabled.setAttribute('total-pages', '3');
+        disabled.setAttribute('disabled', '');
+        disabled.setPages(pages);
+        scope.appendChild(disabled);
+
+        return Array.from(scope.querySelectorAll('tf-pager'))
+            .filter((pager) => pager.shadowRoot).length;
+    }, COMPONENT);
+
+    expect(mounted).toBe(4);
+
+    const violations = await scanAccessibility(
+        page, testInfo, 'tf-pager',
+        { include: '#tf-pager-scope' }
+    );
+
+    expect(
+        violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)
+    ).toEqual([]);
 });
