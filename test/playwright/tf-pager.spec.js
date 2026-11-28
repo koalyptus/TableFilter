@@ -1102,13 +1102,13 @@ test('disabled can be removed again', async ({ page }) => {
     expect(result.off).toBe(0);
 });
 
-// #934 gate: scoped scan over the named landmark, both button-name paths,
-// the select and input selectors, and the disabled/buttonless states.
+// #934 gate: scans the named landmark, both button-name paths, the select
+// and input selectors, and the disabled/buttonless states.
 test('passes a scoped axe scan', async ({ page }, testInfo) => {
     test.setTimeout(60000);
     await page.goto(FIXTURE);
 
-    await page.evaluate(async (component) => {
+    const mounted = await page.evaluate(async (component) => {
         await import(component);
         const scope = document.createElement('div');
         scope.id = 'tf-pager-scope';
@@ -1161,7 +1161,12 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
         disabled.setAttribute('disabled', '');
         disabled.setPages(pages);
         scope.appendChild(disabled);
+
+        return Array.from(scope.querySelectorAll('tf-pager'))
+            .filter((pager) => pager.shadowRoot).length;
     }, COMPONENT);
+
+    expect(mounted).toBe(4);
 
     const violations = await scanAccessibility(
         page, testInfo, 'tf-pager',
