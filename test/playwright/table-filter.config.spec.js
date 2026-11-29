@@ -4,7 +4,7 @@
 // valueless attributes enabling their flag, and HTML presentation
 // attributes staying out of the engine config. Fails CI on regression.
 
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/table-filter.js';
@@ -196,6 +196,21 @@ test('invalid config JSON warns and still inits on defaults', async ({
     expect(result.watermark).toBe('');
     expect(warnings.join('\n')).toContain('<table-filter>');
 });
+
+test('valid JSON that is not an object warns and inits on defaults',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        const warnings = [];
+        page.on('console', (msg) => {
+            if (msg.type() === 'warning') {
+                warnings.push(msg.text());
+            }
+        });
+        const result = await mount(page, ' config="[1,2]"');
+        expect(result.initialized).toBe(true);
+        expect(result.watermark).toBe('');
+        expect(warnings.join('\n')).toContain('config attribute must');
+    });
 
 // Styling configurability lives in the core engine, not only in the
 // features (#993): the loader keys (base_path, themes) and the core

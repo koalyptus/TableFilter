@@ -5,6 +5,8 @@ report
 test-results
 playwright-report
 playwright/.cache
+.nyc_output/
+coverage/
 .grunt
 
 # Build output (#1020). The Vite bundles and the staged UMD copy are

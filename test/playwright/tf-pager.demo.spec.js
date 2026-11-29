@@ -12,7 +12,7 @@
 // registration and falls back to legacy markup; and the pager bridge only
 // uses the element when `enable_icons` is off and no `btn_*_page_html` is
 // configured (src/modules/paging.js, TODO #965). Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/tf-pager.html';
 

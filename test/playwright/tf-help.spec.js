@@ -3,7 +3,7 @@
 // `part` hooks and stays free of classes and presentational CSS. A
 // slotted trigger control is the control; with no slotted control the
 // element renders its own button. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
@@ -164,6 +164,30 @@ test('the close control closes the dialog', async ({ page }) => {
     expect(result.open).toBe(false);
     expect(result.attr).toBe(false);
     expect(result.expanded).toBe('false');
+});
+
+test('a slotted close control dismisses the dialog', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-help');
+        el.innerHTML = '<button type="button" class="close" ' +
+            'slot="instructions">Dismiss</button>';
+        document.body.appendChild(el);
+        el.setOpen(true);
+        el.querySelector('.close').dispatchEvent(new MouseEvent('click', {
+            bubbles: true, composed: true
+        }));
+        const state = {
+            open: el.shadowRoot.querySelector('[part="dialog"]').open,
+            attr: el.hasAttribute('open')
+        };
+        el.remove();
+        return state;
+    }, COMPONENT);
+
+    expect(result).toEqual({ open: false, attr: false });
 });
 
 test('the open attribute drives the dialog state', async ({ page }) => {
@@ -509,6 +533,26 @@ test('removing the element closes an open dialog', async ({ page }) => {
 
     expect(result.opened).toBe(true);
     expect(result.closed).toBe(false);
+});
+
+test('tolerates a shadow root without the trigger', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const error = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-help');
+        document.body.appendChild(el);
+        el._trigger = null;
+        try {
+            el._update();
+            el._syncLayout();
+            return null;
+        } catch (err) {
+            return err.message;
+        }
+    }, COMPONENT);
+
+    expect(error).toBeNull();
 });
 
 test('remove and re-append while open keeps the dialog open',
@@ -941,14 +985,28 @@ test('setLabel, setDialogLabel and setInstructionsText set their attributes',
             el.setInstructionsText('Use the operators');
             const instructed = el.getAttribute('instructions-text');
 
+            el.setLabel(null);
+            el.setDialogLabel(null);
+            el.setInstructionsText(null);
+            el.setText(null);
+            const cleared = {
+                labelled: el.getAttribute('accessible-label'),
+                named: el.getAttribute('accessible-dialog-label'),
+                instructed: el.getAttribute('instructions-text'),
+                text: el.getAttribute('trigger-text')
+            };
+
             el.remove();
-            return { labelled, named, instructed };
+            return { labelled, named, instructed, cleared };
         }, COMPONENT);
 
         expect(result).toEqual({
             labelled: 'Help',
             named: 'Filter instructions',
-            instructed: 'Use the operators'
+            instructed: 'Use the operators',
+            cleared: {
+                labelled: '', named: '', instructed: '', text: ''
+            }
         });
     });
 

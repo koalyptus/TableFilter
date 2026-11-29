@@ -8,7 +8,7 @@
 // invented classes and no baked-in presentational CSS. The
 // results-per-page select (#925) and the Paging bridge (#926) are
 // separate tickets. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
@@ -224,11 +224,16 @@ test('setLabel() updates the landmark name', async ({ page }) => {
         const el = document.createElement('tf-pager');
         document.body.appendChild(el);
         el.setLabel('Pages');
-        return el.shadowRoot.querySelector('nav')
+        const label = el.shadowRoot.querySelector('nav')
             .getAttribute('aria-label');
+        el.setLabel(null);
+        const cleared = el.shadowRoot.querySelector('nav')
+            .getAttribute('aria-label');
+        return { label, cleared };
     }, COMPONENT);
 
-    expect(result).toBe('Pages');
+    expect(result.label).toBe('Pages');
+    expect(result.cleared).toBeNull();
 });
 
 test('exposes ::part() styling hooks for theming', async ({ page }) => {
@@ -255,6 +260,25 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
 
     expect(result.display).toBe('flex');
     expect(result.color).toBe('rgb(1, 2, 3)');
+});
+
+test('tolerates a shadow root without the nav part', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const error = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-pager');
+        document.body.appendChild(el);
+        el._nav = null;
+        try {
+            el._update();
+            return null;
+        } catch (err) {
+            return err.message;
+        }
+    }, COMPONENT);
+
+    expect(error).toBeNull();
 });
 
 test('disabled attribute is reflected onto every button',

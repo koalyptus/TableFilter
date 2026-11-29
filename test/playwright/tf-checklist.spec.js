@@ -6,7 +6,7 @@
 // clicks dispatch open-change. Per the theming model (--tf-* custom
 // properties + ::part()), it ships structure and hooks only: no invented
 // classes and no baked-in presentational CSS. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
@@ -279,8 +279,15 @@ test('setLabel() and setListboxLabel() set and clear the names',
                 listbox: listbox.getAttribute('aria-label'),
                 labelledby: listbox.getAttribute('aria-labelledby')
             };
+            el.setLabel(null);
+            el.setListboxLabel(null);
+            const nulled = {
+                trigger: trigger.getAttribute('aria-label'),
+                listbox: listbox.getAttribute('aria-label'),
+                labelledby: listbox.getAttribute('aria-labelledby')
+            };
 
-            return { set, cleared };
+            return { set, cleared, nulled };
         }, COMPONENT);
 
         expect(result.set).toEqual({
@@ -293,6 +300,7 @@ test('setLabel() and setListboxLabel() set and clear the names',
             listbox: null,
             labelledby: 'trigger'
         });
+        expect(result.nulled).toEqual(result.cleared);
     });
 
 test('projects markup through the trigger slot', async ({ page }) => {
@@ -421,14 +429,21 @@ test('setText() updates the trigger text', async ({ page }) => {
         document.body.appendChild(el);
         el.setText('Category');
         const textEl = el.shadowRoot.querySelector('[part="trigger-text"]');
-        return {
+        const set = {
             text: textEl.textContent,
             attribute: el.getAttribute('trigger-text')
         };
+        el.setText(null);
+        const nulled = {
+            text: textEl.textContent,
+            attribute: el.getAttribute('trigger-text')
+        };
+        return { set, nulled };
     }, COMPONENT);
 
-    expect(result.text).toBe('Category');
-    expect(result.attribute).toBe('Category');
+    expect(result.set.text).toBe('Category');
+    expect(result.set.attribute).toBe('Category');
+    expect(result.nulled).toEqual({ text: '', attribute: '' });
 });
 
 test('disables the trigger while disabled is set', async ({ page }) => {
@@ -751,6 +766,33 @@ test('ignores clicks on disabled options', async ({ page }) => {
     });
 });
 
+test('ignores invalid clicks and missing render targets', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-checklist');
+        document.body.appendChild(el);
+        el.setOptions(['a']);
+        let error = null;
+        try {
+            el._onOptionClick({ target: null });
+            el._onOptionClick({ target: document.createElement('div') });
+            el._applySelection(
+                { value: 'x', text: 'x', disabled: false }, 99, true);
+            el._trigger = null;
+            el._update();
+        } catch (err) {
+            error = err.message;
+        }
+        const values = el.getSelectedValues();
+        el.remove();
+        return { error, values };
+    }, COMPONENT);
+
+    expect(result).toEqual({ error: null, values: [] });
+});
+
 test('setSelectedValues() selects by value without dispatching',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -778,7 +820,16 @@ test('setSelectedValues() selects by value without dispatching',
                 values: el.getSelectedValues()
             };
 
-            return { selected, values, cleared, changes };
+            el.setSelectedValues(null);
+            const nulled = el.getSelectedValues();
+            el.setOptions([{ value: 'd', text: 'D', disabled: true }]);
+            el.setSelectedValues(['d']);
+            const disabledPart = el.shadowRoot
+                .querySelector('[part~="option"]').getAttribute('part');
+
+            return {
+                selected, values, cleared, changes, nulled, disabledPart
+            };
         }, COMPONENT);
 
         expect(result.selected).toEqual(['true', 'false', 'true']);
@@ -788,6 +839,9 @@ test('setSelectedValues() selects by value without dispatching',
             values: []
         });
         expect(result.changes).toBe(0);
+        expect(result.nulled).toEqual([]);
+        expect(result.disabledPart).toBe(
+            'option option-selected option-disabled');
     });
 
 test('setOptions() replaces the list and clears the selection',
@@ -804,10 +858,9 @@ test('setOptions() replaces the list and clears the selection',
             el.addEventListener('selection-change', () => { changes++; });
 
             el.setOptions(['c', { value: 'd', text: 'D' }]);
-            const options = Array.from(
-                el.shadowRoot.querySelector('[part="listbox"]').children);
-
-            return {
+            const listbox = el.shadowRoot.querySelector('[part="listbox"]');
+            const options = Array.from(listbox.children);
+            const set = {
                 count: options.length,
                 texts: options.map(
                     (o) => o.querySelector('[part="option-text"]').textContent),
@@ -816,15 +869,25 @@ test('setOptions() replaces the list and clears the selection',
                 values: el.getSelectedValues(),
                 changes
             };
+
+            el.setOptions(null);
+            const nullCount = listbox.children.length;
+            el.setOptions([null, 'ok']);
+            const nullTexts = Array.from(listbox.children).map(
+                (o) => o.querySelector('[part="option-text"]').textContent);
+
+            return { set, nullCount, nullTexts };
         }, COMPONENT);
 
-        expect(result).toEqual({
+        expect(result.set).toEqual({
             count: 2,
             texts: ['c', 'D'],
             selected: ['false', 'false'],
             values: [],
             changes: 0
         });
+        expect(result.nullCount).toBe(0);
+        expect(result.nullTexts).toEqual(['', 'ok']);
     });
 
 test('renders option text as text content', async ({ page }) => {

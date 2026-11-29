@@ -5,7 +5,7 @@
 // (--tf-* custom properties + ::part()), it ships structure and hooks
 // only: no invented classes and no baked-in presentational CSS. The
 // StatusBar bridge (#907) is a separate ticket. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-status.js';

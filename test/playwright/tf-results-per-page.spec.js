@@ -7,7 +7,7 @@
 // custom properties + ::part()), it ships structure and hooks only: no
 // invented classes and no baked-in presentational CSS. Fails CI on
 // regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
@@ -344,16 +344,28 @@ test('setText() and setPageLength() update the element', async ({ page }) => {
         el.setPageLength(50);
         const sr = el.shadowRoot;
         const select = sr.querySelector('[part="results-select"]');
-        return {
+        const set = {
             text: sr.querySelector('[part="results-text"]').textContent,
             selectedIndex: select.selectedIndex,
             value: select.value
         };
+        el.setText(null);
+        el.setLabel(null);
+        el.setPageLength(null);
+        const cleared = {
+            text: el.getAttribute('results-text'),
+            label: el.getAttribute('accessible-label'),
+            pageLength: el.getAttribute('page-length')
+        };
+        return { set, cleared };
     }, COMPONENT);
 
-    expect(result.text).toBe('Rows per page');
-    expect(result.selectedIndex).toBe(2);
-    expect(result.value).toBe('50');
+    expect(result.set.text).toBe('Rows per page');
+    expect(result.set.selectedIndex).toBe(2);
+    expect(result.set.value).toBe('50');
+    expect(result.cleared).toEqual({
+        text: '', label: '', pageLength: '10'
+    });
 });
 
 test('dispatches page-length-change across the shadow boundary',

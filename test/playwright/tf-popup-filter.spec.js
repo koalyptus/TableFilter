@@ -2,7 +2,7 @@
 // trigger and a non-modal dialog popup through `part` hooks, projects the
 // filter content and the trigger control, and manages focus and Escape.
 // Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
