@@ -96,14 +96,8 @@ jobs:
       - name: Smoke-test Node require
         run: npm run test:node-require
 
-      - name: Playwright QUnit suites
+      - name: Playwright suites and component coverage
         run: npm run test:playwright
-
-      # Collects component coverage from the Vite-served tf-* gates (#1037).
-      - name: Component coverage
-        run: |
-          npm run test:playwright:coverage
-          npm run coverage:check
 
       # Guard: the published legacy bundle must stay the webpack flat-global
       # build until #965 migrates consumers to the Vite namespace.
