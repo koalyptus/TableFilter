@@ -42,13 +42,7 @@ jobs:
       - name: Check committed legacy bundle version
         run: node scripts/check-bundle-version.js
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 8.9.4
-
-      # Legacy PhantomJS gate retired: it lacks Intl, so qunit:all can
-      # no longer validate the suites. This keeps its eslint +
-      # webpack + CSS signal; Playwright runs the suites below.
+      # Builds the legacy test bundles loaded by the Playwright QUnit suites.
       - name: Build test bundles
         run: npx grunt build-test
 
@@ -59,10 +53,6 @@ jobs:
 
       - name: Upload coverage
         run: npm run codecov
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
 
       # The published legacy bundle is the webpack build, so build it before
       # the suites run: the Playwright suites then validate the very artifact
