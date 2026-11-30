@@ -967,6 +967,35 @@ test('open-change fires on dialog backdrop dismissal',
         expect(result).toEqual([true, false]);
     });
 
+test('a close event delivered after reopening leaves the dialog open',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-help');
+            document.body.appendChild(el);
+            const dialog = el.shadowRoot.querySelector('[part="dialog"]');
+            const seen = [];
+            document.addEventListener('open-change', (event) => seen.push(
+                event.detail.open));
+
+            el.setOpen(true);
+            dialog.dispatchEvent(new Event('close'));
+            const state = {
+                open: dialog.open,
+                attr: el.hasAttribute('open'),
+                seen
+            };
+            el.remove();
+            return state;
+        }, COMPONENT);
+
+        expect(result).toEqual({
+            open: true, attr: true, seen: [true]
+        });
+    });
+
 test('setLabel, setDialogLabel and setInstructionsText set their attributes',
     async ({ page }) => {
         await page.goto(FIXTURE);
