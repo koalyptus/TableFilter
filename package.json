@@ -45,7 +45,7 @@
     "coverage:check": "nyc report --reporter=text-summary && nyc check-coverage --lines 100 --branches 100 --functions 100 --statements 100",
     "test:node-require": "node scripts/check-node-require.js",
     "test:vite-smoke": "playwright test test/playwright/vite-smoke.spec.js",
-    "codecov": "./node_modules/.bin/codecov",
+    "codecov": "codecov",
     "esdoc": "esdoc",
     "dist": "grunt",
     "build:all": "grunt build-all",

@@ -13,7 +13,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -74,14 +78,19 @@ jobs:
       - name: Build Vite bundles
         run: npm run build:vite
 
+      - name: Install Playwright system deps
+        if: runner.os == 'Linux'
+        run: npx playwright install-deps chromium
+
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       # Guard the staged Vite UMD artifact (#1023) before the QUnit suites
       # run: a build that silently emits an empty file or loses the
       # flat-global shim must fail fast, and the artifact must actually
       # load as window.TableFilter in a browser.
       - name: Smoke-test Vite UMD bundle
+        shell: bash
         run: |
           set -euo pipefail
           bundle=dist/tablefilter/tablefilter.vite.js
@@ -102,10 +111,11 @@ jobs:
       # Guard: the published legacy bundle must stay the webpack flat-global
       # build until #965 migrates consumers to the Vite namespace.
       - name: Check legacy bundle is the webpack build
+        shell: bash
         run: grep -q webpackUniversalModuleDefinition dist/tablefilter/tablefilter.js
 
       - name: Upload deployment files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with:
           name: website-files
