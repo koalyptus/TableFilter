@@ -42,7 +42,6 @@
     "test": "grunt build-test && npm run test:qunit",
     "test:qunit": "playwright test test/playwright/qunit.all.spec.js",
     "test:playwright": "node scripts/run-playwright-coverage.js test && npm run coverage:check",
-    "test:playwright:coverage": "node scripts/run-playwright-coverage.js test test/playwright/tf-*.spec.js test/playwright/table-filter.*.spec.js",
     "coverage:check": "nyc report --reporter=text-summary && nyc check-coverage --lines 100 --branches 100 --functions 100 --statements 100",
     "test:node-require": "node scripts/check-node-require.js",
     "test:vite-smoke": "playwright test test/playwright/vite-smoke.spec.js",
