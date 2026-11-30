@@ -124,8 +124,7 @@ grunt test-only:test.html,test-sort.html
 ```
 
 to view the coverage report(s), open the `index.html` under the
-`report/coverage` folder or
-[online](https://codecov.io/gh/koalyptus/TableFilter).
+`report/coverage` folder.
 
 ## Demos
 Check out the online [examples](http://www.tablefilter.com/examples.html)
