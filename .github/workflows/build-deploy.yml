@@ -51,9 +51,6 @@ jobs:
       - name: Build demo pages
         run: npx grunt build-demos
 
-      - name: Upload coverage
-        run: npm run codecov
-
       # The published legacy bundle is the webpack build, so build it before
       # the suites run: the Playwright suites then validate the very artifact
       # that gets uploaded and synced to S3.
