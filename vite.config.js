@@ -197,8 +197,8 @@ const publishLegacyDist = () => ({
     }
 });
 
-module.exports = {
-    plugins: [
+module.exports = async () => {
+    const plugins = [
         replacePlaceholders(),
         flattenUmdGlobal(),
         publishLegacyDist(),
@@ -206,35 +206,44 @@ module.exports = {
         injectSortableTable(),
         serveDistRaw(),
         serveDemosIndex()
-    ],
-    build: {
-        lib: {
-            entry: path.join(__dirname, 'src/tablefilter.js'),
-            name: 'TableFilter',
-            formats: ['es', 'cjs', 'umd'],
-            fileName: (format) => {
-                switch (format) {
-                    case 'es':
-                        return 'tablefilter.esm.js';
-                    case 'cjs':
-                        return 'tablefilter.cjs.js';
-                    default:
-                        return 'tablefilter.umd.js';
-                }
-            }
-        },
-        rollupOptions: {
-            output: {
-                exports: 'named'
-            }
-        },
-        // Keep class names: the feature registry keys off `Class.name`
-        // (see instantiateFeatures), so mangling breaks every feature (#965).
-        minify: false,
-        emptyOutDir: false
-    },
-    server: {
-        host: '0.0.0.0',
-        port: 8080
+    ];
+
+    if (process.env.COVERAGE) {
+        const { default: istanbul } = await import('vite-plugin-istanbul');
+        plugins.push(istanbul({ include: ['src/components/*.js'] }));
     }
+
+    return {
+        plugins,
+        build: {
+            lib: {
+                entry: path.join(__dirname, 'src/tablefilter.js'),
+                name: 'TableFilter',
+                formats: ['es', 'cjs', 'umd'],
+                fileName: (format) => {
+                    switch (format) {
+                        case 'es':
+                            return 'tablefilter.esm.js';
+                        case 'cjs':
+                            return 'tablefilter.cjs.js';
+                        default:
+                            return 'tablefilter.umd.js';
+                    }
+                }
+            },
+            rollupOptions: {
+                output: {
+                    exports: 'named'
+                }
+            },
+            // The feature registry keys off `Class.name` in
+            // `instantiateFeatures` (#965).
+            minify: false,
+            emptyOutDir: false
+        },
+        server: {
+            host: '0.0.0.0',
+            port: 8080
+        }
+    };
 };

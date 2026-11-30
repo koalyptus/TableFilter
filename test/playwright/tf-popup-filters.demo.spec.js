@@ -9,7 +9,7 @@
 // both published bundles, so the page imports it, and a `type="module"`
 // script is deferred, so a bare tf.init() races the registration and falls
 // back to legacy markup. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/tf-popup-filters.html';
 

@@ -1,5 +1,5 @@
 // Component gates for the <tf-no-results> element.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-no-results.js';

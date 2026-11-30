@@ -12,7 +12,7 @@
 // registration and falls back to legacy markup; and the pager bridge only
 // uses the element when `enable_icons` is off and no `btn_*_page_html` is
 // configured (src/modules/paging.js, TODO #965). Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/tf-pager.html';
 
@@ -80,6 +80,18 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
 
         const before = host.getAttribute('page');
 
+        const loader = document.querySelector('tf-loader');
+        let loaderShown = getComputedStyle(loader).display !== 'none';
+        const loaderObserver = new MutationObserver(() => {
+            if (getComputedStyle(loader).display !== 'none') {
+                loaderShown = true;
+            }
+        });
+        loaderObserver.observe(loader, {
+            attributes: true,
+            attributeFilter: ['style', 'class', 'hidden']
+        });
+
         sr.querySelector('[part="next"]').click();
         const afterNext = host.getAttribute('page');
 
@@ -119,24 +131,19 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             '.pgInp:not(tf-pager)'
         ).length;
 
-        // Loader: a page change fires the before-action events, so the
-        // host is visible while the feature runs and hides again after
-        // closeDelay (250ms). Wait for the visible state instead of
-        // sampling a single point in that window.
-        const loaderShown = await new Promise((resolve) => {
-            const loader = document.querySelector('tf-loader');
+        // Records loader visibility from attribute changes during paging.
+        await new Promise((resolve) => {
             const deadline = performance.now() + 1000;
             const check = () => {
-                if (getComputedStyle(loader).display !== 'none') {
-                    resolve(true);
-                } else if (performance.now() > deadline) {
-                    resolve(false);
+                if (loaderShown || performance.now() > deadline) {
+                    resolve();
                 } else {
-                    requestAnimationFrame(check);
+                    setTimeout(check, 10);
                 }
             };
             check();
         });
+        loaderObserver.disconnect();
 
         return {
             selectorTag: slc.tagName,

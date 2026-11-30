@@ -5,7 +5,7 @@
 // structure and hooks only: no invented classes and no baked-in
 // presentational CSS. The ClearButton bridge (#912) is a separate
 // ticket. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-clear-button.js';
@@ -82,12 +82,19 @@ test('setLabel() and setText() update the button', async ({ page }) => {
         const label = button().getAttribute('aria-label');
         el.setText('Clear all');
         const text = button().textContent;
+        el.setLabel(null);
+        el.setText(null);
+        const cleared = {
+            label: button().getAttribute('aria-label'),
+            text: button().textContent
+        };
 
-        return { label, text };
+        return { label, text, cleared };
     }, COMPONENT);
 
     expect(result.label).toBe('Reset');
     expect(result.text).toBe('Clear all');
+    expect(result.cleared).toEqual({ label: null, text: '' });
 });
 
 test('exposes ::part() styling hooks for theming', async ({ page }) => {
@@ -132,4 +139,23 @@ test('disabled attribute is reflected onto the button', async ({ page }) => {
     expect(result.initial).toBe(false);
     expect(result.set).toBe(true);
     expect(result.removed).toBe(false);
+});
+
+test('tolerates a shadow root without the button part', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const error = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-clear-button');
+        document.body.appendChild(el);
+        el._button = null;
+        try {
+            el._update();
+            return null;
+        } catch (err) {
+            return err.message;
+        }
+    }, COMPONENT);
+
+    expect(error).toBeNull();
 });

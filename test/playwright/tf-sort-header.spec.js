@@ -6,7 +6,7 @@
 // `sort-direction` sets `aria-sort` on the surrounding `<th>`. The sort
 // extension bridge is tracked in #933. The parts are the styling surface
 // (TF-COMPONENTS-CONVENTIONS.md §5).
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
@@ -233,6 +233,13 @@ test('restores aria-sort when the header leaves a column',
                 second: otherTh.getAttribute('aria-sort')
             };
 
+            el._sortTarget = otherTh;
+            el._updateSortTarget();
+            const retargeted = {
+                first: th.getAttribute('aria-sort'),
+                second: otherTh.getAttribute('aria-sort')
+            };
+
             otherTh.appendChild(el);
             const moved = {
                 first: th.getAttribute('aria-sort'),
@@ -242,6 +249,7 @@ test('restores aria-sort when the header leaves a column',
             el.remove();
             return {
                 initial,
+                retargeted,
                 moved,
                 removed: {
                     first: th.getAttribute('aria-sort'),
@@ -252,6 +260,7 @@ test('restores aria-sort when the header leaves a column',
 
         expect(result).toEqual({
             initial: { first: 'ascending', second: 'descending' },
+            retargeted: { first: 'ascending', second: 'descending' },
             moved: { first: null, second: 'ascending' },
             removed: { first: null, second: 'descending' }
         });

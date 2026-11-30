@@ -3,7 +3,7 @@
 // TableFilter engine on it and init()s it, so a declarative
 // <table-filter> mounts and filters. Null/empty tables leave tf null
 // instead of throwing. Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/table-filter.js';

@@ -9,7 +9,7 @@
 // `type="module"` script is deferred, so a bare tf.init() races the
 // registration and falls back to legacy markup
 // (src/modules/checkList.js, TODO #965). Fails CI on regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/tf-checklist.html';
 

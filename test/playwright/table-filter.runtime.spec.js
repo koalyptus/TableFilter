@@ -3,7 +3,7 @@
 // configuration changes, a `for` target appearing, and rows arriving
 // in an empty table re-init the engine. Once initialised, table row
 // mutations are not observed; presentation attributes must not rebuild.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/table-filter.js';
@@ -198,4 +198,167 @@ test('disconnect stops observing host attributes', async ({ page }) => {
     });
     expect(result.tfAfterDisconnect).toBeNull();
     expect(result.tfAfterChange).toBeNull();
+});
+
+test('empty-table observers skip populated, detached and missing tables',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await mount(page, '');
+        const populated = await page.evaluate(() => {
+            const el = window.__tfEl;
+            el._observeEmptyTable();
+            return {
+                empty: el._emptyTableObserver,
+                host: el._hostObserver
+            };
+        });
+        expect(populated).toEqual({ empty: null, host: null });
+
+        const result = await page.evaluate(async ({ component }) => {
+            await import(component);
+            const el = document.createElement('table-filter');
+            el.innerHTML = '<table></table>';
+            document.body.appendChild(el);
+            await new Promise((resolve) => setTimeout(resolve));
+
+            const table = el.querySelector('table');
+            el._connected = false;
+            table.innerHTML = '<tbody><tr><th>City</th></tr></tbody>';
+            await new Promise((resolve) => setTimeout(resolve));
+            const disconnected = Boolean(el.tf);
+
+            el.table = null;
+            table.innerHTML = '';
+            table.innerHTML = '<tbody><tr><th>City</th></tr></tbody>';
+            await new Promise((resolve) => setTimeout(resolve));
+            const missingTable = Boolean(el.tf);
+
+            el.remove();
+            return { disconnected, missingTable };
+        }, { component: COMPONENT });
+        expect(result).toEqual({ disconnected: false, missingTable: false });
+    });
+
+test('host observer releases a missing table and re-inits on replacement',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        const result = await page.evaluate(async ({ component }) => {
+            await import(component);
+            const el = document.createElement('table-filter');
+            el.innerHTML = '<table></table>';
+            document.body.appendChild(el);
+            await new Promise((resolve) => setTimeout(resolve));
+
+            el._connected = false;
+            el.appendChild(document.createTextNode('x'));
+            await new Promise((resolve) => setTimeout(resolve));
+            const disconnected = Boolean(el._hostObserver);
+
+            el._connected = true;
+            el.appendChild(document.createTextNode('y'));
+            await new Promise((resolve) => setTimeout(resolve));
+            const connectedTable = Boolean(el._hostObserver);
+
+            el.table = null;
+            el.querySelector('table').remove();
+            await new Promise((resolve) => setTimeout(resolve));
+            const released = {
+                hostObserver: Boolean(el._hostObserver),
+                arrivalObserver: Boolean(el._tableArrivalObserver)
+            };
+
+            const replacement = document.createElement('table');
+            replacement.innerHTML = '<tbody><tr><th>City</th></tr>' +
+                '<tr><td>Sydney</td></tr></tbody>';
+            el.appendChild(replacement);
+            await new Promise((resolve) => setTimeout(resolve));
+            const initialized = Boolean(el.tf && el.tf.isInitialized());
+
+            el.remove();
+            return { disconnected, connectedTable, released, initialized };
+        }, { component: COMPONENT });
+
+        expect(result.disconnected).toBe(true);
+        expect(result.connectedTable).toBe(true);
+        expect(result.released).toEqual({
+            hostObserver: false, arrivalObserver: true
+        });
+        expect(result.initialized).toBe(true);
+    });
+
+test('arrival and attribute observers skip guarded states', async ({
+    page
+}) => {
+    await page.goto(FIXTURE);
+    const noObserver = await page.evaluate(async ({ component }) => {
+        await import(component);
+        const el = document.createElement('table-filter');
+        const saved = window.MutationObserver;
+        window.MutationObserver = undefined;
+        let error = null;
+        try {
+            el._observeTableArrival();
+        } catch (err) {
+            error = err.message;
+        }
+        window.MutationObserver = saved;
+        return { error, observer: el._tableArrivalObserver };
+    }, { component: COMPONENT });
+    expect(noObserver).toEqual({ error: null, observer: null });
+
+    const arrival = await page.evaluate(async ({ component }) => {
+        await import(component);
+        const el = document.createElement('table-filter');
+        el.setAttribute('for', 'late-arrival-guard');
+        document.body.appendChild(el);
+        await new Promise((resolve) => setTimeout(resolve));
+
+        document.body.appendChild(document.createElement('span'));
+        await new Promise((resolve) => setTimeout(resolve));
+        const unresolved = Boolean(el._tableArrivalObserver);
+
+        el._connected = false;
+        const table = document.createElement('table');
+        table.id = 'late-arrival-guard';
+        table.innerHTML = '<tbody><tr><th>City</th></tr>' +
+            '<tr><td>Sydney</td></tr></tbody>';
+        document.body.appendChild(table);
+        await new Promise((resolve) => setTimeout(resolve));
+        const state = {
+            hasTf: Boolean(el.tf),
+            observer: Boolean(el._tableArrivalObserver)
+        };
+
+        el.remove();
+        table.remove();
+        return { unresolved, state };
+    }, { component: COMPONENT });
+    expect(arrival.unresolved).toBe(true);
+    expect(arrival.state).toEqual({ hasTf: false, observer: true });
+
+    const attributes = await page.evaluate(async ({ component }) => {
+        await import(component);
+        const el = document.createElement('table-filter');
+        el.innerHTML = '<table><tbody><tr><th>City</th></tr>' +
+            '<tr><td>Sydney</td></tr></tbody></table>';
+        document.body.appendChild(el);
+        const first = el.tf;
+
+        el._observeAttributes();
+        const reentrant = Boolean(el._attrObserver);
+        el.setAttribute('watermark', 'After');
+        await new Promise((resolve) => setTimeout(resolve));
+        const rebuilt = el.tf !== first;
+
+        el._connected = false;
+        el.setAttribute('watermark', 'Ignored');
+        await new Promise((resolve) => setTimeout(resolve));
+        const watermark = el.tf.watermark;
+
+        el.remove();
+        return { reentrant, rebuilt, watermark };
+    }, { component: COMPONENT });
+    expect(attributes).toEqual({
+        reentrant: true, rebuilt: true, watermark: 'After'
+    });
 });

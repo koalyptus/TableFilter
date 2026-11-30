@@ -13,7 +13,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,13 +42,7 @@ jobs:
       - name: Check committed legacy bundle version
         run: node scripts/check-bundle-version.js
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 8.9.4
-
-      # Legacy PhantomJS gate retired: it lacks Intl, so qunit:all can
-      # no longer validate the suites. This keeps its eslint +
-      # webpack + CSS signal; Playwright runs the suites below.
+      # Builds the legacy test bundles loaded by the Playwright QUnit suites.
       - name: Build test bundles
         run: npx grunt build-test
 
@@ -52,13 +50,6 @@ jobs:
       # scans demos/demo.html, so build them before Playwright runs.
       - name: Build demo pages
         run: npx grunt build-demos
-
-      - name: Upload coverage
-        run: npm run codecov
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
 
       # The published legacy bundle is the webpack build, so build it before
       # the suites run: the Playwright suites then validate the very artifact
@@ -74,14 +65,19 @@ jobs:
       - name: Build Vite bundles
         run: npm run build:vite
 
+      - name: Install Playwright system deps
+        if: runner.os == 'Linux'
+        run: npx playwright install-deps chromium
+
       - name: Install Playwright browsers
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install chromium
 
       # Guard the staged Vite UMD artifact (#1023) before the QUnit suites
       # run: a build that silently emits an empty file or loses the
       # flat-global shim must fail fast, and the artifact must actually
       # load as window.TableFilter in a browser.
       - name: Smoke-test Vite UMD bundle
+        shell: bash
         run: |
           set -euo pipefail
           bundle=dist/tablefilter/tablefilter.vite.js
@@ -96,16 +92,17 @@ jobs:
       - name: Smoke-test Node require
         run: npm run test:node-require
 
-      - name: Playwright QUnit suites
+      - name: Playwright suites and component coverage
         run: npm run test:playwright
 
       # Guard: the published legacy bundle must stay the webpack flat-global
       # build until #965 migrates consumers to the Vite namespace.
       - name: Check legacy bundle is the webpack build
+        shell: bash
         run: grep -q webpackUniversalModuleDefinition dist/tablefilter/tablefilter.js
 
       - name: Upload deployment files
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && matrix.os == 'ubuntu-latest'
         uses: actions/upload-artifact@v4
         with:
           name: website-files

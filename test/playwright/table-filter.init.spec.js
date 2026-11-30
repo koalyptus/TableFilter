@@ -1,7 +1,7 @@
 // init() requires the backing table to be attached to the document.
 // A detached table is rejected with a descriptive error before any
 // feature runs.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 // getRowsNb() counts the <thead> row while the tbody rows are

@@ -2,7 +2,7 @@
 // open shadow root exposing the `message-slot`/`message` parts, renders
 // the `text` attribute into the `message` part (or consumer content
 // through the slot), and connects as a polite ARIA status region.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-loader.js';
@@ -535,6 +535,8 @@ test('tolerates a shadow root without the message part', async ({ page }) => {
             el.setText('Loading...');
             el.appendChild(document.createElement('em'));
             await new Promise((resolve) => setTimeout(resolve, 0));
+            el._messageEl = null;
+            el._syncLayout();
         } catch (err) {
             error = err && err.message;
         }

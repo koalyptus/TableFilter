@@ -5,7 +5,7 @@
 // demos/ by grunt build-demos; the Vite dev server that serves the
 // repo root compiles the element module it imports. Fails CI on
 // regression.
-const { test, expect } = require('@playwright/test');
+const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/table-filter.html';
 
