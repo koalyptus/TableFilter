@@ -1,8 +1,12 @@
 // Component gates for the <tf-no-results> element.
 const { test, expect } = require('./coverage');
+const { scanOverlayVariants } = require('./axeScan');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-no-results.js';
+
+const summary = (violations) => violations.map(
+    (v) => `${v.id}: ${v.nodes.length} node(s)`);
 
 test('registers an open shadow root with the message-slot/message parts',
     async ({ page }) => {
@@ -570,4 +574,30 @@ test('tolerates a shadow root without the message part', async ({ page }) => {
 
     expect(result.error).toBeNull();
     expect(result.message).toBeNull();
+});
+
+// Scans the text fallback, projected content and an empty live region.
+test('passes a scoped axe scan', async ({ page }, testInfo) => {
+    test.setTimeout(60000);
+    await page.goto(FIXTURE);
+
+    const { rendered, violations } = await scanOverlayVariants(
+        page, testInfo, {
+            component: COMPONENT,
+            tag: 'tf-no-results',
+            text: 'No results found',
+            projected: { tag: 'p', lead: 'No results for ', strong: 'nome' }
+        }
+    );
+
+    expect(rendered).toEqual({
+        text: { upgraded: true, text: 'No results found', hidden: false },
+        projected: { upgraded: true, text: '', hidden: true },
+        empty: { upgraded: true, text: '', hidden: false }
+    });
+    expect({
+        text: summary(violations.text),
+        projected: summary(violations.projected),
+        empty: summary(violations.empty)
+    }).toEqual({ text: [], projected: [], empty: [] });
 });
