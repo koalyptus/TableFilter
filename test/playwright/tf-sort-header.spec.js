@@ -866,6 +866,132 @@ test('does not define the element when customElements is unavailable',
         expect(result.undefinedAfterImport).toBe(true);
     });
 
+// The shipped stylesheet reaches the shadow parts (#1128): the trigger is a
+// transparent 11px target, the icon carries the legacy `.sort-arrow` box and
+// the up/down theme images, and responsive/grid tables keep it in flow.
+test('shipped stylesheet styles the trigger and icon parts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            path: 'dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const build = (parent) => {
+                const th = document.createElement('th');
+                const el = document.createElement('tf-sort-header');
+                el.setAttribute('text', 'Country');
+                th.appendChild(el);
+                const tr = document.createElement('tr');
+                tr.appendChild(th);
+                const thead = document.createElement('thead');
+                thead.appendChild(tr);
+                const table = document.createElement('table');
+                table.className = 'TF';
+                table.appendChild(thead);
+                parent.appendChild(table);
+                return { el, table };
+            };
+
+            const scope = document.createElement('div');
+            document.body.appendChild(scope);
+            const { el } = build(scope);
+            const trigger = el.shadowRoot.querySelector('[part="trigger"]');
+            const icon = el.shadowRoot.querySelector('[part="icon"]');
+
+            const read = () => {
+                const triggerStyle = getComputedStyle(trigger);
+                const iconStyle = getComputedStyle(icon);
+                return {
+                    iconDisplay: iconStyle.display,
+                    iconWidth: iconStyle.width,
+                    iconHeight: iconStyle.height,
+                    iconPosition: iconStyle.position,
+                    iconBackground: iconStyle.backgroundImage,
+                    triggerPosition: triggerStyle.position,
+                    triggerWidth: triggerStyle.width,
+                    triggerHeight: triggerStyle.height,
+                    triggerBorder: triggerStyle.borderTopWidth,
+                    triggerBackground: triggerStyle.backgroundColor
+                };
+            };
+
+            el.removeAttribute('sort-direction');
+            const none = read();
+            el.setAttribute('sort-direction', 'ascending');
+            const ascending = read();
+            el.setAttribute('sort-direction', 'descending');
+            const descending = read();
+
+            const respScope = document.createElement('div');
+            document.body.appendChild(respScope);
+            const resp = build(respScope);
+            resp.table.className = 'TF resp';
+            resp.el.setAttribute('sort-direction', 'ascending');
+            const respTrigger = resp.el.shadowRoot
+                .querySelector('[part="trigger"]');
+            const respIcon = resp.el.shadowRoot.querySelector('[part="icon"]');
+            const responsive = {
+                trigger: getComputedStyle(respTrigger).position,
+                icon: getComputedStyle(respIcon).position
+            };
+            resp.el.removeAttribute('sort-direction');
+            const responsiveUnsorted = {
+                trigger: getComputedStyle(respTrigger).position,
+                icon: getComputedStyle(respIcon).display
+            };
+
+            const grid = document.createElement('div');
+            grid.className = 'grd_Cont';
+            document.body.appendChild(grid);
+            const gridCell = build(grid);
+            gridCell.el.setAttribute('sort-direction', 'ascending');
+            const gridLayout = {
+                trigger: getComputedStyle(gridCell.el.shadowRoot
+                    .querySelector('[part="trigger"]')).position,
+                icon: getComputedStyle(gridCell.el.shadowRoot
+                    .querySelector('[part="icon"]')).position
+            };
+
+            return {
+                none, ascending, descending,
+                responsive, responsiveUnsorted, gridLayout
+            };
+        }, COMPONENT);
+
+        expect(result.none.iconDisplay).toBe('none');
+        expect(result.ascending.iconDisplay).toBe('block');
+        expect(result.ascending.iconBackground)
+            .toContain('themes/upsimple.png');
+        expect(result.descending.iconDisplay).toBe('block');
+        expect(result.descending.iconBackground)
+            .toContain('themes/downsimple.png');
+
+        ['ascending', 'descending'].forEach((direction) => {
+            expect(result[direction].iconWidth).toBe('11px');
+            expect(result[direction].iconHeight).toBe('11px');
+            expect(result[direction].iconPosition).toBe('absolute');
+            expect(result[direction].triggerPosition).toBe('absolute');
+            expect(result[direction].triggerWidth).toBe('11px');
+            expect(result[direction].triggerHeight).toBe('11px');
+            expect(result[direction].triggerBorder).toBe('0px');
+            expect(result[direction].triggerBackground)
+                .toBe('rgba(0, 0, 0, 0)');
+        });
+
+        expect(result.responsive).toEqual({
+            trigger: 'static', icon: 'static'
+        });
+        expect(result.responsiveUnsorted).toEqual({
+            trigger: 'absolute', icon: 'none'
+        });
+        expect(result.gridLayout).toEqual({
+            trigger: 'static', icon: 'static'
+        });
+    });
+
 // Both naming paths: the column label as content and `accessible-label`.
 test('passes a scoped axe scan', async ({ page }, testInfo) => {
     test.setTimeout(60000);

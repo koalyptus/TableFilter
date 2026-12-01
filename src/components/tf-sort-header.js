@@ -80,12 +80,11 @@ function renderColumnSort(th, state) {
 }
 
 const TEMPLATE = document.createElement('template');
-TEMPLATE.innerHTML = `
-    <span part="label" id="label"><slot></slot><span part="text"></span></span>
-    <button type="button" part="trigger" aria-labelledby="label">
-        <span part="icon" aria-hidden="true"></span>
-    </button>
-`;
+TEMPLATE.innerHTML =
+    '<span part="label" id="label"><slot></slot>' +
+        '<span part="text"></span></span>' +
+    '<button type="button" part="trigger" aria-labelledby="label">' +
+        '<span part="icon" aria-hidden="true"></span></button>';
 
 export class TfSortHeaderElement extends HTMLElement {
     constructor() {
