@@ -1201,3 +1201,109 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
         violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)
     ).toEqual([]);
 });
+
+// The shipped stylesheet reaches the pager parts (#1080): the nav lays the
+// controls out on the legacy line, the buttons take the `input.pgInp` box,
+// the selector takes `select.pgSlc` / `input.pgNbInp`, and the indicator
+// text takes the `span.nbpg` spacing.
+test('shipped stylesheet styles the pager parts', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/tablefilter.css'
+    });
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+
+        // The legacy markup initLegacy() renders with `enable_icons: false`.
+        const legacy = document.createElement('div');
+        legacy.innerHTML =
+            '<span class="pgInp">' +
+                '<input type="button" class="pgInp" value="|<"></span>' +
+            '<span class="pgInp">' +
+                '<input type="button" class="pgInp" value="<"></span>' +
+            '<span class="nbpg"> Page </span>' +
+            '<select class="pgSlc"><option>1</option></select>' +
+            '<span class="nbpg"> of </span>' +
+            '<span class="nbpg"> 2 </span>' +
+            '<span class="pgInp">' +
+                '<input type="button" class="pgInp" value=">"></span>' +
+            '<span class="pgInp">' +
+                '<input type="button" class="pgInp" value=">|"></span>';
+        document.body.appendChild(legacy);
+
+        const el = document.createElement('tf-pager');
+        el.setAttribute('first-text', '|<');
+        el.setAttribute('prev-text', '<');
+        el.setAttribute('next-text', '>');
+        el.setAttribute('last-text', '>|');
+        el.setAttribute('page-text', ' Page ');
+        el.setAttribute('of-text', ' of ');
+        el.setAttribute('total-pages', '2');
+        el.setPages([{ text: '1', value: '0' }]);
+        document.body.appendChild(el);
+
+        const inputEl = document.createElement('tf-pager');
+        inputEl.setAttribute('selector-type', 'input');
+        inputEl.setPages([{ text: '1', value: '0' }]);
+        document.body.appendChild(inputEl);
+
+        const legacyInput = document.createElement('input');
+        legacyInput.className = 'pgNbInp';
+        document.body.appendChild(legacyInput);
+
+        const style = (node, props) => {
+            const computed = getComputedStyle(node);
+            return props.reduce((out, prop) => {
+                out[prop] = computed[prop];
+                return out;
+            }, {});
+        };
+
+        const BUTTON_PROPS = ['height', 'width', 'margin', 'borderTopWidth',
+            'backgroundColor', 'fontWeight', 'verticalAlign'];
+        const SELECT_PROPS = ['height', 'margin', 'borderTopWidth',
+            'borderTopStyle', 'borderTopColor', 'backgroundColor',
+            'verticalAlign'];
+        const INPUT_PROPS = ['height', 'width', 'margin', 'borderTopWidth',
+            'backgroundColor', 'verticalAlign'];
+
+        const sr = el.shadowRoot;
+        return {
+            element: {
+                nav: style(sr.querySelector('nav'),
+                    ['display', 'alignItems', 'verticalAlign']),
+                button: style(sr.querySelector('[part="first"]'),
+                    BUTTON_PROPS),
+                select: style(sr.querySelector('[part="page-select"]'),
+                    SELECT_PROPS),
+                pageText: style(sr.querySelector('[part="page-text"]'),
+                    ['padding']),
+                total: style(sr.querySelector('[part="total-pages"]'),
+                    ['padding'])
+            },
+            legacy: {
+                button: style(legacy.querySelector('input.pgInp'),
+                    BUTTON_PROPS),
+                select: style(legacy.querySelector('select.pgSlc'),
+                    SELECT_PROPS),
+                pageText: style(legacy.querySelector('span.nbpg'),
+                    ['padding'])
+            },
+            input: style(inputEl.shadowRoot
+                .querySelector('[part="page-input"]'), INPUT_PROPS),
+            legacyInput: style(legacyInput, INPUT_PROPS)
+        };
+    }, COMPONENT);
+
+    expect(result.element.nav).toEqual({
+        display: 'inline-flex',
+        alignItems: 'center',
+        verticalAlign: 'middle'
+    });
+    expect(result.element.button).toEqual(result.legacy.button);
+    expect(result.element.select).toEqual(result.legacy.select);
+    expect(result.element.pageText).toEqual(result.legacy.pageText);
+    expect(result.element.total).toEqual(result.legacy.pageText);
+    expect(result.input).toEqual(result.legacyInput);
+});

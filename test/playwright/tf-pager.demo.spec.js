@@ -64,6 +64,22 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         const resultsSelect = resultsHost.shadowRoot
             .querySelector('[part="results-select"]');
 
+        // Visual parity (#1080): the shipped stylesheet reaches the parts
+        // and the demo carries no pager presentation CSS of its own.
+        const navStyle = getComputedStyle(sr.querySelector('[part="nav"]'));
+        const nextStyle = getComputedStyle(sr.querySelector('[part="next"]'));
+        const pageTextStyle = getComputedStyle(
+            sr.querySelector('[part="page-text"]'));
+        const pagerStyles = {
+            navDisplay: navStyle.display,
+            nextHeight: nextStyle.height,
+            nextWidth: nextStyle.width,
+            nextBorder: nextStyle.borderTopWidth,
+            nextBackground: nextStyle.backgroundColor,
+            nextFontWeight: nextStyle.fontWeight,
+            pageTextPadding: pageTextStyle.padding
+        };
+
         const resultsBefore = {
             tag: resultsHost.nodeName,
             className: resultsHost.className,
@@ -156,7 +172,8 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             afterLength,
             legacyResultsLeftovers,
             legacyLeftovers,
-            loaderShown
+            loaderShown,
+            pagerStyles
         };
     });
 
@@ -185,6 +202,15 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     });
     expect(result.legacyResultsLeftovers).toBe(0);
     expect(result.legacyLeftovers).toBe(0);
+    expect(result.pagerStyles).toEqual({
+        navDisplay: 'inline-flex',
+        nextHeight: '35px',
+        nextWidth: '35px',
+        nextBorder: '0px',
+        nextBackground: 'rgb(255, 255, 255)',
+        nextFontWeight: '700',
+        pageTextPadding: '0px 5px'
+    });
     expect(result.loaderShown).toBe(true);
     expect(loaderAtRest).toEqual({
         tag: 'TF-LOADER',

@@ -71,3 +71,48 @@ select.rspg
 // results per page select label
 span.rspgSpan
     font-size               inherit
+
+/**
+ * <tf-pager> shadow parts (src/components/tf-pager.js)
+ *
+ * The parts reproduce `input.pgInp`, `input.pgNbInp`, `select.pgSlc` and
+ * `span.nbpg`. The icon-only button backgrounds (`.nextPage`,
+ * `.previousPage`, `.firstPage`, `.lastPage`) apply to the legacy button
+ * inputs; the element renders the text buttons of `enable_icons: false`
+ * (src/modules/paging.js).
+ */
+
+tf-pager
+    vertical-align            middle
+
+    &::part(nav)
+        display                 inline-flex
+        align-items             center
+        vertical-align          middle
+
+    &::part(first),
+    &::part(prev),
+    &::part(next),
+    &::part(last)
+        filter()
+        width                   $min-width
+        border                  0
+        font-weight             bold
+        vertical-align          middle
+
+    &::part(page-status)
+        display                 inline-flex
+        align-items             center
+
+    &::part(page-text),
+    &::part(of-text),
+    &::part(total-pages)
+        padding                 0 5px
+
+    &::part(page-select)
+        filter()
+        vertical-align          middle
+
+    &::part(page-input)
+        filter()
+        width                   $min-width
