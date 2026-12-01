@@ -16,8 +16,10 @@ requirement.
 
 The bridges apply the legacy class to the **host** only
 (`src/modules/statusBar.js:240`, `src/modules/rowsCounter.js:141`,
-`src/modules/paging.js:419`). Shadow internals are therefore unreachable from
-the shipped stylesheet: `grep -rn "::part" static/style` returns nothing.
+`src/modules/paging.js:419`). `<tf-sort-header>` is the exception: the
+shipped stylesheet reaches `::part(trigger)` and `::part(icon)` through
+`static/style/sort.styl` (#1128). The shadow internals of the other
+components remain unreachable from the shipped stylesheet.
 The `<tf-*>` demos carry no component presentation CSS (the shared
 `partials/style.html` partial styles page chrome only) and render unstyled
 native controls.

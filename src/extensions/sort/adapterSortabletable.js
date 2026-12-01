@@ -236,7 +236,10 @@ export default class AdapterSortableTable extends Feature {
 
     /**
      * Whether the sort headers render through `<tf-sort-header>`.
-     * External async triggers keep the legacy trigger path.
+     * External async triggers keep the legacy trigger path. The
+     * `images_path` and `image_*` options style the legacy
+     * `<img class="sort-arrow">`; the element path uses the shipped theme
+     * images through `::part(icon)`.
      * @returns {Boolean}
      * @private
      */

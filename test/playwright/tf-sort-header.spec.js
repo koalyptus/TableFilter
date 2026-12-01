@@ -50,7 +50,10 @@ test('registers an open shadow root exposing the trigger parts',
                 iconHidden: icon && icon.getAttribute('aria-hidden'),
                 iconTabindex: icon && icon.getAttribute('tabindex'),
                 classless: nodes.every((n) => !n.hasAttribute('class')),
-                styleless: nodes.every((n) => n.tagName !== 'STYLE')
+                styleless: nodes.every((n) => n.tagName !== 'STYLE'),
+                whitespaceTextNodes: Array.from(sr.childNodes)
+                    .filter((n) => n.nodeType === Node.TEXT_NODE &&
+                        n.textContent.trim() === '').length
             };
         }, COMPONENT);
 
@@ -69,6 +72,7 @@ test('registers an open shadow root exposing the trigger parts',
         expect(result.iconTabindex).toBeNull();
         expect(result.classless).toBe(true);
         expect(result.styleless).toBe(true);
+        expect(result.whitespaceTextNodes).toBe(0);
     });
 
 // The trigger carries no `aria-label`, `aria-labelledby`, `title` or
@@ -873,8 +877,14 @@ test('shipped stylesheet styles the trigger and icon parts',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addStyleTag({
-            path: 'dist/tablefilter/style/tablefilter.css'
+            url: '/dist/tablefilter/style/tablefilter.css'
         });
+
+        for (const image of ['upsimple.png', 'downsimple.png']) {
+            const response = await page.request.get(
+                '/dist/tablefilter/style/themes/' + image);
+            expect(response.ok()).toBe(true);
+        }
 
         const result = await page.evaluate(async (component) => {
             await import(component);
@@ -910,6 +920,9 @@ test('shipped stylesheet styles the trigger and icon parts',
                     iconHeight: iconStyle.height,
                     iconPosition: iconStyle.position,
                     iconBackground: iconStyle.backgroundImage,
+                    iconBackgroundPosition: iconStyle.backgroundPosition,
+                    iconBackgroundRepeat: iconStyle.backgroundRepeat,
+                    hostCursor: getComputedStyle(el).cursor,
                     triggerPosition: triggerStyle.position,
                     triggerWidth: triggerStyle.width,
                     triggerHeight: triggerStyle.height,
@@ -973,6 +986,10 @@ test('shipped stylesheet styles the trigger and icon parts',
             expect(result[direction].iconWidth).toBe('11px');
             expect(result[direction].iconHeight).toBe('11px');
             expect(result[direction].iconPosition).toBe('absolute');
+            expect(result[direction].iconBackgroundPosition)
+                .toBe('50% 50%');
+            expect(result[direction].iconBackgroundRepeat).toBe('no-repeat');
+            expect(result[direction].hostCursor).toBe('pointer');
             expect(result[direction].triggerPosition).toBe('absolute');
             expect(result[direction].triggerWidth).toBe('11px');
             expect(result[direction].triggerHeight).toBe('11px');
