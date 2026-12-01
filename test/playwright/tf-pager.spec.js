@@ -1215,21 +1215,18 @@ test('shipped stylesheet styles the pager parts', async ({ page }) => {
     const result = await page.evaluate(async (component) => {
         await import(component);
 
-        // The legacy markup initLegacy() renders with `enable_icons: false`.
+        // The legacy markup initLegacy() renders with `enable_icons: false`:
+        // classless `<span>` wrappers around the button inputs.
         const legacy = document.createElement('div');
         legacy.innerHTML =
-            '<span class="pgInp">' +
-                '<input type="button" class="pgInp" value="|<"></span>' +
-            '<span class="pgInp">' +
-                '<input type="button" class="pgInp" value="<"></span>' +
+            '<span><input type="button" class="pgInp" value="|<"></span>' +
+            '<span><input type="button" class="pgInp" value="<"></span>' +
             '<span class="nbpg"> Page </span>' +
             '<select class="pgSlc"><option>1</option></select>' +
             '<span class="nbpg"> of </span>' +
             '<span class="nbpg"> 2 </span>' +
-            '<span class="pgInp">' +
-                '<input type="button" class="pgInp" value=">"></span>' +
-            '<span class="pgInp">' +
-                '<input type="button" class="pgInp" value=">|"></span>';
+            '<span><input type="button" class="pgInp" value=">"></span>' +
+            '<span><input type="button" class="pgInp" value=">|"></span>';
         document.body.appendChild(legacy);
 
         const el = document.createElement('tf-pager');
@@ -1268,31 +1265,63 @@ test('shipped stylesheet styles the pager parts', async ({ page }) => {
         const INPUT_PROPS = ['height', 'width', 'margin', 'borderTopWidth',
             'backgroundColor', 'verticalAlign'];
 
+        const inputPart = inputEl.shadowRoot
+            .querySelector('[part="page-input"]');
+
         const sr = el.shadowRoot;
+        const legacySpans = legacy.querySelectorAll('span.nbpg');
+        const legacyButtons = legacy.querySelectorAll('input.pgInp');
+        const legacySelect = legacy.querySelector('select.pgSlc');
+        const elementSelect = sr.querySelector('[part="page-select"]');
+        const gap = (left, right) => right.getBoundingClientRect().left -
+            left.getBoundingClientRect().right;
+        // Legacy renders the page count as `' ' + nbPages + ' '`, so the
+        // surrounding spaces widen the span. The part renders the bare count
+        // and reproduces the spaces as horizontal margins.
+        const advance = (node) => {
+            const rect = node.getBoundingClientRect();
+            const computed = getComputedStyle(node);
+            return rect.width + parseFloat(computed.marginLeft) +
+                parseFloat(computed.marginRight);
+        };
+
         return {
             element: {
                 nav: style(sr.querySelector('nav'),
                     ['display', 'alignItems', 'verticalAlign']),
                 button: style(sr.querySelector('[part="first"]'),
                     BUTTON_PROPS),
-                select: style(sr.querySelector('[part="page-select"]'),
-                    SELECT_PROPS),
+                select: style(elementSelect, SELECT_PROPS),
                 pageText: style(sr.querySelector('[part="page-text"]'),
                     ['padding']),
                 total: style(sr.querySelector('[part="total-pages"]'),
                     ['padding'])
             },
             legacy: {
-                button: style(legacy.querySelector('input.pgInp'),
-                    BUTTON_PROPS),
-                select: style(legacy.querySelector('select.pgSlc'),
-                    SELECT_PROPS),
-                pageText: style(legacy.querySelector('span.nbpg'),
-                    ['padding'])
+                button: style(legacyButtons[0], BUTTON_PROPS),
+                select: style(legacySelect, SELECT_PROPS),
+                pageText: style(legacySpans[0], ['padding']),
+                total: style(legacySpans[2], ['padding'])
             },
-            input: style(inputEl.shadowRoot
-                .querySelector('[part="page-input"]'), INPUT_PROPS),
-            legacyInput: style(legacyInput, INPUT_PROPS)
+            input: style(inputPart, INPUT_PROPS),
+            inputAppearance: getComputedStyle(inputPart).appearance,
+            legacyInput: style(legacyInput, INPUT_PROPS),
+            totalWidth: {
+                element: advance(sr.querySelector('[part="total-pages"]')),
+                legacy: advance(legacySpans[2])
+            },
+            gaps: {
+                element: {
+                    pageText: gap(sr.querySelector('[part="prev"]'),
+                        elementSelect),
+                    indicator: gap(elementSelect,
+                        sr.querySelector('[part="next"]'))
+                },
+                legacy: {
+                    pageText: gap(legacyButtons[1], legacySelect),
+                    indicator: gap(legacySelect, legacyButtons[2])
+                }
+            }
         };
     }, COMPONENT);
 
@@ -1304,6 +1333,13 @@ test('shipped stylesheet styles the pager parts', async ({ page }) => {
     expect(result.element.button).toEqual(result.legacy.button);
     expect(result.element.select).toEqual(result.legacy.select);
     expect(result.element.pageText).toEqual(result.legacy.pageText);
-    expect(result.element.total).toEqual(result.legacy.pageText);
+    expect(result.element.total).toEqual(result.legacy.total);
+    expect(result.totalWidth.element)
+        .toBeCloseTo(result.totalWidth.legacy, 1);
     expect(result.input).toEqual(result.legacyInput);
+    expect(result.inputAppearance).toBe('textfield');
+    expect(result.gaps.element.pageText)
+        .toBeCloseTo(result.gaps.legacy.pageText, 1);
+    expect(result.gaps.element.indicator)
+        .toBeCloseTo(result.gaps.legacy.indicator, 1);
 });
