@@ -969,9 +969,22 @@ test('shipped stylesheet styles the trigger and icon parts',
                     .querySelector('[part="icon"]')).position
             };
 
+            const classScope = document.createElement('div');
+            classScope.className = 'grd_Cont';
+            document.body.appendChild(classScope);
+            const classCell = build(classScope);
+            classCell.table.className = 'TF resp';
+            classCell.el.setAttribute('sort-direction', 'ascending');
+            const legacyClasses = {
+                trigger: getComputedStyle(classCell.el.shadowRoot
+                    .querySelector('[part="trigger"]')).position,
+                icon: getComputedStyle(classCell.el.shadowRoot
+                    .querySelector('[part="icon"]')).position
+            };
+
             return {
                 none, ascending, descending,
-                responsive, responsiveUnsorted, gridLayout
+                responsive, responsiveUnsorted, gridLayout, legacyClasses
             };
         }, COMPONENT);
 
@@ -1007,6 +1020,9 @@ test('shipped stylesheet styles the trigger and icon parts',
         });
         expect(result.gridLayout).toEqual({
             trigger: 'static', icon: 'static'
+        });
+        expect(result.legacyClasses).toEqual({
+            trigger: 'absolute', icon: 'absolute'
         });
     });
 
