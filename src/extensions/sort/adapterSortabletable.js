@@ -268,6 +268,9 @@ export default class AdapterSortableTable extends Feature {
         }
         const sortHeader = document.createElement(SORT_HEADER_TAG);
         sortHeader.style.display = 'block';
+        if (this.tf.gridLayout || this.tf.responsive) {
+            sortHeader.setAttribute('inline-indicator', '');
+        }
         while (cell.firstChild) {
             sortHeader.appendChild(cell.firstChild);
         }

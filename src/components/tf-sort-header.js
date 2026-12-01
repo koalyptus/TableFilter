@@ -17,6 +17,9 @@
  * - `sort-direction` — `none`, `ascending` or `descending`, reflected as
  *   `aria-sort` on the closest `<th>` column header. Unset or invalid values
  *   restore the column header's previous `aria-sort`.
+ * - `inline-indicator` — keeps the trigger and icon in normal flow instead of
+ *   overlaying the label. The sort bridge sets it for responsive and grid
+ *   layouts; the shipped stylesheet keys the positioning on it.
  *
  * `setSortDirection()` and `getSortDirection()` write and read the direction.
  * The sort extension bridge is tracked in #933.

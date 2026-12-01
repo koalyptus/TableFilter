@@ -872,7 +872,8 @@ test('does not define the element when customElements is unavailable',
 
 // The shipped stylesheet reaches the shadow parts (#1128): the trigger is a
 // transparent 11px target, the icon carries the legacy `.sort-arrow` box and
-// the up/down theme images, and responsive/grid tables keep it in flow.
+// the up/down theme images, and the `inline-indicator` attribute keeps both
+// in flow.
 test('shipped stylesheet styles the trigger and icon parts',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -941,7 +942,7 @@ test('shipped stylesheet styles the trigger and icon parts',
             const respScope = document.createElement('div');
             document.body.appendChild(respScope);
             const resp = build(respScope);
-            resp.table.className = 'TF resp';
+            resp.el.setAttribute('inline-indicator', '');
             resp.el.setAttribute('sort-direction', 'ascending');
             const respTrigger = resp.el.shadowRoot
                 .querySelector('[part="trigger"]');
@@ -957,9 +958,9 @@ test('shipped stylesheet styles the trigger and icon parts',
             };
 
             const grid = document.createElement('div');
-            grid.className = 'grd_Cont';
             document.body.appendChild(grid);
             const gridCell = build(grid);
+            gridCell.el.setAttribute('inline-indicator', '');
             gridCell.el.setAttribute('sort-direction', 'ascending');
             const gridLayout = {
                 trigger: getComputedStyle(gridCell.el.shadowRoot
@@ -1002,7 +1003,7 @@ test('shipped stylesheet styles the trigger and icon parts',
             trigger: 'static', icon: 'static'
         });
         expect(result.responsiveUnsorted).toEqual({
-            trigger: 'absolute', icon: 'none'
+            trigger: 'static', icon: 'none'
         });
         expect(result.gridLayout).toEqual({
             trigger: 'static', icon: 'static'

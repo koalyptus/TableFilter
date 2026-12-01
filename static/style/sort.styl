@@ -57,14 +57,6 @@ tf-sort-header
         display                 block
         background-image        url("themes/upsimple.png")
 
-table.TF.resp tf-sort-header[sort-direction="ascending"]::part(trigger),
-table.TF.resp tf-sort-header[sort-direction="descending"]::part(trigger),
-div.grd_Cont tf-sort-header[sort-direction="ascending"]::part(trigger),
-div.grd_Cont tf-sort-header[sort-direction="descending"]::part(trigger)
-    position                initial
-
-table.TF.resp tf-sort-header[sort-direction="ascending"]::part(icon),
-table.TF.resp tf-sort-header[sort-direction="descending"]::part(icon),
-div.grd_Cont tf-sort-header[sort-direction="ascending"]::part(icon),
-div.grd_Cont tf-sort-header[sort-direction="descending"]::part(icon)
+tf-sort-header[inline-indicator]::part(trigger),
+tf-sort-header[inline-indicator]::part(icon)
     position                initial

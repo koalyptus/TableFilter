@@ -18,7 +18,10 @@ The bridges apply the legacy class to the **host** only
 (`src/modules/statusBar.js:240`, `src/modules/rowsCounter.js:141`,
 `src/modules/paging.js:419`). `<tf-sort-header>` is the exception: the
 shipped stylesheet reaches `::part(trigger)` and `::part(icon)` through
-`static/style/sort.styl` (#1128). The shadow internals of the other
+`static/style/sort.styl` (#1128). The sort bridge sets the element's
+`inline-indicator` attribute for responsive and grid layouts, so the parts
+keep the legacy in-flow positioning without matching legacy layout classes.
+The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 The `<tf-*>` demos carry no component presentation CSS (the shared
 `partials/style.html` partial styles page chrome only) and render unstyled
