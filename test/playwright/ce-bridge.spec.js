@@ -5729,6 +5729,67 @@ test('sort bridge uses tf-sort-header and updates aria-sort',
             ['From', 'Destination', 'Road Distance (km)']);
     });
 
+test('sort bridge marks inline indicators for responsive and grid layouts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+        await page.addScriptTag({ path: 'dist/tablefilter/tablefilter.js' });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-sort-header.js');
+
+            const mount = (id) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                return table;
+            };
+            const initSort = async (table, config) => {
+                const tf = new TableFilter(table.id, config);
+                tf.init();
+                await window.waitForSort(tf);
+                return tf;
+            };
+            const flags = (root) => Array.from(
+                root.querySelectorAll('tf-sort-header'))
+                .map((h) => h.hasAttribute('inline-indicator'));
+            const sortTypes = ['string', 'string', 'number'];
+
+            const plainTable = mount('ce-sort-plain');
+            const plainTf = await initSort(plainTable, {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'sort', types: sortTypes }]
+            });
+            const plain = flags(plainTable);
+            plainTf.destroy();
+
+            const respTable = mount('ce-sort-responsive');
+            const respTf = await initSort(respTable, {
+                base_path: '/dist/tablefilter/',
+                responsive: true,
+                extensions: [{ name: 'sort', types: sortTypes }]
+            });
+            const responsive = flags(respTable);
+            respTf.destroy();
+
+            const gridTable = mount('ce-sort-grid');
+            const gridTf = await initSort(gridTable, {
+                base_path: '/dist/tablefilter/',
+                grid_layout: true,
+                extensions: [{ name: 'sort', types: sortTypes }]
+            });
+            const grid = flags(gridTf.feature('gridLayout').headTbl);
+            gridTf.destroy();
+
+            return { plain, responsive, grid };
+        }, SORT_TABLE_HTML);
+
+        expect(result.plain).toEqual([false, false, false]);
+        expect(result.responsive).toEqual([true, true, true]);
+        expect(result.grid).toEqual([true, true, true]);
+    });
+
 test('sort bridge keeps legacy indicators without the element',
     async ({ page }) => {
         await page.goto(FIXTURE);

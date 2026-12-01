@@ -18,3 +18,45 @@
 &.ascending
     display                 inline
     background-image        url("themes/upsimple.png")
+
+/**
+ * <tf-sort-header> shadow parts (src/components/tf-sort-header.js)
+ */
+
+tf-sort-header
+    cursor                  pointer
+
+    &::part(trigger)
+        position                absolute
+        width                   11px
+        height                  11px
+        margin                  0
+        padding                 0
+        border                  0
+        background              transparent
+        cursor                  pointer
+
+    &::part(icon)
+        position                absolute
+        top                     0
+        left                    0
+        display                 none
+        width                   11px
+        height                  11px
+        margin                  0
+        overflow                hidden
+        font-size               0
+        background-position     center center
+        background-repeat       no-repeat
+
+    &[sort-direction="descending"]::part(icon)
+        display                 block
+        background-image        url("themes/downsimple.png")
+
+    &[sort-direction="ascending"]::part(icon)
+        display                 block
+        background-image        url("themes/upsimple.png")
+
+tf-sort-header[inline-indicator]::part(trigger),
+tf-sort-header[inline-indicator]::part(icon)
+    position                initial
