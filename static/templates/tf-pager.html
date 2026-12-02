@@ -31,9 +31,9 @@
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
-        // The bridge only routes to <tf-pager> with icons off
-        // (src/modules/paging.js, TODO #965).
-        enable_icons: false,
+        // Paging routes to <tf-pager>; the shipped stylesheet paints the
+        // default theme icons on the button parts
+        // (src/modules/paging.js).
         alternate_rows: true,
         rows_counter: true,
         btn_reset: { text: 'Clear' },

@@ -10,8 +10,8 @@
 // from both published bundles, so the page imports them; a
 // `type="module"` script is deferred, so a bare tf.init() races the
 // registration and falls back to legacy markup; and the pager bridge only
-// uses the element when `enable_icons` is off and no `btn_*_page_html` is
-// configured (src/modules/paging.js, TODO #965). Fails CI on regression.
+// uses the element when no `btn_*_page_html` is configured
+// (src/modules/paging.js, TODO #965). Fails CI on regression.
 const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/tf-pager.html';
@@ -65,7 +65,8 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             .querySelector('[part="results-select"]');
 
         // Visual parity (#1080): the shipped stylesheet reaches the parts
-        // and the demo carries no pager presentation CSS of its own.
+        // and the demo carries no pager presentation CSS of its own. The
+        // default icons come from the theme GIFs on the button parts.
         const navStyle = getComputedStyle(sr.querySelector('[part="nav"]'));
         const nextStyle = getComputedStyle(sr.querySelector('[part="next"]'));
         const pageTextStyle = getComputedStyle(
@@ -75,9 +76,14 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             nextHeight: nextStyle.height,
             nextWidth: nextStyle.width,
             nextBorder: nextStyle.borderTopWidth,
-            nextBackground: nextStyle.backgroundColor,
+            nextBackgroundColor: nextStyle.backgroundColor,
             nextFontWeight: nextStyle.fontWeight,
             pageTextPadding: pageTextStyle.padding
+        };
+        const pagerIcon = {
+            backgroundImage: nextStyle.backgroundImage,
+            text: sr.querySelector('[part="next"]').textContent.trim(),
+            label: sr.querySelector('[part="next"]').getAttribute('aria-label')
         };
 
         const resultsBefore = {
@@ -173,7 +179,8 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             legacyResultsLeftovers,
             legacyLeftovers,
             loaderShown,
-            pagerStyles
+            pagerStyles,
+            pagerIcon
         };
     });
 
@@ -207,10 +214,14 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         nextHeight: '35px',
         nextWidth: '35px',
         nextBorder: '0px',
-        nextBackground: 'rgb(255, 255, 255)',
+        nextBackgroundColor: 'rgba(0, 0, 0, 0)',
         nextFontWeight: '700',
         pageTextPadding: '0px 5px'
     });
+    expect(result.pagerIcon.backgroundImage)
+        .toContain('btn_next_page.gif');
+    expect(result.pagerIcon.text).toBe('');
+    expect(result.pagerIcon.label).toBe('Next page');
     expect(result.loaderShown).toBe(true);
     expect(loaderAtRest).toEqual({
         tag: 'TF-LOADER',

@@ -97,6 +97,38 @@ tf-pager
         font-weight             bold
         vertical-align          middle
 
+    &:not([first-text])::part(first)
+        background-color        transparent
+        background-image        url(themes/btn_first_page.gif)
+        background-position     center center
+        background-repeat       no-repeat
+        &:hover
+            background-color    $paging-nav-button-bg-color-hover
+
+    &:not([prev-text])::part(prev)
+        background-color        transparent
+        background-image        url(themes/btn_previous_page.gif)
+        background-position     center center
+        background-repeat       no-repeat
+        &:hover
+            background-color    $paging-nav-button-bg-color-hover
+
+    &:not([next-text])::part(next)
+        background-color        transparent
+        background-image        url(themes/btn_next_page.gif)
+        background-position     center center
+        background-repeat       no-repeat
+        &:hover
+            background-color    $paging-nav-button-bg-color-hover
+
+    &:not([last-text])::part(last)
+        background-color        transparent
+        background-image        url(themes/btn_last_page.gif)
+        background-position     center center
+        background-repeat       no-repeat
+        &:hover
+            background-color    $paging-nav-button-bg-color-hover
+
     &::part(page-status)
         display                 inline-flex
         align-items             center

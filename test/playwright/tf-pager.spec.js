@@ -1343,3 +1343,71 @@ test('shipped stylesheet styles the pager parts', async ({ page }) => {
     expect(result.gaps.element.indicator)
         .toBeCloseTo(result.gaps.legacy.indicator, 1);
 });
+
+// A bare <tf-pager> defaults to the legacy theme icon buttons: the
+// shipped stylesheet paints a GIF on each part, and setting that button's
+// `*-text` attribute switches it to the text look.
+test('shipped stylesheet paints the default icon buttons',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const icon = document.createElement('tf-pager');
+            document.body.appendChild(icon);
+
+            const text = document.createElement('tf-pager');
+            text.setAttribute('next-text', '>');
+            document.body.appendChild(text);
+
+            const part = (el, name) =>
+                el.shadowRoot.querySelector(`[part="${name}"]`);
+            const background = (el, name) =>
+                getComputedStyle(part(el, name)).backgroundImage;
+
+            return {
+                icons: ['first', 'prev', 'next', 'last'].reduce(
+                    (out, name) => {
+                        out[name] = background(icon, name);
+                        return out;
+                    }, {}),
+                textBackground: background(text, 'next'),
+                text: part(text, 'next').textContent.trim()
+            };
+        }, COMPONENT);
+
+        expect(result.icons.first).toContain('btn_first_page.gif');
+        expect(result.icons.prev).toContain('btn_previous_page.gif');
+        expect(result.icons.next).toContain('btn_next_page.gif');
+        expect(result.icons.last).toContain('btn_last_page.gif');
+        expect(result.textBackground).toBe('none');
+        expect(result.text).toBe('>');
+    });
+
+// A theme loaded after the base stylesheet overrides the icon images on
+// the parts, the same way it overrides `.nextPage` on the legacy input.
+test('a theme overrides the pager icon images', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/tablefilter.css'
+    });
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/themes/default/default.css'
+    });
+
+    const background = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-pager');
+        document.body.appendChild(el);
+        return getComputedStyle(
+            el.shadowRoot.querySelector('[part="next"]')).backgroundImage;
+    }, COMPONENT);
+
+    expect(background).toContain('themes/default/images/btn_next_page.gif');
+});
+
+
