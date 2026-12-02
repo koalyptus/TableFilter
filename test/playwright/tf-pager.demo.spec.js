@@ -10,8 +10,8 @@
 // from both published bundles, so the page imports them; a
 // `type="module"` script is deferred, so a bare tf.init() races the
 // registration and falls back to legacy markup; and the pager bridge only
-// uses the element when `enable_icons` is off and no `btn_*_page_html` is
-// configured (src/modules/paging.js, TODO #965). Fails CI on regression.
+// uses the element when no `btn_*_page_html` is configured
+// (src/modules/paging.js, TODO #965). Fails CI on regression.
 const { test, expect } = require('./coverage');
 
 const DEMO_PAGE = 'demos/tf-pager.html';
@@ -63,6 +63,28 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         const resultsHost = document.querySelector('tf-results-per-page');
         const resultsSelect = resultsHost.shadowRoot
             .querySelector('[part="results-select"]');
+
+        // Visual parity (#1080): the shipped stylesheet reaches the parts
+        // and the demo carries no pager presentation CSS of its own. The
+        // default icons come from the theme GIFs on the button parts.
+        const navStyle = getComputedStyle(sr.querySelector('[part="nav"]'));
+        const nextStyle = getComputedStyle(sr.querySelector('[part="next"]'));
+        const pageTextStyle = getComputedStyle(
+            sr.querySelector('[part="page-text"]'));
+        const pagerStyles = {
+            navDisplay: navStyle.display,
+            nextHeight: nextStyle.height,
+            nextWidth: nextStyle.width,
+            nextBorder: nextStyle.borderTopWidth,
+            nextBackgroundColor: nextStyle.backgroundColor,
+            nextFontWeight: nextStyle.fontWeight,
+            pageTextPadding: pageTextStyle.padding
+        };
+        const pagerIcon = {
+            backgroundImage: nextStyle.backgroundImage,
+            text: sr.querySelector('[part="next"]').textContent.trim(),
+            label: sr.querySelector('[part="next"]').getAttribute('aria-label')
+        };
 
         const resultsBefore = {
             tag: resultsHost.nodeName,
@@ -156,7 +178,9 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             afterLength,
             legacyResultsLeftovers,
             legacyLeftovers,
-            loaderShown
+            loaderShown,
+            pagerStyles,
+            pagerIcon
         };
     });
 
@@ -185,6 +209,19 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     });
     expect(result.legacyResultsLeftovers).toBe(0);
     expect(result.legacyLeftovers).toBe(0);
+    expect(result.pagerStyles).toEqual({
+        navDisplay: 'inline-flex',
+        nextHeight: '35px',
+        nextWidth: '35px',
+        nextBorder: '0px',
+        nextBackgroundColor: 'rgba(0, 0, 0, 0)',
+        nextFontWeight: '700',
+        pageTextPadding: '0px 5px'
+    });
+    expect(result.pagerIcon.backgroundImage)
+        .toContain('btn_next_page.gif');
+    expect(result.pagerIcon.text).toBe('');
+    expect(result.pagerIcon.label).toBe('Next page');
     expect(result.loaderShown).toBe(true);
     expect(loaderAtRest).toEqual({
         tag: 'TF-LOADER',

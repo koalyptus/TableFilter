@@ -275,12 +275,10 @@ test('paging bridge uses tf-pager with the legacy config',
         expect(result.state.visibleRows).toBe(5);
     });
 
-// With `enable_icons` on, legacy renders an `<input>` whose
-// `.nextPage`/`.previousPage`/`.firstPage`/`.lastPage` classes the themes
-// paint the icon on (tablefilter.css). Those classes cannot reach the
-// shadow button, so this configuration stays on the legacy markup with
-// its icon intact.
-test('paging stays on the legacy path when enable_icons is on',
+// With `enable_icons` on, the element renders icon-only buttons: the
+// shipped stylesheet paints the theme GIFs on the parts, and the bridge
+// names them with the legacy titles.
+test('paging bridge uses tf-pager with enable_icons on',
     async ({ page }) => {
         await page.goto(FIXTURE);
 
@@ -300,24 +298,29 @@ test('paging stays on the legacy path when enable_icons is on',
             tf.init();
 
             const paging = tf.feature('paging');
+            const host = paging.pagerEl;
+            const sr = host.shadowRoot;
+            const next = sr.querySelector('[part="next"]');
+            const before = paging.currentPageNb;
+            next.click();
+
             const state = {
-                pagerEl: paging.pagerEl,
-                iconClass: paging.btnNextCont.firstElementChild.className,
-                hasTitle: Boolean(paging.btnNextCont.firstElementChild
-                    .getAttribute('title')),
-                // the icon input carries no caption text, so a blank
-                // button here means the icon was dropped
-                visible: paging.btnNextCont.firstElementChild.offsetWidth > 0
+                isCE: host.nodeName === 'TF-PAGER',
+                text: next.textContent.trim(),
+                label: next.getAttribute('aria-label'),
+                firstText: sr.querySelector('[part="first-text"]').textContent,
+                reachedFeature: paging.currentPageNb === before + 1
             };
 
             paging.destroy();
             return state;
         }, PAGER_TABLE_HTML);
 
-        expect(result.pagerEl).toBe(null);
-        expect(result.iconClass).toContain('nextPage');
-        expect(result.hasTitle).toBe(true);
-        expect(result.visible).toBe(true);
+        expect(result.isCE).toBe(true);
+        expect(result.text).toBe('');
+        expect(result.label).toBe('Next page');
+        expect(result.firstText).toBe('');
+        expect(result.reachedFeature).toBe(true);
     });
 
 // A configured `btn_next_page_html` stays on the legacy markup, where the

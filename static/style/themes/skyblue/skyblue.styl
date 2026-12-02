@@ -98,6 +98,46 @@ input.reset
         background              #FFE4AB url(images/btn_last_page.gif) center center no-repeat !important
         border                  1px solid #FFB552 !important
 
+tf-pager:not([next-text])::part(next)
+    background-color            transparent
+    background-image            url(images/btn_next_page.gif)
+    border                      1px solid transparent
+
+    &:hover
+        background-color        #FFE4AB
+        background-image        url(images/btn_next_page.gif)
+        border                  1px solid #FFB552
+
+tf-pager:not([prev-text])::part(prev)
+    background-color            transparent
+    background-image            url(images/btn_prev_page.gif)
+    border                      1px solid transparent
+
+    &:hover
+        background-color        #FFE4AB
+        background-image        url(images/btn_prev_page.gif)
+        border                  1px solid #FFB552
+
+tf-pager:not([first-text])::part(first)
+    background-color            transparent
+    background-image            url(images/btn_first_page.gif)
+    border                      1px solid transparent
+
+    &:hover
+        background-color        #FFE4AB
+        background-image        url(images/btn_first_page.gif)
+        border                  1px solid #FFB552
+
+tf-pager:not([last-text])::part(last)
+    background-color            transparent
+    background-image            url(images/btn_last_page.gif)
+    border                      1px solid transparent
+
+    &:hover
+        background-color        #FFE4AB
+        background-image        url(images/btn_last_page.gif)
+        border                  1px solid #FFB552
+
 // active header
 .activeHeader
     background                  #FFE4AB !important

@@ -70,6 +70,18 @@ input.reset
 .lastPage
     background                  transparent url(images/btn_last_page.gif) center center no-repeat !important
 
+tf-pager:not([next-text])::part(next)
+    background-image            url(images/btn_next_page.gif)
+
+tf-pager:not([prev-text])::part(prev)
+    background-image            url(images/btn_previous_page.gif)
+
+tf-pager:not([first-text])::part(first)
+    background-image            url(images/btn_first_page.gif)
+
+tf-pager:not([last-text])::part(last)
+    background-image            url(images/btn_last_page.gif)
+
 // grid-layout
 
 // main container

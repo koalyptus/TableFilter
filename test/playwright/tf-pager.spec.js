@@ -1201,3 +1201,213 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
         violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)
     ).toEqual([]);
 });
+
+// The shipped stylesheet reaches the pager parts (#1080): the nav lays the
+// controls out on the legacy line, the buttons take the `input.pgInp` box,
+// the selector takes `select.pgSlc` / `input.pgNbInp`, and the indicator
+// text takes the `span.nbpg` spacing.
+test('shipped stylesheet styles the pager parts', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/tablefilter.css'
+    });
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+
+        // The legacy markup initLegacy() renders with `enable_icons: false`:
+        // classless `<span>` wrappers around the button inputs.
+        const legacy = document.createElement('div');
+        legacy.innerHTML =
+            '<span><input type="button" class="pgInp" value="|<"></span>' +
+            '<span><input type="button" class="pgInp" value="<"></span>' +
+            '<span class="nbpg"> Page </span>' +
+            '<select class="pgSlc"><option>1</option></select>' +
+            '<span class="nbpg"> of </span>' +
+            '<span class="nbpg"> 2 </span>' +
+            '<span><input type="button" class="pgInp" value=">"></span>' +
+            '<span><input type="button" class="pgInp" value=">|"></span>';
+        document.body.appendChild(legacy);
+
+        const el = document.createElement('tf-pager');
+        el.setAttribute('first-text', '|<');
+        el.setAttribute('prev-text', '<');
+        el.setAttribute('next-text', '>');
+        el.setAttribute('last-text', '>|');
+        el.setAttribute('page-text', ' Page ');
+        el.setAttribute('of-text', ' of ');
+        el.setAttribute('total-pages', '2');
+        el.setPages([{ text: '1', value: '0' }]);
+        document.body.appendChild(el);
+
+        const inputEl = document.createElement('tf-pager');
+        inputEl.setAttribute('selector-type', 'input');
+        inputEl.setPages([{ text: '1', value: '0' }]);
+        document.body.appendChild(inputEl);
+
+        const legacyInput = document.createElement('input');
+        legacyInput.className = 'pgNbInp';
+        document.body.appendChild(legacyInput);
+
+        const style = (node, props) => {
+            const computed = getComputedStyle(node);
+            return props.reduce((out, prop) => {
+                out[prop] = computed[prop];
+                return out;
+            }, {});
+        };
+
+        const BUTTON_PROPS = ['height', 'width', 'margin', 'borderTopWidth',
+            'backgroundColor', 'fontWeight', 'verticalAlign'];
+        const SELECT_PROPS = ['height', 'margin', 'borderTopWidth',
+            'borderTopStyle', 'borderTopColor', 'backgroundColor',
+            'verticalAlign'];
+        const INPUT_PROPS = ['height', 'width', 'margin', 'borderTopWidth',
+            'backgroundColor', 'verticalAlign'];
+
+        const inputPart = inputEl.shadowRoot
+            .querySelector('[part="page-input"]');
+
+        const sr = el.shadowRoot;
+        const legacySpans = legacy.querySelectorAll('span.nbpg');
+        const legacyButtons = legacy.querySelectorAll('input.pgInp');
+        const legacySelect = legacy.querySelector('select.pgSlc');
+        const elementSelect = sr.querySelector('[part="page-select"]');
+        const gap = (left, right) => right.getBoundingClientRect().left -
+            left.getBoundingClientRect().right;
+        // Legacy renders the page count as `' ' + nbPages + ' '`, so the
+        // surrounding spaces widen the span. The part renders the bare count
+        // and reproduces the spaces as horizontal margins.
+        const advance = (node) => {
+            const rect = node.getBoundingClientRect();
+            const computed = getComputedStyle(node);
+            return rect.width + parseFloat(computed.marginLeft) +
+                parseFloat(computed.marginRight);
+        };
+
+        return {
+            element: {
+                nav: style(sr.querySelector('nav'),
+                    ['display', 'alignItems', 'verticalAlign']),
+                button: style(sr.querySelector('[part="first"]'),
+                    BUTTON_PROPS),
+                select: style(elementSelect, SELECT_PROPS),
+                pageText: style(sr.querySelector('[part="page-text"]'),
+                    ['padding']),
+                total: style(sr.querySelector('[part="total-pages"]'),
+                    ['padding'])
+            },
+            legacy: {
+                button: style(legacyButtons[0], BUTTON_PROPS),
+                select: style(legacySelect, SELECT_PROPS),
+                pageText: style(legacySpans[0], ['padding']),
+                total: style(legacySpans[2], ['padding'])
+            },
+            input: style(inputPart, INPUT_PROPS),
+            inputAppearance: getComputedStyle(inputPart).appearance,
+            legacyInput: style(legacyInput, INPUT_PROPS),
+            totalWidth: {
+                element: advance(sr.querySelector('[part="total-pages"]')),
+                legacy: advance(legacySpans[2])
+            },
+            gaps: {
+                element: {
+                    pageText: gap(sr.querySelector('[part="prev"]'),
+                        elementSelect),
+                    indicator: gap(elementSelect,
+                        sr.querySelector('[part="next"]'))
+                },
+                legacy: {
+                    pageText: gap(legacyButtons[1], legacySelect),
+                    indicator: gap(legacySelect, legacyButtons[2])
+                }
+            }
+        };
+    }, COMPONENT);
+
+    expect(result.element.nav).toEqual({
+        display: 'inline-flex',
+        alignItems: 'center',
+        verticalAlign: 'middle'
+    });
+    expect(result.element.button).toEqual(result.legacy.button);
+    expect(result.element.select).toEqual(result.legacy.select);
+    expect(result.element.pageText).toEqual(result.legacy.pageText);
+    expect(result.element.total).toEqual(result.legacy.total);
+    expect(result.totalWidth.element)
+        .toBeCloseTo(result.totalWidth.legacy, 1);
+    expect(result.input).toEqual(result.legacyInput);
+    expect(result.inputAppearance).toBe('textfield');
+    expect(result.gaps.element.pageText)
+        .toBeCloseTo(result.gaps.legacy.pageText, 1);
+    expect(result.gaps.element.indicator)
+        .toBeCloseTo(result.gaps.legacy.indicator, 1);
+});
+
+// A bare <tf-pager> defaults to the legacy theme icon buttons: the
+// shipped stylesheet paints a GIF on each part, and setting that button's
+// `*-text` attribute switches it to the text look.
+test('shipped stylesheet paints the default icon buttons',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const icon = document.createElement('tf-pager');
+            document.body.appendChild(icon);
+
+            const text = document.createElement('tf-pager');
+            text.setAttribute('next-text', '>');
+            document.body.appendChild(text);
+
+            const part = (el, name) =>
+                el.shadowRoot.querySelector(`[part="${name}"]`);
+            const background = (el, name) =>
+                getComputedStyle(part(el, name)).backgroundImage;
+
+            return {
+                icons: ['first', 'prev', 'next', 'last'].reduce(
+                    (out, name) => {
+                        out[name] = background(icon, name);
+                        return out;
+                    }, {}),
+                textBackground: background(text, 'next'),
+                text: part(text, 'next').textContent.trim()
+            };
+        }, COMPONENT);
+
+        expect(result.icons.first).toContain('btn_first_page.gif');
+        expect(result.icons.prev).toContain('btn_previous_page.gif');
+        expect(result.icons.next).toContain('btn_next_page.gif');
+        expect(result.icons.last).toContain('btn_last_page.gif');
+        expect(result.textBackground).toBe('none');
+        expect(result.text).toBe('>');
+    });
+
+// A theme loaded after the base stylesheet overrides the icon images on
+// the parts, the same way it overrides `.nextPage` on the legacy input.
+test('a theme overrides the pager icon images', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/tablefilter.css'
+    });
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/themes/default/default.css'
+    });
+
+    const background = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-pager');
+        document.body.appendChild(el);
+        return getComputedStyle(
+            el.shadowRoot.querySelector('[part="next"]')).backgroundImage;
+    }, COMPONENT);
+
+    expect(background).toContain('themes/default/images/btn_next_page.gif');
+});
+
+

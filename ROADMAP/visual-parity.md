@@ -21,11 +21,21 @@ shipped stylesheet reaches `::part(trigger)` and `::part(icon)` through
 `static/style/sort.styl` (#1128). The sort bridge sets the element's
 `inline-indicator` attribute for responsive and grid layouts, so the parts
 keep the legacy in-flow positioning without matching legacy layout classes.
+`<tf-pager>` also carries shipped `::part()` rules in
+`static/style/paging.styl` (#1080) for its nav, buttons, page selector and
+indicator text.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
+
+The `<tf-pager>` parts reproduce both paging looks. With `enable_icons`
+on (the default) the shipped stylesheet paints the theme GIF backgrounds
+on the button parts; with `enable_icons: false` the bridge sets the
+`btn_*_page_text` captions. `btn_*_page_html` is user markup and keeps
+the legacy button spans (`src/modules/paging.js`).
+
 The `<tf-*>` demos carry no component presentation CSS (the shared
-`partials/style.html` partial styles page chrome only) and render unstyled
-native controls.
+`partials/style.html` partial styles page chrome only); components without
+shipped `::part()` rules render unstyled native controls.
 
 Parity is a target, not a property of the current build.
 

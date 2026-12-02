@@ -381,16 +381,14 @@ export class Paging extends Feature {
         // Render the paging controls with <tf-pager> when the source
         // registers it (Vite / module load) and no button HTML is
         // configured, otherwise with the legacy spans and controls
-        // (#926). `enableIcons` and `btn_*_page_html` keep the legacy
-        // path: the icon is painted by the `.nextPage`/`.previousPage`/
-        // `.firstPage`/`.lastPage` classes (tablefilter.css), and
-        // `btn_*_page_html` is user markup. Both render on the legacy
-        // button span only.
-        // TODO(#965): route enableIcons and btn_*_page_html through the
-        // element once theming moves to `::part()`.
+        // (#926). With icons on, the shipped stylesheet paints the theme
+        // GIFs on the button parts; with icons off, the bridge sets the
+        // `btn_*_page_text` captions. `btn_*_page_html` is user markup and
+        // keeps the legacy path.
+        // TODO(#965): route btn_*_page_html through the element once the
+        // bridge can project custom button content.
         if (typeof customElements !== 'undefined' &&
-            customElements.get('tf-pager') && !tf.enableIcons &&
-            !this.hasBtnHtml()) {
+            customElements.get('tf-pager') && !this.hasBtnHtml()) {
             this.initCE(targetEl);
         } else {
             this.initLegacy(targetEl);
@@ -433,7 +431,11 @@ export class Paging extends Feature {
             pagerEl.setAttribute('buttons', 'false');
         }
 
-        this.setPagerButtons(pagerEl);
+        if (tf.enableIcons) {
+            this.setPagerIconLabels(pagerEl);
+        } else {
+            this.setPagerButtons(pagerEl);
+        }
 
         if (!this.isEnabled()) {
             pagerEl.setAttribute('disabled', '');
@@ -597,13 +599,14 @@ export class Paging extends Feature {
     }
 
     /**
-     * Whether a `btn_*_page_html` value is set
+     * Whether a `btn_*_page_html` value is configured
      * @return {Boolean} True when any button HTML is configured
      * @private
      */
     hasBtnHtml() {
-        return Boolean(this.btnFirstPageHtml || this.btnPrevPageHtml ||
-            this.btnNextPageHtml || this.btnLastPageHtml);
+        let f = this.config.paging || {};
+        return Boolean(f.btn_first_page_html || f.btn_prev_page_html ||
+            f.btn_next_page_html || f.btn_last_page_html);
     }
 
     /**
@@ -621,6 +624,24 @@ export class Paging extends Feature {
 
         btns.forEach((btn) => {
             pagerEl.setAttribute(`${btn.part}-text`, btn.text);
+        });
+    }
+
+    /**
+     * Name the icon-only <tf-pager> buttons with the legacy titles.
+     * @param {DOMElement} pagerEl <tf-pager> host
+     * @private
+     */
+    setPagerIconLabels(pagerEl) {
+        let labels = [
+            { part: 'first', label: 'First page' },
+            { part: 'prev', label: 'Previous page' },
+            { part: 'next', label: 'Next page' },
+            { part: 'last', label: 'Last page' }
+        ];
+
+        labels.forEach((btn) => {
+            pagerEl.setAttribute(`accessible-${btn.part}-label`, btn.label);
         });
     }
 
