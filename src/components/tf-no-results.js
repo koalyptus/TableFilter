@@ -26,6 +26,9 @@ TEMPLATE.innerHTML = `
     <span part="message"></span>
 `;
 
+/**
+ * No-results announcement with slotted content and a plain-text fallback.
+ */
 export class TfNoResultsElement extends HTMLElement {
     constructor() {
         super();
@@ -39,16 +42,26 @@ export class TfNoResultsElement extends HTMLElement {
             'slotchange', () => this._syncLayout());
     }
 
+    /**
+     * Host attributes rendered into the message part.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['text'];
     }
 
+    /**
+     * Apply the live-region contract and render the host attributes.
+     */
     connectedCallback() {
         applyLiveRegion(this);
         this._update();
         this._syncLayout();
     }
 
+    /**
+     * Render the changed host attributes.
+     */
     attributeChangedCallback() {
         this._update();
     }

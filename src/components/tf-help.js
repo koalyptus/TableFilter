@@ -61,6 +61,9 @@ TEMPLATE.innerHTML = `
     </dialog>
 `;
 
+/**
+ * Help instructions in a native modal `<dialog>`.
+ */
 export class TfHelpElement extends HTMLElement {
     constructor() {
         super();
@@ -111,23 +114,37 @@ export class TfHelpElement extends HTMLElement {
         this._dialog.addEventListener('close', () => this._onClose());
     }
 
+    /**
+     * Host attributes rendered into the trigger, dialog and close control.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['accessible-label', 'trigger-text',
             'accessible-dialog-label',
             'instructions-text', 'close-text', 'open', 'disabled'];
     }
 
+    /**
+     * Render the host attributes and apply the open state.
+     */
     connectedCallback() {
         this._update();
         this._applyOpen();
     }
 
+    /**
+     * Close the dialog when it is open.
+     */
     disconnectedCallback() {
         if (this._dialog.open) {
             this._dialog.close();
         }
     }
 
+    /**
+     * Render the changed host attributes and apply the open state when
+     * `open` changes.
+     */
     attributeChangedCallback(name) {
         this._update();
         if (name === 'open') {
@@ -372,6 +389,9 @@ export class TfHelpElement extends HTMLElement {
             return;
         }
         if (this._trigger.hidden) {
+            /**
+             * @private
+             */
             this.tabIndex = -1;
             this.focus();
             return;

@@ -27,6 +27,9 @@ TEMPLATE.innerHTML = `
     <span part="count"></span>
 `;
 
+/**
+ * Rows counter that announces count changes through a polite live region.
+ */
 export class TfRowsCounterElement extends HTMLElement {
     constructor() {
         super();
@@ -36,16 +39,26 @@ export class TfRowsCounterElement extends HTMLElement {
         this._countEl = this.shadowRoot.querySelector('[part="count"]');
     }
 
+    /**
+     * Host attributes rendered into the label and count parts.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['text', 'count'];
     }
 
+    /**
+     * Apply the live-region contract and render the host attributes.
+     */
     connectedCallback() {
         // Live-region contract: the counter announces count changes.
         applyLiveRegion(this);
         this._update();
     }
 
+    /**
+     * Render the changed host attributes.
+     */
     attributeChangedCallback() {
         this._update();
     }

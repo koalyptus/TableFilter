@@ -83,6 +83,9 @@ TEMPLATE.innerHTML = `
     </nav>
 `;
 
+/**
+ * Pagination controls with a navigation landmark and per-button slots.
+ */
 export class TfPagerElement extends HTMLElement {
     constructor() {
         super();
@@ -104,6 +107,11 @@ export class TfPagerElement extends HTMLElement {
         this._pages = [];
     }
 
+    /**
+     * Host attributes rendered into the landmark, buttons and selector,
+     * including per-button labels and text.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['accessible-label', 'disabled', 'buttons', 'page',
             'total-pages', 'page-text', 'of-text', 'selector-type',
@@ -112,10 +120,16 @@ export class TfPagerElement extends HTMLElement {
             .concat(BUTTONS.map((btn) => `${btn.part}-text`));
     }
 
+    /**
+     * Render the host attributes into the shadow parts.
+     */
     connectedCallback() {
         this._update();
     }
 
+    /**
+     * Render the changed host attributes into the shadow parts.
+     */
     attributeChangedCallback() {
         this._update();
     }

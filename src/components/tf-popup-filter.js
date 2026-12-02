@@ -41,6 +41,9 @@ TEMPLATE.innerHTML = `
     </div>
 `;
 
+/**
+ * Column-filter popup with a trigger and a non-modal dialog.
+ */
 export class TfPopupFilterElement extends HTMLElement {
     constructor() {
         super();
@@ -69,11 +72,19 @@ export class TfPopupFilterElement extends HTMLElement {
         this.addEventListener('keydown', (event) => this._onKeydown(event));
     }
 
+    /**
+     * Host attributes rendered into the trigger and popup.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['trigger-text', 'accessible-label',
             'accessible-popup-label', 'open', 'disabled'];
     }
 
+    /**
+     * Render the host attributes, reset the reported open state, and
+     * listen for outside pointer presses.
+     */
     connectedCallback() {
         this._update();
         this._reportedOpen = this.hasAttribute('open');
@@ -82,11 +93,18 @@ export class TfPopupFilterElement extends HTMLElement {
             'pointerdown', this._onOutsidePointerDown, true);
     }
 
+    /**
+     * Stop listening for outside pointer presses.
+     */
     disconnectedCallback() {
         this.ownerDocument.removeEventListener(
             'pointerdown', this._onOutsidePointerDown, true);
     }
 
+    /**
+     * Render the changed host attributes and apply the open state when
+     * `open` changes.
+     */
     attributeChangedCallback(name) {
         this._update();
         if (name === 'open') {
@@ -386,6 +404,9 @@ export class TfPopupFilterElement extends HTMLElement {
             this._trigger.focus();
             return;
         }
+        /**
+         * @private
+         */
         this.tabIndex = -1;
         this.focus();
     }

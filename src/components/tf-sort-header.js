@@ -89,6 +89,9 @@ TEMPLATE.innerHTML =
     '<button type="button" part="trigger" aria-labelledby="label">' +
         '<span part="icon" aria-hidden="true"></span></button>';
 
+/**
+ * Keyboard-operable sort trigger for a sortable column header.
+ */
 export class TfSortHeaderElement extends HTMLElement {
     constructor() {
         super();
@@ -102,18 +105,31 @@ export class TfSortHeaderElement extends HTMLElement {
         this._sortTarget = null;
     }
 
+    /**
+     * Host attributes rendered into the trigger and reflected as sort state.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['accessible-label', 'text', 'sort-direction'];
     }
 
+    /**
+     * Render the host attributes into the shadow parts.
+     */
     connectedCallback() {
         this._update();
     }
 
+    /**
+     * Release the sort target and render the remaining column state.
+     */
     disconnectedCallback() {
         this._releaseSortTarget();
     }
 
+    /**
+     * Render the changed host attributes into the shadow parts.
+     */
     attributeChangedCallback() {
         this._update();
     }

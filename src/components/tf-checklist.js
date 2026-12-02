@@ -90,6 +90,9 @@ function normalizeOption(entry) {
     };
 }
 
+/**
+ * Multi-select filter popup following the WAI-ARIA combobox pattern.
+ */
 export class TfChecklistElement extends HTMLElement {
     constructor() {
         super();
@@ -119,16 +122,26 @@ export class TfChecklistElement extends HTMLElement {
         });
     }
 
+    /**
+     * Host attributes rendered into the trigger and listbox.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['trigger-text', 'accessible-label',
             'accessible-listbox-label', 'open',
             'disabled', 'col']; // 'col' reserved for #929 column mapping
     }
 
+    /**
+     * Render the host attributes into the trigger and listbox.
+     */
     connectedCallback() {
         this._update();
     }
 
+    /**
+     * Render the changed host attributes into the trigger and listbox.
+     */
     attributeChangedCallback() {
         this._update();
     }

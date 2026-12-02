@@ -42,6 +42,10 @@ TEMPLATE.innerHTML = `
     <span part="message"></span>
 `;
 
+/**
+ * Status indicator that announces label and message updates through a
+ * polite live region.
+ */
 export class TfStatusElement extends HTMLElement {
     constructor() {
         super();
@@ -51,10 +55,17 @@ export class TfStatusElement extends HTMLElement {
         this._msgEl = this.shadowRoot.querySelector('[part="message"]');
     }
 
+    /**
+     * Host attributes rendered into the label and message parts.
+     * @type {Array<String>}
+     */
     static get observedAttributes() {
         return ['text', 'message'];
     }
 
+    /**
+     * Apply the live-region contract and render the host attributes.
+     */
     connectedCallback() {
         // Live-region contract (#906): the host is the region, so a
         // message change is announced once, as "label message".
@@ -62,6 +73,9 @@ export class TfStatusElement extends HTMLElement {
         this._update();
     }
 
+    /**
+     * Render the changed host attributes.
+     */
     attributeChangedCallback() {
         this._update();
     }
