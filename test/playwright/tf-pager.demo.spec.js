@@ -97,6 +97,17 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             attr: resultsHost.getAttribute('page-length')
         };
 
+        // Visual parity (#1081): the shipped stylesheet reaches the
+        // results-per-page parts and the demo carries no CSS of its own.
+        const resultsSelectStyle = getComputedStyle(resultsSelect);
+        const resultsStyles = {
+            selectHeight: resultsSelectStyle.height,
+            selectMargin: resultsSelectStyle.margin,
+            selectBorder: resultsSelectStyle.borderTopWidth,
+            selectBackgroundColor: resultsSelectStyle.backgroundColor,
+            selectVerticalAlign: resultsSelectStyle.verticalAlign
+        };
+
         // 1177 rows (countries-table partial) at length 10.
         const totalPages = host.getAttribute('total-pages');
 
@@ -180,7 +191,8 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             legacyLeftovers,
             loaderShown,
             pagerStyles,
-            pagerIcon
+            pagerIcon,
+            resultsStyles
         };
     });
 
@@ -222,6 +234,13 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         .toContain('btn_next_page.gif');
     expect(result.pagerIcon.text).toBe('');
     expect(result.pagerIcon.label).toBe('Next page');
+    expect(result.resultsStyles).toEqual({
+        selectHeight: '35px',
+        selectMargin: '0px 0px 0px 5px',
+        selectBorder: '1px',
+        selectBackgroundColor: 'rgb(255, 255, 255)',
+        selectVerticalAlign: 'middle'
+    });
     expect(result.loaderShown).toBe(true);
     expect(loaderAtRest).toEqual({
         tag: 'TF-LOADER',

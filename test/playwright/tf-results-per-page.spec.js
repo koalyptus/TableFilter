@@ -429,6 +429,140 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
     expect(result.color).toBe('rgb(1, 2, 3)');
 });
 
+// The shipped stylesheet reaches the results-per-page parts (#1081): the
+// selector takes `select.rspg` and the label text takes `span.rspgSpan`.
+test('shipped stylesheet styles the results-per-page parts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacy = document.createElement('div');
+            legacy.innerHTML =
+                '<span class="rspgSpan">Records: </span>' +
+                '<select class="rspg"><option>10</option></select>';
+            document.body.appendChild(legacy);
+
+            const el = document.createElement('tf-results-per-page');
+            el.setAttribute('results-text', 'Records: ');
+            el.setPageLengths([10]);
+            document.body.appendChild(el);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+            const gap = (left, right) =>
+                right.getBoundingClientRect().left -
+                left.getBoundingClientRect().right;
+
+            const SELECT_PROPS = ['height', 'margin', 'borderTopWidth',
+                'borderTopStyle', 'borderTopColor', 'backgroundColor',
+                'verticalAlign', 'fontSize'];
+            const TEXT_PROPS = ['fontSize'];
+
+            const sr = el.shadowRoot;
+            const legacySelect = legacy.querySelector('select.rspg');
+            const legacyText = legacy.querySelector('span.rspgSpan');
+            const elementSelect = sr.querySelector('[part="results-select"]');
+            const elementText = sr.querySelector('[part="results-text"]');
+
+            return {
+                element: {
+                    select: style(elementSelect, SELECT_PROPS),
+                    text: style(elementText, TEXT_PROPS)
+                },
+                legacy: {
+                    select: style(legacySelect, SELECT_PROPS),
+                    text: style(legacyText, TEXT_PROPS)
+                },
+                gap: {
+                    element: gap(elementText, elementSelect),
+                    legacy: gap(legacyText, legacySelect)
+                },
+                offset: {
+                    element: elementSelect.getBoundingClientRect().top -
+                        elementText.getBoundingClientRect().top,
+                    legacy: legacySelect.getBoundingClientRect().top -
+                        legacyText.getBoundingClientRect().top
+                }
+            };
+        }, COMPONENT);
+
+        expect(result.element.select).toEqual(result.legacy.select);
+        expect(result.element.text).toEqual(result.legacy.text);
+        expect(result.gap.element).toBeCloseTo(result.gap.legacy, 1);
+        expect(result.offset.element).toBeCloseTo(result.offset.legacy, 1);
+    });
+
+// Each shipped theme keeps the results-per-page parts on the legacy look
+// (#1081): the selector and label text match the legacy markup after the
+// theme stylesheet loads.
+test('shipped themes keep the results-per-page look', async ({ page }) => {
+    const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+    for (const theme of themes) {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+        await page.addStyleTag({
+            url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacy = document.createElement('div');
+            legacy.innerHTML =
+                '<span class="rspgSpan">Records: </span>' +
+                '<select class="rspg"><option>10</option></select>';
+            document.body.appendChild(legacy);
+
+            const el = document.createElement('tf-results-per-page');
+            el.setAttribute('results-text', 'Records: ');
+            el.setPageLengths([10]);
+            document.body.appendChild(el);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const SELECT_PROPS = ['height', 'margin', 'borderTopWidth',
+                'borderTopStyle', 'borderTopColor', 'backgroundColor',
+                'verticalAlign', 'fontSize'];
+            const sr = el.shadowRoot;
+            return {
+                element: {
+                    select: style(sr.querySelector('[part="results-select"]'),
+                        SELECT_PROPS),
+                    text: style(sr.querySelector('[part="results-text"]'),
+                        ['fontSize'])
+                },
+                legacy: {
+                    select: style(legacy.querySelector('select.rspg'),
+                        SELECT_PROPS),
+                    text: style(legacy.querySelector('span.rspgSpan'),
+                        ['fontSize'])
+                }
+            };
+        }, COMPONENT);
+
+        expect(result.element, theme).toEqual(result.legacy);
+    }
+});
+
 // The element exists to name its select, so a scan over both name paths
 // (host-supplied text and the default) is what fails CI if a refactor
 // drops the label. Scoped to its own wrapper so unrelated page findings
