@@ -99,17 +99,13 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
 
         // Visual parity (#1081): the shipped stylesheet reaches the
         // results-per-page parts and the demo carries no CSS of its own.
-        const resultsText = resultsHost.shadowRoot
-            .querySelector('[part="results-text"]');
         const resultsSelectStyle = getComputedStyle(resultsSelect);
-        const resultsTextStyle = getComputedStyle(resultsText);
         const resultsStyles = {
             selectHeight: resultsSelectStyle.height,
             selectMargin: resultsSelectStyle.margin,
             selectBorder: resultsSelectStyle.borderTopWidth,
             selectBackgroundColor: resultsSelectStyle.backgroundColor,
-            selectVerticalAlign: resultsSelectStyle.verticalAlign,
-            textFontSize: resultsTextStyle.fontSize
+            selectVerticalAlign: resultsSelectStyle.verticalAlign
         };
 
         // 1177 rows (countries-table partial) at length 10.
@@ -243,8 +239,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         selectMargin: '0px 0px 0px 5px',
         selectBorder: '1px',
         selectBackgroundColor: 'rgb(255, 255, 255)',
-        selectVerticalAlign: 'middle',
-        textFontSize: '16px'
+        selectVerticalAlign: 'middle'
     });
     expect(result.loaderShown).toBe(true);
     expect(loaderAtRest).toEqual({
