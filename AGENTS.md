@@ -58,9 +58,9 @@ issue, PR description or commit body.
 
 ## Running tests locally
 
-The test toolchain (grunt-qunit, PhantomJS, Babel 6) is about ten years old and
-breaks on current Node. CI runs `npm test` on Node 8.9.4 and builds on Node 24
-with `NODE_OPTIONS=--openssl-legacy-provider`. Match that locally.
+The QUnit runner (grunt-qunit, PhantomJS) is about ten years old and breaks on
+current Node; the Playwright suites are the supported path. CI runs the build
+and Playwright suites on Node 24.
 
 ## Versioning
 
