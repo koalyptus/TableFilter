@@ -154,3 +154,20 @@ tf-pager
         width                   $min-width
         appearance              textfield
         -moz-appearance         textfield
+
+/**
+ * <tf-results-per-page> shadow parts (src/components/tf-results-per-page.js)
+ *
+ * The parts reproduce `select.rspg` and `span.rspgSpan`. `results-label`
+ * wraps the text and the select; legacy renders the text as a sibling
+ * `span.rspgSpan`, so it has no legacy rule.
+ */
+
+tf-results-per-page
+    &::part(results-select)
+        filter()
+        margin                  0 0 0 5px
+        vertical-align          middle
+
+    &::part(results-text)
+        font-size               inherit

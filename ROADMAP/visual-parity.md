@@ -23,7 +23,9 @@ shipped stylesheet reaches `::part(trigger)` and `::part(icon)` through
 keep the legacy in-flow positioning without matching legacy layout classes.
 `<tf-pager>` also carries shipped `::part()` rules in
 `static/style/paging.styl` (#1080) for its nav, buttons, page selector and
-indicator text.
+indicator text. `<tf-results-per-page>` carries rules in the same file
+(#1081) for the label text and selector; `results-label` has no legacy
+rule because legacy renders the text as a sibling `span.rspgSpan`.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 

@@ -34,8 +34,11 @@
  *
  * Styling is left to the theme via `--tf-*` custom properties and
  * `::part()`; the legacy `results_slc_css_class` and
- * `results_span_css_class` keys are `::part()` hooks, and no CSS class or
- * presentational style is shipped.
+ * `results_span_css_class` keys are `::part()` hooks. The shipped
+ * stylesheet reproduces the legacy `select.rspg` and `span.rspgSpan` look
+ * on `results-select` and `results-text` (static/style/paging.styl,
+ * #1081). No CSS class or presentational style is shipped in the
+ * element.
  *
  * Importing this module registers the element. It is not part of the
  * legacy webpack bundle; consumers load it as a module.
