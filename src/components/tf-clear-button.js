@@ -41,7 +41,7 @@ export class TfClearButtonElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the button.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['accessible-label', 'text', 'disabled'];

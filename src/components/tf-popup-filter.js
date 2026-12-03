@@ -74,7 +74,7 @@ export class TfPopupFilterElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the trigger and popup.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['trigger-text', 'accessible-label',

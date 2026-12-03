@@ -41,7 +41,7 @@ export class TfRowsCounterElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the label and count parts.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['text', 'count'];

@@ -81,7 +81,7 @@ export class TfResultsPerPageElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the label and select.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['accessible-label', 'results-text', 'page-length'];

@@ -28,7 +28,7 @@ const isPublicApi = (doc) => {
         return false;
     }
     if (doc.kind === 'class' || doc.kind === 'variable' ||
-        doc.kind === 'function') {
+        doc.kind === 'function' || doc.kind === 'method') {
         return doc.export === true;
     }
     return doc.kind === 'member' || doc.kind === 'get';
@@ -38,7 +38,8 @@ const hasDescription = (doc) =>
     typeof doc.description === 'string' && doc.description.trim() !== '';
 
 const hasConcreteType = (doc) =>
-    doc.type && doc.type.types && doc.type.types.indexOf('*') === -1;
+    (doc.type && doc.type.types && doc.type.types.indexOf('*') === -1) ||
+    (doc.return && doc.return.types && doc.return.types.indexOf('*') === -1);
 
 const failures = index.filter((doc) => {
     if (!isPublicApi(doc)) {

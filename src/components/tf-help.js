@@ -116,7 +116,7 @@ export class TfHelpElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the trigger, dialog and close control.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['accessible-label', 'trigger-text',

@@ -124,7 +124,7 @@ export class TfChecklistElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the trigger and listbox.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['trigger-text', 'accessible-label',

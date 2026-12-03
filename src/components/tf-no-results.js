@@ -44,7 +44,7 @@ export class TfNoResultsElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the message part.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['text'];

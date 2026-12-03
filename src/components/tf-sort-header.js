@@ -107,7 +107,7 @@ export class TfSortHeaderElement extends HTMLElement {
 
     /**
      * Host attributes rendered into the trigger and reflected as sort state.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['accessible-label', 'text', 'sort-direction'];

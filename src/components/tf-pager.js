@@ -110,7 +110,7 @@ export class TfPagerElement extends HTMLElement {
     /**
      * Host attributes rendered into the landmark, buttons and selector,
      * including per-button labels and text.
-     * @type {Array<String>}
+     * @return {Array<String>}
      */
     static get observedAttributes() {
         return ['accessible-label', 'disabled', 'buttons', 'page',
