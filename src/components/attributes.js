@@ -1,23 +1,27 @@
-/**
- * Shared host-attribute conventions for the custom elements
- * (ROADMAP/hybrid-migration-strategy.md), kept in one place so the
- * components share a source instead of copy-pasting the same lists and
- * contracts:
- *
- * - the skip rule for the `<table-filter>` attribute -> config
- *   normalization (`PRESENTATION_ATTRIBUTES`, `FORBIDDEN_KEYS`,
- *   `isSkippedAttribute()`), and
- * - the live-region contract the announcing components enforce
- *   (`LIVE_REGION_ATTRIBUTES`, `applyLiveRegion()`).
- */
+// Shared host-attribute conventions for the custom elements
+// (ROADMAP/hybrid-migration-strategy.md), kept in one place so the
+// components share a source instead of copy-pasting the same lists and
+// contracts:
+//
+// - the skip rule for the `<table-filter>` attribute -> config
+//   normalization (`PRESENTATION_ATTRIBUTES`, `FORBIDDEN_KEYS`,
+//   `isSkippedAttribute()`), and
+// - the live-region contract the announcing components enforce
+//   (`LIVE_REGION_ATTRIBUTES`, `applyLiveRegion()`).
 
-// HTML presentation attributes that are never component configuration.
+/**
+ * HTML presentation attributes that are never component configuration.
+ * @type {Array<String>}
+ */
 export const PRESENTATION_ATTRIBUTES = ['id', 'class', 'style', 'slot',
     'hidden', 'title', 'lang', 'dir', 'role', 'tabindex', 'part',
     'exportparts'];
 
-// Keys that would reach a config object's own prototype instead of
-// defining an option.
+/**
+ * Keys that reach a config object's prototype instead of defining an
+ * option.
+ * @type {Array<String>}
+ */
 export const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype'];
 
 /**
@@ -37,11 +41,14 @@ export function isSkippedAttribute(name, extraSkips) {
         FORBIDDEN_KEYS.indexOf(name) !== -1;
 }
 
-// Live-region contract for components that announce updates. `role`
-// `status` already implies polite and atomic, but they are set (not
-// merely defaulted) on connect so a wrong consumer value is corrected;
-// the host is the region and the shadow parts stay ARIA-free so an
-// update is announced once, not twice.
+// `role` `status` already implies polite and atomic, but they are set
+// (not merely defaulted) on connect so a wrong consumer value is
+// corrected; the host is the region and the shadow parts stay ARIA-free
+// so an update is announced once, not twice.
+/**
+ * ARIA attributes that make a host a polite, atomic live region.
+ * @type {Object}
+ */
 export const LIVE_REGION_ATTRIBUTES = {
     role: 'status',
     'aria-live': 'polite',

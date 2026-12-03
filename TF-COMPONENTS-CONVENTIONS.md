@@ -84,6 +84,10 @@ before opening a review.
   **never cite line numbers**
 - [ ] Out-of-scope behaviour explicitly named (e.g. `#932 sets aria-sort`, `#933
   bridges the sort extension`)
+- [ ] Public API documentation: a class summary immediately above
+  `export class`, `@type` on public instance fields, `@return` on
+  `observedAttributes`, and a description on each lifecycle callback
+- [ ] `npm run check:docs` passes
 
 ## 8. Issue and PR obligations
 
