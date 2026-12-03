@@ -59,6 +59,11 @@ jobs:
         env:
           NODE_OPTIONS: --openssl-legacy-provider
 
+      # Guard the ESDoc reference: every public component class, field and
+      # exported utility must carry a description and concrete type (#1149).
+      - name: Check component API docs
+        run: node scripts/check-component-docs.js
+
       # After the webpack build: its CleanWebpackPlugin wipes dist/, so the
       # Vite outputs (esm/cjs/umd + staged legacy copy) would not survive
       # otherwise.

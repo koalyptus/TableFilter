@@ -28,6 +28,9 @@ TEMPLATE.innerHTML = `
     </button>
 `;
 
+/**
+ * Clear button with an accessible name and native keyboard activation.
+ */
 export class TfClearButtonElement extends HTMLElement {
     constructor() {
         super();
@@ -36,14 +39,24 @@ export class TfClearButtonElement extends HTMLElement {
         this._button = this.shadowRoot.querySelector('button');
     }
 
+    /**
+     * Host attributes rendered into the button.
+     * @return {Array<String>}
+     */
     static get observedAttributes() {
         return ['accessible-label', 'text', 'disabled'];
     }
 
+    /**
+     * Render the host attributes into the button.
+     */
     connectedCallback() {
         this._update();
     }
 
+    /**
+     * Render the changed host attributes into the button.
+     */
     attributeChangedCallback() {
         this._update();
     }

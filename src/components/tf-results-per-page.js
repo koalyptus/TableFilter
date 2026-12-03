@@ -51,6 +51,9 @@ TEMPLATE.innerHTML = `
     </label>
 `;
 
+/**
+ * Labelled select that picks the number of rows per page.
+ */
 export class TfResultsPerPageElement extends HTMLElement {
     constructor() {
         super();
@@ -76,14 +79,24 @@ export class TfResultsPerPageElement extends HTMLElement {
         });
     }
 
+    /**
+     * Host attributes rendered into the label and select.
+     * @return {Array<String>}
+     */
     static get observedAttributes() {
         return ['accessible-label', 'results-text', 'page-length'];
     }
 
+    /**
+     * Render the host attributes into the label and select.
+     */
     connectedCallback() {
         this._update();
     }
 
+    /**
+     * Render the changed host attributes into the label and select.
+     */
     attributeChangedCallback() {
         this._update();
     }

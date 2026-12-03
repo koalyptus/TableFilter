@@ -48,6 +48,11 @@ const BRIDGED_EVENTS = [
 // they never map to config keys.
 const STRUCTURAL_ATTRIBUTES = ['for', 'config'];
 
+/**
+ * Declarative shell around the legacy TableFilter engine: resolves the
+ * backing table, maps host attributes to configuration, and re-dispatches
+ * engine events as DOM `CustomEvent`s.
+ */
 export class TableFilterElement extends HTMLElement {
     constructor() {
         super();
@@ -58,6 +63,10 @@ export class TableFilterElement extends HTMLElement {
         this._hostObserver = null;
     }
 
+    /**
+     * Start observing host attributes and initialise the engine from the
+     * current markup.
+     */
     connectedCallback() {
         this._connected = true;
         // Observe the host's attributes so runtime configuration changes
@@ -71,6 +80,9 @@ export class TableFilterElement extends HTMLElement {
         this._init();
     }
 
+    /**
+     * Tear down the engine and stop observing host attributes.
+     */
     disconnectedCallback() {
         this._connected = false;
         this._teardown();
@@ -88,6 +100,10 @@ export class TableFilterElement extends HTMLElement {
      */
     _init() {
         this._teardown();
+        /**
+         * The table backing the engine, or null until one resolves.
+         * @type {HTMLTableElement|null}
+         */
         this.table = this._resolveTable();
 
         if (!this.table) {
@@ -102,6 +118,11 @@ export class TableFilterElement extends HTMLElement {
         // constructor requires at least 1 row). Leave it uninitialised
         // and watch the table so rows arriving later initialise it.
         if (this.table.rows.length === 0) {
+            /**
+             * The TableFilter engine instance, or null when the table is
+             * missing or has no rows.
+             * @type {TableFilter|null}
+             */
             this.tf = null;
             this._observeEmptyTable();
             return;

@@ -28,6 +28,9 @@ TEMPLATE.innerHTML = `
     <span part="message"></span>
 `;
 
+/**
+ * Activity indicator that announces its message through a polite live region.
+ */
 export class TfLoaderElement extends HTMLElement {
     constructor() {
         super();
@@ -41,10 +44,17 @@ export class TfLoaderElement extends HTMLElement {
             'slotchange', () => this._syncLayout());
     }
 
+    /**
+     * Host attributes rendered into the message part.
+     * @return {Array<String>}
+     */
     static get observedAttributes() {
         return ['text'];
     }
 
+    /**
+     * Apply the live-region contract and render the host attributes.
+     */
     connectedCallback() {
         // Live-region contract: `applyLiveRegion()` sets role=status,
         // aria-live=polite and aria-atomic=true on the host.
@@ -53,6 +63,9 @@ export class TfLoaderElement extends HTMLElement {
         this._syncLayout();
     }
 
+    /**
+     * Render the changed host attributes.
+     */
     attributeChangedCallback() {
         this._update();
     }

@@ -46,6 +46,7 @@
     "test:node-require": "node scripts/check-node-require.js",
     "test:vite-smoke": "playwright test test/playwright/vite-smoke.spec.js",
     "esdoc": "esdoc",
+    "check:docs": "npm run esdoc && node scripts/check-component-docs.js",
     "dist": "grunt",
     "build:all": "grunt build-all",
     "start": "npm run server"
