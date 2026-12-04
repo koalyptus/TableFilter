@@ -56,8 +56,6 @@ jobs:
       # that gets uploaded and synced to S3.
       - name: Build deployment files
         run: npm run build:all
-        env:
-          NODE_OPTIONS: --openssl-legacy-provider
 
       # Guard the ESDoc reference: every public component class, field and
       # exported utility must carry a description and concrete type (#1149).
