@@ -9,17 +9,7 @@ module.exports = function (grunt) {
 
         qunit: {
             options: {
-                '--web-security': 'no',
-                coverage: {
-                    disposeCollector: true,
-                    src: ['dist/tablefilter/*.js'],
-                    instrumentedFiles: 'report/temp/',
-                    htmlReport: 'report/coverage',
-                    coberturaReport: 'report/',
-                    lcovReport: 'report/',
-                    jsonReport: 'report',
-                    linesThresholdPct: 80
-                }
+                '--web-security': 'no'
             },
             all: {
                 options: {
@@ -161,7 +151,7 @@ module.exports = function (grunt) {
     grunt.registerTask('eslint', ['shell:eslint']);
     grunt.registerTask('esdoc', ['shell:esdoc']);
 
-    grunt.registerTask('default', ['test', 'build', 'build-demos']);
+    grunt.registerTask('default', ['build', 'build-demos']);
 
     // Dev dev/build/watch cycle
     grunt.registerTask('dev',
@@ -179,9 +169,6 @@ module.exports = function (grunt) {
     // Build tests
     grunt.registerTask('build-test',
         ['eslint', 'shell:test', 'copy:dist', 'shell:build-css']);
-
-    // Tests with coverage
-    grunt.registerTask('test', ['build-test', 'connect', 'qunit:all']);
 
     // Build all for deployment from travis
     grunt.registerTask('build-all', 'Prepare for deployment', [

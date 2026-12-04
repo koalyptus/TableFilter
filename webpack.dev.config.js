@@ -8,7 +8,6 @@ module.exports = {
     resolve: webpackConfig.resolve,
     module: webpackConfig.module,
     devtool: 'source-map',
-    plugins: [],
     devServer: {
         port: 8080,
         host: '0.0.0.0',

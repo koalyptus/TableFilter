@@ -21,7 +21,8 @@ module.exports = {
         path: path.join(__dirname, '/dist/tablefilter'),
         filename: 'tablefilter.js',
         chunkFilename: 'tf-[name]-[chunkhash].js',
-        libraryTarget: 'umd'
+        libraryTarget: 'umd',
+        publicPath: ''
     },
     resolve: {
         extensions: ['.js'],
@@ -70,7 +71,7 @@ module.exports = {
                 terserOptions: {
                     format: {
                         beautify: false,
-                        comments: false
+                        comments: /^\**!|@preserve|@license|@cc_on/i
                     },
                     keep_fnames: true
                 }
