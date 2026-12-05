@@ -115,11 +115,10 @@ To run all the tests:
 npm test
 ```
 
-or to run specific test(s):
+or to run a single QUnit page:
 
 ```shell
-grunt test-only:test.html
-grunt test-only:test.html,test-sort.html
+npx playwright test test/playwright/qunit.all.spec.js -g "QUnit suite: test/test.html"
 ```
 
 The Playwright suite enforces 100% coverage for `src/components/*.js`:
