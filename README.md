@@ -107,24 +107,25 @@ The
 ```shell
 npm run dist
 ```
-command will create a production build, run the tests and finally generate
-the demos:
+command will create a production build and generate the demos.
 
-To run all the tests and generate the coverage report:
+To run all the tests:
 
 ```shell
 npm test
 ```
 
-or to run specific test(s):
+or to run a single QUnit page:
 
 ```shell
-grunt test-only:test.html
-grunt test-only:test.html,test-sort.html
+npx playwright test test/playwright/qunit.all.spec.js -g "QUnit suite: test/test.html"
 ```
 
-to view the coverage report(s), open the `index.html` under the
-`report/coverage` folder.
+The Playwright suite enforces 100% coverage for `src/components/*.js`:
+
+```shell
+npm run test:playwright
+```
 
 ## Demos
 Check out the online [examples](http://www.tablefilter.com/examples.html)

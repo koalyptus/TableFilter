@@ -1,46 +1,7 @@
 module.exports = function (grunt) {
-    var fs = require('fs');
-    var path = require('path');
-    var testDir = 'test';
-    var testHost = 'http://localhost:8000/';
     var pkg = grunt.file.readJSON('package.json');
 
     grunt.initConfig({
-
-        qunit: {
-            options: {
-                '--web-security': 'no',
-                coverage: {
-                    disposeCollector: true,
-                    src: ['dist/tablefilter/*.js'],
-                    instrumentedFiles: 'report/temp/',
-                    htmlReport: 'report/coverage',
-                    coberturaReport: 'report/',
-                    lcovReport: 'report/',
-                    jsonReport: 'report',
-                    linesThresholdPct: 80
-                }
-            },
-            all: {
-                options: {
-                    urls: getTestFiles(testDir, testHost)
-                }
-            },
-            only: {
-                options: {
-                    urls: []
-                }
-            }
-        },
-
-        connect: {
-            server: {
-                options: {
-                    port: 8000,
-                    base: '.'
-                }
-            }
-        },
 
         copy: {
             dist: {
@@ -154,14 +115,12 @@ module.exports = function (grunt) {
     grunt.loadNpmTasks('grunt-contrib-clean');
     grunt.loadNpmTasks('grunt-contrib-watch');
     grunt.loadNpmTasks('grunt-string-replace');
-    grunt.loadNpmTasks('grunt-contrib-connect');
     grunt.loadNpmTasks('grunt-shell');
-    grunt.loadNpmTasks('grunt-qunit-istanbul');
 
     grunt.registerTask('eslint', ['shell:eslint']);
     grunt.registerTask('esdoc', ['shell:esdoc']);
 
-    grunt.registerTask('default', ['test', 'build', 'build-demos']);
+    grunt.registerTask('default', ['build', 'build-demos']);
 
     // Dev dev/build/watch cycle
     grunt.registerTask('dev',
@@ -180,76 +139,8 @@ module.exports = function (grunt) {
     grunt.registerTask('build-test',
         ['eslint', 'shell:test', 'copy:dist', 'shell:build-css']);
 
-    // Tests with coverage
-    grunt.registerTask('test', ['build-test', 'connect', 'qunit:all']);
-
     // Build all for deployment from travis
     grunt.registerTask('build-all', 'Prepare for deployment', [
         'build', 'build-demos', 'esdoc'
     ]);
-
-    // Custom task running QUnit tests for specified files.
-    // Usage example: grunt test-only:test.html,test-help.html
-    grunt.registerTask('test-only',
-        'A task that runs only specified tests.',
-        function (tests) {
-            if (!tests) {
-                return;
-            }
-            tests = tests.split(',');
-            var res = [];
-
-            tests.forEach(function (itm) {
-                var filePath = path.resolve(testDir, itm);
-                var parts = filePath.split(path.sep);
-                res.push(buildTestUrl(testHost, testDir, parts));
-            });
-
-            grunt.task.run('connect');
-            grunt.config('qunit.only.options.urls', res);
-            grunt.task.run('qunit:only');
-        }
-    );
-
-    function isTestFile(pth) {
-        var allowedExts = ['.html', '.htm'];
-        for (var i = 0, len = allowedExts.length; i < len; i++) {
-            var ext = allowedExts[i];
-            if (pth.indexOf(ext) !== -1) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    function buildTestUrl(host, testDir, parts) {
-        var idx = parts.indexOf(testDir);
-        var fileIdx = parts.length;
-        var relParts = parts.slice(idx, fileIdx);
-        return host.concat(relParts.join('/'));
-    }
-
-    // Returns the list of test files from the test folder for qunit task
-    function getTestFiles(testDir, host) {
-        var getFiles = function (dir, host) {
-            var res = [];
-            var items = fs.readdirSync(dir);
-
-            items.forEach(function (itm) {
-                var fileOrDir = path.resolve(dir, itm);
-                if (isTestFile(fileOrDir)) {
-                    var parts = fileOrDir.split(path.sep);
-                    res.push(buildTestUrl(host, testDir, parts));
-                } else {
-                    if (fs.lstatSync(fileOrDir).isDirectory()) {
-                        res = res.concat(getFiles(fileOrDir, host));
-                    }
-                }
-            });
-
-            return res;
-        };
-
-        return getFiles(testDir, host);
-    }
 };

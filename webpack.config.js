@@ -1,13 +1,18 @@
-const webpack = require('webpack');
 const path = require('path');
 const {CleanWebpackPlugin} = require('clean-webpack-plugin');
-const StringReplacePlugin = require('string-replace-webpack-plugin');
-const UglifyJsPlugin = require('uglifyjs-webpack-plugin');
+const TerserPlugin = require('terser-webpack-plugin');
+const webpack = require('webpack');
 const fs = require('fs');
-const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const pkg = JSON.parse(
+    fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8'));
+
+const placeholderLoader = path.join(
+    __dirname, 'scripts/loaders/placeholder-loader.js');
 
 module.exports = {
     mode: 'production',
+    // The legacy browser <script> artifact keeps an ES5 runtime.
+    target: ['web', 'es5'],
     cache: true,
     entry: {
         'main': path.join(__dirname, '/src/tablefilter.js')
@@ -16,7 +21,8 @@ module.exports = {
         path: path.join(__dirname, '/dist/tablefilter'),
         filename: 'tablefilter.js',
         chunkFilename: 'tf-[name]-[chunkhash].js',
-        libraryTarget: 'umd'
+        libraryTarget: 'umd',
+        publicPath: ''
     },
     resolve: {
         extensions: ['.js'],
@@ -27,52 +33,46 @@ module.exports = {
     module: {
         rules: [
             {
-                test: path.join(__dirname, 'src'),
-                exclude: /tablefilter\/node_modules/,
-                options: {
-                    compact: false,
-                    presets: ['@babel/env']
-                },
-                loader: 'babel-loader'
+                test: /\.js$/,
+                include: path.join(__dirname, 'src'),
+                use: [
+                    {
+                        loader: 'babel-loader',
+                        options: {
+                            compact: false,
+                            presets: ['@babel/env']
+                        }
+                    },
+                    placeholderLoader
+                ]
             }, {
                 // DOMPurify (used by the leaf components via src/sanitize.js)
                 // ships ES6. webpack builds a context over all of src/ for the
                 // dynamic `require` in TableFilter.loadExtension(), which drags
                 // it into the legacy bundle, so it must be transpiled to ES5
-                // for UglifyJs.
-                test: /[\\/]node_modules[\\/]dompurify[\\/].*\.js$/,
-                loader: 'babel-loader',
-                options: {
-                    compact: false,
-                    presets: ['@babel/env']
+                // for Terser.
+                test: /[\\/]node_modules[\\/]dompurify[\\/].*\.m?js$/,
+                use: {
+                    loader: 'babel-loader',
+                    options: {
+                        compact: false,
+                        presets: ['@babel/env']
+                    }
                 }
-            }, {
-                test: path.join(__dirname, 'src'),
-                loader: StringReplacePlugin.replace({
-                    replacements: [{
-                        pattern: /{VERSION}/ig,
-                        replacement: function (/*match, p1, offset, string*/) {
-                            return pkg.version;
-                        }
-                    },{
-                        pattern: /{AUTHOR}/ig,
-                        replacement: function () {
-                            return pkg.author.name;
-                        }
-                    }]
-                })
             }
         ]
     },
     // devtool: 'source-map',
     optimization: {
         minimizer: [
-            new UglifyJsPlugin({
+            new TerserPlugin({
                 // sourceMap: true,
-                uglifyOptions: {
-                    beautify: false,
-                    warnings: false,
-                    comments: false,
+                extractComments: false,
+                terserOptions: {
+                    format: {
+                        beautify: false,
+                        comments: /^\**!|@preserve|@license|@cc_on/i
+                    },
                     keep_fnames: true
                 }
             })
@@ -83,7 +83,6 @@ module.exports = {
             cleanOnceBeforeBuildPatterns: [path.join(process.cwd(), 'dist')]
         }),
         new webpack.optimize.AggressiveMergingPlugin(),
-        new StringReplacePlugin(),
         new webpack.optimize.MinChunkSizePlugin({
             minChunkSize: 10000
         }),
