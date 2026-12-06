@@ -81,7 +81,7 @@
     "vite-plugin-istanbul": "9.0.1",
     "webpack": "^5.113.0",
     "webpack-cli": "^7.3.1",
-    "webpack-dev-server": "^5.2.6"
+    "webpack-dev-server": "^6.1.0"
   },
   "nyc": {
     "all": true,
