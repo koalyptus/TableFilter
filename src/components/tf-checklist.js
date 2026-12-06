@@ -557,6 +557,7 @@ export class TfChecklistElement extends HTMLElement {
         this._trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (open) {
             this._listbox.removeAttribute('hidden');
+            this._listbox.focus();
             this._searchString = '';
             clearTimeout(this._searchTimeout);
             this._updateActiveDescendant();
