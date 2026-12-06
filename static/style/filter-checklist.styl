@@ -58,7 +58,8 @@ $item-font-color = var(--tf-text-on-accent, #fff)
  * `part(listbox)` and the options reproduce `li.flt_checklist_item`; the
  * trigger has no legacy equivalent and reuses the filter variables. The
  * host keeps the configured border colour, which `part(listbox)` inherits,
- * and clears its own border width.
+ * and clears its own border width. A selected option draws the decorative
+ * checkbox from `--tf-checklist-selected-icon`.
  */
 
 tf-checklist
@@ -129,7 +130,7 @@ tf-checklist
         background-color    var(--tf-checklist-bg, #E5E5E5)
 
     &::part(option-selected)
-        --tf-checklist-checkbox-image url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M1 5l3 3 5-6' fill='none' stroke='%23333' stroke-width='2'/%3E%3C/svg%3E")
+        --tf-checklist-checkbox-image var(--tf-checklist-selected-icon)
         background-color    $item-bg-color
         color               $item-font-color
 

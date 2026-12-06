@@ -978,8 +978,7 @@ test('shipped stylesheet styles the checklist parts', async ({ page }) => {
         const OPTION_PROPS = ['padding', 'margin', 'fontSize',
             'lineHeight', 'borderBottomWidth', 'borderBottomStyle',
             'borderBottomColor', 'backgroundColor', 'color'];
-        const CHECKBOX_PROPS = ['width', 'height', 'margin',
-            'verticalAlign'];
+        const CHECKBOX_PROPS = ['margin', 'verticalAlign'];
         const TEXT_PROPS = ['fontWeight', 'fontSize', 'lineHeight'];
 
         const sr = el.shadowRoot;
@@ -1004,6 +1003,12 @@ test('shipped stylesheet styles the checklist parts', async ({ page }) => {
                 checkbox: style(
                     sr.querySelector('[part="option-checkbox"]'),
                     CHECKBOX_PROPS),
+                checkboxSize: {
+                    width: getComputedStyle(
+                        sr.querySelector('[part="option-checkbox"]')).width,
+                    height: getComputedStyle(
+                        sr.querySelector('[part="option-checkbox"]')).height
+                },
                 text: style(sr.querySelector('[part="option-text"]'),
                     TEXT_PROPS)
             },
@@ -1031,6 +1036,8 @@ test('shipped stylesheet styles the checklist parts', async ({ page }) => {
     expect(result.element.selected).toEqual(result.legacy.selected);
     expect(result.element.disabled).toEqual(result.legacy.disabled);
     expect(result.element.checkbox).toEqual(result.legacy.checkbox);
+    expect(result.element.checkboxSize).toEqual(
+        { width: '13px', height: '13px' });
     expect(result.element.text).toEqual(result.legacy.text);
 });
 
@@ -1074,6 +1081,48 @@ test('shipped stylesheet paints the checklist option hover',
 
         expect(elementHover).toEqual(legacyHover);
         expect(elementHover.backgroundColor).toBe('rgb(51, 94, 168)');
+    });
+
+// The selected checkmark is drawn from `--tf-checklist-selected-icon`,
+// so a consumer-set value reaches the decorative checkbox.
+test('the selected checkmark follows the selected-icon token',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const el = document.createElement('tf-checklist');
+            el.setAttribute('open', '');
+            el.setOptions([
+                { value: 'angola', text: 'Angola' },
+                { value: 'algeria', text: 'Algeria', selected: true }
+            ]);
+            document.body.appendChild(el);
+
+            const sr = el.shadowRoot;
+            const boxes = sr.querySelectorAll('[part="option-checkbox"]');
+            const read = (node) =>
+                getComputedStyle(node).backgroundImage;
+
+            const unselectedImage = read(boxes[0]);
+            const defaultImage = read(boxes[1]);
+
+            el.style.setProperty('--tf-checklist-selected-icon',
+                'url("data:image/svg+xml,%3Csvg%20xmlns=\'http://' +
+                'www.w3.org/2000/svg\'%3E%3C/svg%3E")');
+            const themedImage = read(boxes[1]);
+
+            return { unselectedImage, defaultImage, themedImage };
+        }, COMPONENT);
+
+        expect(result.unselectedImage).toBe('none');
+        expect(result.defaultImage).toContain('data:image/svg+xml');
+        expect(result.themedImage).toContain('data:image/svg+xml');
+        expect(result.themedImage).not.toBe(result.defaultImage);
     });
 
 // Each shipped theme keeps the checklist listbox on the legacy border
