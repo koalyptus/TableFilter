@@ -42,6 +42,21 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             ).find((el) =>
                 el.querySelector('[part="option-text"]').textContent === text);
 
+            // Visual parity (#1082): the shipped stylesheet reaches the
+            // checklist parts and the demo carries no component CSS.
+            const firstOption = sr.querySelector('[part~="option"]');
+            const checklistStyles = {
+                hostDisplay: getComputedStyle(host).display,
+                hostBorderWidth: getComputedStyle(host).borderTopWidth,
+                listboxHeight: getComputedStyle(listbox).height,
+                listboxBorderWidth:
+                    getComputedStyle(listbox).borderTopWidth,
+                optionPadding: getComputedStyle(firstOption).padding,
+                checkboxWidth: getComputedStyle(
+                    firstOption.querySelector('[part="option-checkbox"]')
+                ).width
+            };
+
             const rows = () => Array.from(
                 document.querySelectorAll('#demo tbody tr')
             );
@@ -94,6 +109,7 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
                 totalRows,
                 before,
                 after,
+                checklistStyles,
                 legacyLeftovers
             };
         });
@@ -113,6 +129,14 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
         expect(result.after.selected).toBe('true');
         expect(result.after.visible).toBeLessThan(result.totalRows);
         expect(result.after.countries).toEqual(['Angola']);
+        expect(result.checklistStyles).toEqual({
+            hostDisplay: 'inline-block',
+            hostBorderWidth: '0px',
+            listboxHeight: '90px',
+            listboxBorderWidth: '1px',
+            optionPadding: '1px',
+            checkboxWidth: '13px'
+        });
         expect(result.legacyLeftovers).toBe(0);
         expect(pageErrors).toEqual([]);
     });
