@@ -556,6 +556,11 @@ export class PopupFilter extends Feature {
         container.style.display = 'block';
         if (host) {
             this.setCEOpen(host, true);
+            // Auto-expand checklist inside popup filter
+            const checklist = container.querySelector('tf-checklist');
+            if (checklist) {
+                checklist.setOpen(true);
+            }
             if (this.adjustToContainer) {
                 let header = tf.getHeaderElement(colIndex);
                 host.style.width = parseInt(header.clientWidth * 0.95, 10) +
@@ -592,6 +597,11 @@ export class PopupFilter extends Feature {
 
         if (host) {
             this.setCEOpen(host, false);
+            // Close checklist inside popup filter
+            const checklist = container.querySelector('tf-checklist');
+            if (checklist) {
+                checklist.setOpen(false);
+            }
         }
         container.style.display = NONE;
         if (this.activeFilterIdx === colIndex) {
