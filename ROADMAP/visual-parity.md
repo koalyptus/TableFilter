@@ -26,6 +26,9 @@ keep the legacy in-flow positioning without matching legacy layout classes.
 indicator text. `<tf-results-per-page>` carries rules in the same file
 (#1081) for the label text and selector; `results-label` has no legacy
 rule because legacy renders the text as a sibling `span.rspgSpan`.
+`<tf-checklist>` carries rules in `static/style/filter-checklist.styl`
+(#1082) for the listbox, options, checkbox and option text; the trigger
+has no legacy equivalent and reuses the filter variables.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 

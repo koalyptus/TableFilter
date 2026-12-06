@@ -43,8 +43,12 @@
  * Content is projected into the trigger through `slot="trigger"`.
  * `setText()`, `setLabel()`, `setListboxLabel()` and `setOpen()` reflect
  * the matching attributes. Styling is left to the theme via `--tf-*`
- * custom properties and `::part()`; no CSS class or presentational style
- * is shipped.
+ * custom properties and `::part()`. The shipped stylesheet reproduces the
+ * legacy `.div_checklist` scroll box and `li.flt_checklist_item` options
+ * on the `listbox`, `option`, `option-checkbox` and `option-text` parts
+ * (static/style/filter-checklist.styl, #1082); the trigger has no legacy
+ * equivalent and reuses the filter variables. No CSS class or
+ * presentational style is shipped in the element.
  *
  * Importing this module registers the element. It is not part of the
  * legacy webpack bundle; consumers load it as a module.

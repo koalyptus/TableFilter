@@ -927,6 +927,253 @@ test('observes the col attribute (column mapping)', async ({ page }) => {
     expect(result.col).toBe('2');
 });
 
+// The shipped stylesheet reaches the checklist parts (#1082): the
+// listbox takes the `.div_checklist` scroll box, the options take
+// `li.flt_checklist_item`, and the checkbox and text hooks take the
+// legacy label and input rules.
+test('shipped stylesheet styles the checklist parts', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/tablefilter.css'
+    });
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+
+        const legacy = document.createElement('div');
+        legacy.className = 'div_checklist';
+        legacy.innerHTML =
+            '<ul class="flt_checklist">' +
+            '<li class="flt_checklist_item"><label>' +
+            '<input type="checkbox">Angola</label></li>' +
+            '<li class="flt_checklist_item flt_checklist_slc_item">' +
+            '<label><input type="checkbox" checked>Algeria</label></li>' +
+            '<li class="flt_checklist_item flt_checklist_item_disabled">' +
+            '<label><input type="checkbox" disabled>Andorra</label></li>' +
+            '</ul>';
+        document.body.appendChild(legacy);
+
+        const el = document.createElement('tf-checklist');
+        el.className = 'div_checklist';
+        el.setAttribute('trigger-text', 'country');
+        el.setAttribute('open', '');
+        el.setOptions([
+            { value: 'angola', text: 'Angola' },
+            { value: 'algeria', text: 'Algeria', selected: true },
+            { value: 'andorra', text: 'Andorra', disabled: true }
+        ]);
+        document.body.appendChild(el);
+
+        const style = (node, props) => {
+            const computed = getComputedStyle(node);
+            return props.reduce((out, prop) => {
+                out[prop] = computed[prop];
+                return out;
+            }, {});
+        };
+
+        const LISTBOX_PROPS = ['height', 'lineHeight', 'borderTopWidth',
+            'borderTopStyle', 'borderTopColor', 'overflow', 'textAlign',
+            'backgroundColor', 'color'];
+        const OPTION_PROPS = ['padding', 'margin', 'fontSize',
+            'lineHeight', 'borderBottomWidth', 'borderBottomStyle',
+            'borderBottomColor', 'backgroundColor', 'color'];
+        const CHECKBOX_PROPS = ['margin', 'verticalAlign'];
+        const TEXT_PROPS = ['fontWeight', 'fontSize', 'lineHeight'];
+
+        const sr = el.shadowRoot;
+        const legacyDiv = legacy.querySelector('.div_checklist') || legacy;
+        const legacyUl = legacy.querySelector('ul.flt_checklist');
+
+        return {
+            element: {
+                listbox: {
+                    ...style(sr.querySelector('[part="listbox"]'), [
+                        ...LISTBOX_PROPS, 'padding', 'margin'
+                    ])
+                },
+                option: style(sr.querySelector('[part~="option"]'),
+                    OPTION_PROPS),
+                selected: style(
+                    sr.querySelector('[part~="option-selected"]'),
+                    OPTION_PROPS),
+                disabled: style(
+                    sr.querySelector('[part~="option-disabled"]'),
+                    OPTION_PROPS),
+                checkbox: style(
+                    sr.querySelector('[part="option-checkbox"]'),
+                    CHECKBOX_PROPS),
+                checkboxSize: {
+                    width: getComputedStyle(
+                        sr.querySelector('[part="option-checkbox"]')).width,
+                    height: getComputedStyle(
+                        sr.querySelector('[part="option-checkbox"]')).height
+                },
+                text: style(sr.querySelector('[part="option-text"]'),
+                    TEXT_PROPS)
+            },
+            legacy: {
+                listbox: {
+                    ...style(legacyDiv, LISTBOX_PROPS),
+                    ...style(legacyUl, ['padding', 'margin'])
+                },
+                option: style(legacy.querySelector('li'), OPTION_PROPS),
+                selected: style(
+                    legacy.querySelector('.flt_checklist_slc_item'),
+                    OPTION_PROPS),
+                disabled: style(
+                    legacy.querySelector('.flt_checklist_item_disabled'),
+                    OPTION_PROPS),
+                checkbox: style(legacy.querySelector('input'),
+                    CHECKBOX_PROPS),
+                text: style(legacy.querySelector('label'), TEXT_PROPS)
+            }
+        };
+    }, COMPONENT);
+
+    expect(result.element.listbox).toEqual(result.legacy.listbox);
+    expect(result.element.option).toEqual(result.legacy.option);
+    expect(result.element.selected).toEqual(result.legacy.selected);
+    expect(result.element.disabled).toEqual(result.legacy.disabled);
+    expect(result.element.checkbox).toEqual(result.legacy.checkbox);
+    expect(result.element.checkboxSize).toEqual(
+        { width: '13px', height: '13px' });
+    expect(result.element.text).toEqual(result.legacy.text);
+});
+
+// The accent hover on `li.flt_checklist_item` reaches `part(option)`.
+test('shipped stylesheet paints the checklist option hover',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacy = document.createElement('div');
+            legacy.className = 'div_checklist';
+            legacy.innerHTML =
+                '<ul class="flt_checklist">' +
+                '<li class="flt_checklist_item"><label>' +
+                '<input type="checkbox">Angola</label></li>' +
+                '</ul>';
+            document.body.appendChild(legacy);
+
+            const el = document.createElement('tf-checklist');
+            el.setAttribute('open', '');
+            el.setOptions([{ value: 'angola', text: 'Angola' }]);
+            document.body.appendChild(el);
+        }, COMPONENT);
+
+        const legacy = page.locator('.flt_checklist_item');
+        const element = page.locator('tf-checklist [part~="option"]');
+        const read = (locator) => locator.evaluate((node) => ({
+            backgroundColor: getComputedStyle(node).backgroundColor,
+            color: getComputedStyle(node).color
+        }));
+
+        await legacy.hover();
+        const legacyHover = await read(legacy);
+        await element.hover();
+        const elementHover = await read(element);
+
+        expect(elementHover).toEqual(legacyHover);
+        expect(elementHover.backgroundColor).toBe('rgb(51, 94, 168)');
+    });
+
+// The selected checkmark is drawn from `--tf-checklist-selected-icon`,
+// so a consumer-set value reaches the decorative checkbox.
+test('the selected checkmark follows the selected-icon token',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const el = document.createElement('tf-checklist');
+            el.setAttribute('open', '');
+            el.setOptions([
+                { value: 'angola', text: 'Angola' },
+                { value: 'algeria', text: 'Algeria', selected: true }
+            ]);
+            document.body.appendChild(el);
+
+            const sr = el.shadowRoot;
+            const boxes = sr.querySelectorAll('[part="option-checkbox"]');
+            const read = (node) =>
+                getComputedStyle(node).backgroundImage;
+
+            const unselectedImage = read(boxes[0]);
+            const defaultImage = read(boxes[1]);
+
+            el.style.setProperty('--tf-checklist-selected-icon',
+                'url("data:image/svg+xml,%3Csvg%20xmlns=\'http://' +
+                'www.w3.org/2000/svg\'%3E%3C/svg%3E")');
+            const themedImage = read(boxes[1]);
+
+            return { unselectedImage, defaultImage, themedImage };
+        }, COMPONENT);
+
+        expect(result.unselectedImage).toBe('none');
+        expect(result.defaultImage).toContain('data:image/svg+xml');
+        expect(result.themedImage).toContain('data:image/svg+xml');
+        expect(result.themedImage).not.toBe(result.defaultImage);
+    });
+
+// Each shipped theme keeps the checklist listbox on the legacy border
+// colour while the host keeps its own border width cleared.
+test('shipped themes keep the checklist look', async ({ page }) => {
+    const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+    for (const theme of themes) {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+        await page.addStyleTag({
+            url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacy = document.createElement('div');
+            legacy.className = 'div_checklist';
+            legacy.innerHTML =
+                '<ul class="flt_checklist">' +
+                '<li class="flt_checklist_item"><label>' +
+                '<input type="checkbox">Angola</label></li>' +
+                '</ul>';
+            document.body.appendChild(legacy);
+
+            const el = document.createElement('tf-checklist');
+            el.className = 'div_checklist';
+            el.setAttribute('open', '');
+            el.setOptions([{ value: 'angola', text: 'Angola' }]);
+            document.body.appendChild(el);
+
+            const listbox = el.shadowRoot
+                .querySelector('[part="listbox"]');
+            return {
+                hostBorderWidth: getComputedStyle(el).borderTopWidth,
+                listboxBorderColor:
+                    getComputedStyle(listbox).borderTopColor,
+                legacyBorderColor:
+                    getComputedStyle(legacy).borderTopColor
+            };
+        }, COMPONENT);
+
+        expect(result.hostBorderWidth, theme).toBe('0px');
+        expect(result.listboxBorderColor, theme)
+            .toBe(result.legacyBorderColor);
+    }
+});
+
 test('passes a scoped axe scan', async ({ page }, testInfo) => {
     test.setTimeout(60000);
     await page.goto(FIXTURE);
