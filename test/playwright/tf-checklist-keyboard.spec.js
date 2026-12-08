@@ -419,4 +419,47 @@ test.describe('tf-checklist keyboard', () => {
             }, COMPONENT);
             expect(result).toBe(0);
         });
+
+    test('type-ahead wraps around to an earlier match', async ({ page }) => {
+        await page.goto(FIXTURE);
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
+            el.setOptions(['apple', 'apricot', 'banana']);
+            document.body.appendChild(el);
+            const options = Array.from(
+                el.shadowRoot.querySelectorAll('[part~="option"]'));
+            options[1].focus();
+            options[1].dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'a', bubbles: true
+            }));
+            const focused = el.shadowRoot.activeElement.id;
+            el.remove();
+            return focused;
+        }, COMPONENT);
+        expect(result).toBe('option-0');
+    });
+
+    test('keydown with a non-element target is a no-op for toggle',
+        async ({ page }) => {
+            await page.goto(FIXTURE);
+            const result = await page.evaluate(async (component) => {
+                await import(component);
+                const el = document.createElement('tf-checklist');
+                el.setAttribute('accessible-listbox-label', 'Options');
+                el.setOptions(['a']);
+                document.body.appendChild(el);
+                let changes = 0;
+                el.addEventListener('selection-change', () => { changes++; });
+                el._onListboxKeydown({
+                    key: ' ',
+                    target: null,
+                    preventDefault() {}
+                });
+                el.remove();
+                return changes;
+            }, COMPONENT);
+            expect(result).toBe(0);
+        });
 });
