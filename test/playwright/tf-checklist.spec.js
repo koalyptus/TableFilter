@@ -1,11 +1,11 @@
 // Gate for <tf-checklist>: the element registers an open shadow root
-// exposing a button trigger and a multi-select listbox per the WAI-ARIA
-// APG combobox pattern. The trigger carries aria-haspopup, aria-expanded
-// and aria-controls; the listbox carries role, aria-multiselectable and
-// aria-labelledby; the open attribute keeps the two in sync and trigger
-// clicks dispatch open-change. Per the theming model (--tf-* custom
-// properties + ::part()), it ships structure and hooks only: no invented
-// classes and no baked-in presentational CSS. Fails CI on regression.
+// exposing an always-visible multi-select listbox, matching the legacy
+// `.div_checklist` box. The listbox carries role, aria-multiselectable and
+// tabindex; options carry role, aria-selected and aria-disabled; the
+// `activate-text` placeholder covers load-on-demand. Per the theming model
+// (--tf-* custom properties + ::part()), it ships structure and hooks only:
+// no invented classes and no baked-in presentational CSS. Fails CI on
+// regression.
 const { test, expect } = require('./coverage');
 const { scanAccessibility } = require('./axeScan');
 
@@ -13,9 +13,9 @@ const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/tf-checklist.js';
 
 // Document order, matching the shadow template.
-const PARTS = ['trigger', 'trigger-text', 'listbox'];
+const PARTS = ['placeholder', 'listbox'];
 
-test('registers an open shadow root exposing the combobox parts',
+test('registers an open shadow root exposing the listbox parts',
     async ({ page }) => {
         await page.goto(FIXTURE);
 
@@ -26,7 +26,6 @@ test('registers an open shadow root exposing the combobox parts',
             document.body.appendChild(el);
             const sr = el.shadowRoot;
             const nodes = sr ? Array.from(sr.querySelectorAll('*')) : [];
-            const trigger = sr.querySelector('[part="trigger"]');
             const listbox = sr.querySelector('[part="listbox"]');
             return {
                 defined,
@@ -34,11 +33,13 @@ test('registers an open shadow root exposing the combobox parts',
                 mode: sr && sr.mode,
                 parts: sr ? Array.from(sr.querySelectorAll('[part]'))
                     .map((n) => n.getAttribute('part')) : [],
-                triggerTag: trigger.tagName.toLowerCase(),
-                triggerType: trigger.getAttribute('type'),
+                listboxTag: listbox.tagName.toLowerCase(),
                 listboxRole: listbox.getAttribute('role'),
                 multiselectable:
                     listbox.getAttribute('aria-multiselectable'),
+                tabindex: listbox.getAttribute('tabindex'),
+                hidden: listbox.hasAttribute('hidden'),
+                hasTrigger: Boolean(sr.querySelector('[part="trigger"]')),
                 hasTriggerSlot:
                     Boolean(sr.querySelector('slot[name="trigger"]')),
                 classless: nodes.every((n) => !n.hasAttribute('class')),
@@ -50,16 +51,18 @@ test('registers an open shadow root exposing the combobox parts',
         expect(result.hasShadow).toBe(true);
         expect(result.mode).toBe('open');
         expect(result.parts).toEqual(PARTS);
-        expect(result.triggerTag).toBe('button');
-        expect(result.triggerType).toBe('button');
+        expect(result.listboxTag).toBe('div');
         expect(result.listboxRole).toBe('listbox');
         expect(result.multiselectable).toBe('true');
-        expect(result.hasTriggerSlot).toBe(true);
+        expect(result.tabindex).toBe('0');
+        expect(result.hidden).toBe(true);
+        expect(result.hasTrigger).toBe(false);
+        expect(result.hasTriggerSlot).toBe(false);
         expect(result.classless).toBe(true);
         expect(result.styleless).toBe(true);
     });
 
-test('wires the trigger to the listbox through ARIA attributes',
+test('has no open, trigger-text or accessible-label attributes',
     async ({ page }) => {
         await page.goto(FIXTURE);
 
@@ -67,137 +70,24 @@ test('wires the trigger to the listbox through ARIA attributes',
             await import(component);
             const el = document.createElement('tf-checklist');
             document.body.appendChild(el);
-            const sr = el.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
-            const listbox = sr.querySelector('[part="listbox"]');
             return {
-                haspopup: trigger.getAttribute('aria-haspopup'),
-                expanded: trigger.getAttribute('aria-expanded'),
-                controls: trigger.getAttribute('aria-controls'),
-                listboxId: listbox.id,
-                labelledby: listbox.getAttribute('aria-labelledby'),
-                triggerId: trigger.id,
-                tabindex: listbox.getAttribute('tabindex'),
-                hidden: listbox.hasAttribute('hidden')
+                open: el.hasAttribute('open'),
+                triggerText: el.hasAttribute('trigger-text'),
+                accessibleLabel: el.hasAttribute('accessible-label'),
+                setText: typeof el.setText,
+                setOpen: typeof el.setOpen,
+                setLabel: typeof el.setLabel
             };
         }, COMPONENT);
 
-        expect(result.haspopup).toBe('listbox');
-        expect(result.expanded).toBe('false');
-        // aria-controls and aria-labelledby resolve inside the shadow
-        // root, where both ids are unique per instance.
-        expect(result.controls).toBe(result.listboxId);
-        expect(result.labelledby).toBe(result.triggerId);
-        expect(result.tabindex).toBe('-1');
-        expect(result.hidden).toBe(true);
-    });
-
-test('toggles the popover from the trigger and reflects open',
-    async ({ page }) => {
-        await page.goto(FIXTURE);
-
-        const result = await page.evaluate(async (component) => {
-            await import(component);
-            const el = document.createElement('tf-checklist');
-            document.body.appendChild(el);
-            const sr = el.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
-            const listbox = sr.querySelector('[part="listbox"]');
-            const read = () => ({
-                open: el.hasAttribute('open'),
-                expanded: trigger.getAttribute('aria-expanded'),
-                hidden: listbox.hasAttribute('hidden')
-            });
-
-            const closed = read();
-            trigger.click();
-            const opened = read();
-            trigger.click();
-            const closedAgain = read();
-
-            return { closed, opened, closedAgain };
-        }, COMPONENT);
-
-        expect(result.closed).toEqual(
-            { open: false, expanded: 'false', hidden: true });
-        expect(result.opened).toEqual(
-            { open: true, expanded: 'true', hidden: false });
-        expect(result.closedAgain).toEqual(
-            { open: false, expanded: 'false', hidden: true });
-    });
-
-test('dispatches open-change across the shadow boundary',
-    async ({ page }) => {
-        await page.goto(FIXTURE);
-
-        const result = await page.evaluate(async (component) => {
-            await import(component);
-            const el = document.createElement('tf-checklist');
-            document.body.appendChild(el);
-            const trigger = el.shadowRoot.querySelector('[part="trigger"]');
-
-            const onHost = [];
-            const onDocument = [];
-            el.addEventListener('open-change',
-                (e) => onHost.push(e.detail));
-            document.addEventListener('open-change',
-                (e) => onDocument.push(e.detail));
-
-            trigger.click();
-            trigger.click();
-            // Programmatic state changes do not dispatch.
-            el.setOpen(true);
-            const afterSetOpen = onHost.length;
-
-            return { onHost, onDocument, afterSetOpen };
-        }, COMPONENT);
-
-        expect(result.onHost).toEqual([
-            { open: true },
-            { open: false }
-        ]);
-        expect(result.onDocument).toEqual(result.onHost);
-        expect(result.afterSetOpen).toBe(2);
-    });
-
-test('setOpen() and the open attribute drive the expanded state',
-    async ({ page }) => {
-        await page.goto(FIXTURE);
-
-        const result = await page.evaluate(async (component) => {
-            await import(component);
-            const el = document.createElement('tf-checklist');
-            document.body.appendChild(el);
-            const sr = el.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
-            const listbox = sr.querySelector('[part="listbox"]');
-            const read = () => ({
-                open: el.hasAttribute('open'),
-                expanded: trigger.getAttribute('aria-expanded'),
-                hidden: listbox.hasAttribute('hidden')
-            });
-
-            el.setOpen(true);
-            const methodOpen = read();
-            el.setOpen(false);
-            const methodClosed = read();
-            el.setAttribute('open', '');
-            const attributeOpen = read();
-            el.removeAttribute('open');
-            const attributeClosed = read();
-
-            return { methodOpen, methodClosed, attributeOpen,
-                attributeClosed };
-        }, COMPONENT);
-
-        expect(result.methodOpen).toEqual(
-            { open: true, expanded: 'true', hidden: false });
-        expect(result.methodClosed).toEqual(
-            { open: false, expanded: 'false', hidden: true });
-        expect(result.attributeOpen).toEqual(
-            { open: true, expanded: 'true', hidden: false });
-        expect(result.attributeClosed).toEqual(
-            { open: false, expanded: 'false', hidden: true });
+        expect(result).toEqual({
+            open: false,
+            triggerText: false,
+            accessibleLabel: false,
+            setText: 'undefined',
+            setOpen: 'undefined',
+            setLabel: 'undefined'
+        });
     });
 
 test('invents no accessible names by default', async ({ page }) => {
@@ -207,118 +97,68 @@ test('invents no accessible names by default', async ({ page }) => {
         await import(component);
         const el = document.createElement('tf-checklist');
         document.body.appendChild(el);
-        const sr = el.shadowRoot;
-        const trigger = sr.querySelector('[part="trigger"]');
-        const listbox = sr.querySelector('[part="listbox"]');
+        const listbox = el.shadowRoot.querySelector('[part="listbox"]');
         return {
-            trigger: trigger.getAttribute('aria-label'),
             listbox: listbox.getAttribute('aria-label'),
             labelledby: listbox.getAttribute('aria-labelledby')
         };
     }, COMPONENT);
 
-    // The trigger is named by the text the host supplies, and the
-    // listbox reuses that name through aria-labelledby.
-    expect(result.trigger).toBeNull();
-    expect(result.listbox).toBeNull();
-    expect(result.labelledby).toBe('trigger');
+    expect(result).toEqual({ listbox: null, labelledby: null });
 });
 
-test('renders accessible names from attributes when set',
+test('renders the accessible name from the attribute when set',
     async ({ page }) => {
         await page.goto(FIXTURE);
 
         const result = await page.evaluate(async (component) => {
             await import(component);
             const el = document.createElement('tf-checklist');
-            el.setAttribute('accessible-label',
-                'Filter Category, 2 items selected');
             el.setAttribute('accessible-listbox-label',
                 'Filter Category options');
             document.body.appendChild(el);
-            const sr = el.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
-            const listbox = sr.querySelector('[part="listbox"]');
+            const listbox = el.shadowRoot.querySelector('[part="listbox"]');
             return {
-                trigger: trigger.getAttribute('aria-label'),
                 listbox: listbox.getAttribute('aria-label'),
                 labelledby: listbox.getAttribute('aria-labelledby')
             };
         }, COMPONENT);
 
-        expect(result.trigger).toBe('Filter Category, 2 items selected');
-        expect(result.listbox).toBe('Filter Category options');
-        // An explicit listbox name replaces the trigger reference.
-        expect(result.labelledby).toBeNull();
-    });
-
-test('setLabel() and setListboxLabel() set and clear the names',
-    async ({ page }) => {
-        await page.goto(FIXTURE);
-
-        const result = await page.evaluate(async (component) => {
-            await import(component);
-            const el = document.createElement('tf-checklist');
-            document.body.appendChild(el);
-            const sr = el.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
-            const listbox = sr.querySelector('[part="listbox"]');
-
-            el.setLabel('Category');
-            el.setListboxLabel('Category options');
-            const set = {
-                trigger: trigger.getAttribute('aria-label'),
-                listbox: listbox.getAttribute('aria-label'),
-                labelledby: listbox.getAttribute('aria-labelledby')
-            };
-
-            el.setLabel('');
-            el.setListboxLabel('');
-            const cleared = {
-                trigger: trigger.getAttribute('aria-label'),
-                listbox: listbox.getAttribute('aria-label'),
-                labelledby: listbox.getAttribute('aria-labelledby')
-            };
-            el.setLabel(null);
-            el.setListboxLabel(null);
-            const nulled = {
-                trigger: trigger.getAttribute('aria-label'),
-                listbox: listbox.getAttribute('aria-label'),
-                labelledby: listbox.getAttribute('aria-labelledby')
-            };
-
-            return { set, cleared, nulled };
-        }, COMPONENT);
-
-        expect(result.set).toEqual({
-            trigger: 'Category',
-            listbox: 'Category options',
+        expect(result).toEqual({
+            listbox: 'Filter Category options',
             labelledby: null
         });
-        expect(result.cleared).toEqual({
-            trigger: null,
-            listbox: null,
-            labelledby: 'trigger'
-        });
-        expect(result.nulled).toEqual(result.cleared);
     });
 
-test('projects markup through the trigger slot', async ({ page }) => {
+test('setListboxLabel() sets and clears the name', async ({ page }) => {
     await page.goto(FIXTURE);
 
     const result = await page.evaluate(async (component) => {
         await import(component);
         const el = document.createElement('tf-checklist');
-        el.innerHTML = '<span data-icon="category"></span>';
-        el.querySelector('[data-icon=category]').slot = 'trigger';
         document.body.appendChild(el);
-        const slot = el.shadowRoot.querySelector('slot[name="trigger"]');
-        return slot.assignedNodes()
-            .filter((n) => n.nodeType === Node.ELEMENT_NODE)
-            .map((n) => n.getAttribute('data-icon'));
+        const listbox = el.shadowRoot.querySelector('[part="listbox"]');
+        const read = () => ({
+            listbox: listbox.getAttribute('aria-label'),
+            attribute: el.getAttribute('accessible-listbox-label')
+        });
+
+        el.setListboxLabel('Category options');
+        const set = read();
+        el.setListboxLabel('');
+        const cleared = read();
+        el.setListboxLabel(null);
+        const nulled = read();
+
+        return { set, cleared, nulled };
     }, COMPONENT);
 
-    expect(result).toEqual(['category']);
+    expect(result.set).toEqual({
+        listbox: 'Category options',
+        attribute: 'Category options'
+    });
+    expect(result.cleared).toEqual({ listbox: null, attribute: '' });
+    expect(result.nulled).toEqual({ listbox: null, attribute: '' });
 });
 
 test('two elements keep independent state and ids', async ({ page }) => {
@@ -328,38 +168,32 @@ test('two elements keep independent state and ids', async ({ page }) => {
         await import(component);
         const first = document.createElement('tf-checklist');
         const second = document.createElement('tf-checklist');
+        first.setOptions(['a', 'b']);
+        second.setOptions(['x', 'y']);
         document.body.appendChild(first);
         document.body.appendChild(second);
 
-        const read = (el) => {
-            const sr = el.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
-            const listbox = sr.querySelector('[part="listbox"]');
-            return {
-                open: el.hasAttribute('open'),
-                expanded: trigger.getAttribute('aria-expanded'),
-                controlsResolve: sr.getElementById(
-                    trigger.getAttribute('aria-controls')) === listbox,
-                labelledbyResolve: sr.getElementById(
-                    listbox.getAttribute('aria-labelledby')) === trigger
-            };
-        };
+        first.setSelectedValues(['a']);
+        const firstValues = first.getSelectedValues();
+        const secondValues = second.getSelectedValues();
 
-        first.shadowRoot.querySelector('[part="trigger"]').click();
-        return { first: read(first), second: read(second) };
+        return {
+            firstValues,
+            secondValues,
+            separateRoots: first.shadowRoot !== second.shadowRoot,
+            firstOption: first.shadowRoot
+                .querySelector('[part~="option"]').textContent,
+            secondOption: second.shadowRoot
+                .querySelector('[part~="option"]').textContent
+        };
     }, COMPONENT);
 
-    expect(result.first).toEqual({
-        open: true,
-        expanded: 'true',
-        controlsResolve: true,
-        labelledbyResolve: true
-    });
-    expect(result.second).toEqual({
-        open: false,
-        expanded: 'false',
-        controlsResolve: true,
-        labelledbyResolve: true
+    expect(result).toEqual({
+        firstValues: ['a'],
+        secondValues: [],
+        separateRoots: true,
+        firstOption: 'a',
+        secondOption: 'x'
     });
 });
 
@@ -373,117 +207,119 @@ test('mounts in a custom container', async ({ page }) => {
         document.body.appendChild(host);
 
         const el = document.createElement('tf-checklist');
-        el.setAttribute('trigger-text', 'Category');
+        el.setAttribute('accessible-listbox-label', 'Category options');
+        el.setOptions(['a', 'b']);
         host.appendChild(el);
-
-        const openChanges = [];
-        host.addEventListener('open-change', (e) => openChanges.push(e.detail));
-        el.shadowRoot.querySelector('[part="trigger"]').click();
 
         return {
             mounted: el.parentElement === host,
-            triggerText: el.shadowRoot
-                .querySelector('[part="trigger-text"]').textContent,
             listbox: Boolean(el.shadowRoot.querySelector('[part="listbox"]')),
-            open: el.hasAttribute('open'),
-            openChanges
+            options: el.shadowRoot
+                .querySelectorAll('[part~="option"]').length,
+            values: el.getSelectedValues()
         };
     }, COMPONENT);
 
     expect(result).toEqual({
         mounted: true,
-        triggerText: 'Category',
         listbox: true,
-        open: true,
-        openChanges: [{ open: true }]
+        options: 2,
+        values: []
     });
 });
 
-test('renders trigger-text as text content', async ({ page }) => {
+test('renders activate-text while the list is empty', async ({ page }) => {
     await page.goto(FIXTURE);
 
     const result = await page.evaluate(async (component) => {
         await import(component);
         const el = document.createElement('tf-checklist');
-        el.setAttribute('trigger-text', '<b>Category</b>');
+        el.setAttribute('activate-text', 'Load cities');
         document.body.appendChild(el);
-        const textEl = el.shadowRoot.querySelector('[part="trigger-text"]');
-        return {
-            text: textEl.textContent,
-            hasElement: Boolean(textEl.querySelector('b')),
-            html: textEl.innerHTML
+        const placeholder =
+            el.shadowRoot.querySelector('[part="placeholder"]');
+        const before = {
+            text: placeholder.textContent,
+            hidden: placeholder.hidden
         };
+
+        el.setOptions(['Perth', 'Sydney']);
+        const after = {
+            text: placeholder.textContent,
+            hidden: placeholder.hidden
+        };
+
+        el.setOptions([]);
+        const empty = {
+            text: placeholder.textContent,
+            hidden: placeholder.hidden
+        };
+
+        return { before, after, empty };
     }, COMPONENT);
 
-    expect(result.text).toBe('<b>Category</b>');
-    expect(result.hasElement).toBe(false);
-    expect(result.html).toBe('&lt;b&gt;Category&lt;/b&gt;');
+    expect(result.before).toEqual({ text: 'Load cities', hidden: false });
+    expect(result.after).toEqual({ text: 'Load cities', hidden: true });
+    expect(result.empty).toEqual({ text: 'Load cities', hidden: false });
 });
 
-test('setText() updates the trigger text', async ({ page }) => {
-    await page.goto(FIXTURE);
+test('disables option interaction while disabled is set',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
 
-    const result = await page.evaluate(async (component) => {
-        await import(component);
-        const el = document.createElement('tf-checklist');
-        document.body.appendChild(el);
-        el.setText('Category');
-        const textEl = el.shadowRoot.querySelector('[part="trigger-text"]');
-        const set = {
-            text: textEl.textContent,
-            attribute: el.getAttribute('trigger-text')
-        };
-        el.setText(null);
-        const nulled = {
-            text: textEl.textContent,
-            attribute: el.getAttribute('trigger-text')
-        };
-        return { set, nulled };
-    }, COMPONENT);
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-checklist');
+            el.setOptions(['a', 'b']);
+            document.body.appendChild(el);
+            const listbox = el.shadowRoot.querySelector('[part="listbox"]');
+            const option =
+                el.shadowRoot.querySelector('[part~="option"]');
+            let changes = 0;
+            el.addEventListener('selection-change', () => { changes++; });
 
-    expect(result.set.text).toBe('Category');
-    expect(result.set.attribute).toBe('Category');
-    expect(result.nulled).toEqual({ text: '', attribute: '' });
-});
+            const enabled = {
+                attribute: el.hasAttribute('disabled'),
+                ariaDisabled: listbox.getAttribute('aria-disabled')
+            };
 
-test('disables the trigger while disabled is set', async ({ page }) => {
-    await page.goto(FIXTURE);
+            el.setAttribute('disabled', '');
+            const disabled = {
+                attribute: el.hasAttribute('disabled'),
+                ariaDisabled: listbox.getAttribute('aria-disabled')
+            };
+            option.click();
+            const afterClick = {
+                selected: option.getAttribute('aria-selected'),
+                changes
+            };
 
-    const result = await page.evaluate(async (component) => {
-        await import(component);
-        const el = document.createElement('tf-checklist');
-        document.body.appendChild(el);
-        const trigger = el.shadowRoot.querySelector('[part="trigger"]');
-        let openChanges = 0;
-        el.addEventListener('open-change', () => { openChanges++; });
-        const read = () => ({
-            attribute: el.hasAttribute('disabled'),
-            disabled: trigger.hasAttribute('disabled')
+            el.removeAttribute('disabled');
+            const reenabled = {
+                attribute: el.hasAttribute('disabled'),
+                ariaDisabled: listbox.getAttribute('aria-disabled')
+            };
+
+            return { enabled, disabled, afterClick, reenabled };
+        }, COMPONENT);
+
+        expect(result.enabled).toEqual({
+            attribute: false,
+            ariaDisabled: null
         });
-
-        const enabled = read();
-        el.setAttribute('disabled', '');
-        const disabled = read();
-        trigger.click();
-        const afterClick = {
-            open: el.hasAttribute('open'),
-            openChanges
-        };
-        el.removeAttribute('disabled');
-        const reenabled = read();
-
-        return { enabled, disabled, afterClick, reenabled };
-    }, COMPONENT);
-
-    expect(result.enabled).toEqual(
-        { attribute: false, disabled: false });
-    expect(result.disabled).toEqual(
-        { attribute: true, disabled: true });
-    // A disabled button fires no click, so the popover stays closed.
-    expect(result.afterClick).toEqual({ open: false, openChanges: 0 });
-    expect(result.reenabled).toEqual(
-        { attribute: false, disabled: false });
-});
+        expect(result.disabled).toEqual({
+            attribute: true,
+            ariaDisabled: 'true'
+        });
+        expect(result.afterClick).toEqual({
+            selected: 'false',
+            changes: 0
+        });
+        expect(result.reenabled).toEqual({
+            attribute: false,
+            ariaDisabled: null
+        });
+    });
 
 test('exposes ::part() styling hooks for theming', async ({ page }) => {
     await page.goto(FIXTURE);
@@ -495,22 +331,24 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
 
         const style = document.createElement('style');
         style.textContent = `
-            tf-checklist::part(trigger) { display: flex; }
             tf-checklist::part(listbox) { color: rgb(1, 2, 3); }
+            tf-checklist::part(placeholder) { color: rgb(4, 5, 6); }
         `;
         document.head.appendChild(style);
 
         const sr = el.shadowRoot;
         return {
-            display: getComputedStyle(
-                sr.querySelector('[part=trigger]')).display,
-            color: getComputedStyle(
-                sr.querySelector('[part=listbox]')).color
+            listbox: getComputedStyle(
+                sr.querySelector('[part=listbox]')).color,
+            placeholder: getComputedStyle(
+                sr.querySelector('[part=placeholder]')).color
         };
     }, COMPONENT);
 
-    expect(result.display).toBe('flex');
-    expect(result.color).toBe('rgb(1, 2, 3)');
+    expect(result).toEqual({
+        listbox: 'rgb(1, 2, 3)',
+        placeholder: 'rgb(4, 5, 6)'
+    });
 });
 
 test('exposes ::part() state tokens for selection and disabled',
@@ -780,7 +618,7 @@ test('ignores invalid clicks and missing render targets', async ({ page }) => {
             el._onOptionClick({ target: document.createElement('div') });
             el._applySelection(
                 { value: 'x', text: 'x', disabled: false }, 99, true);
-            el._trigger = null;
+            el._listbox = null;
             el._update();
         } catch (err) {
             error = err.message;
@@ -804,7 +642,8 @@ test('setSelectedValues() selects by value without dispatching',
             document.body.appendChild(el);
 
             const options = Array.from(
-                el.shadowRoot.querySelector('[part="listbox"]').children);
+                el.shadowRoot.querySelector('[part="listbox"]')
+                    .querySelectorAll('[part~="option"]'));
             let changes = 0;
             el.addEventListener('selection-change', () => { changes++; });
 
@@ -859,7 +698,8 @@ test('setOptions() replaces the list and clears the selection',
 
             el.setOptions(['c', { value: 'd', text: 'D' }]);
             const listbox = el.shadowRoot.querySelector('[part="listbox"]');
-            const options = Array.from(listbox.children);
+            const options = Array.from(
+                listbox.querySelectorAll('[part~="option"]'));
             const set = {
                 count: options.length,
                 texts: options.map(
@@ -871,9 +711,11 @@ test('setOptions() replaces the list and clears the selection',
             };
 
             el.setOptions(null);
-            const nullCount = listbox.children.length;
+            const nullCount = listbox
+                .querySelectorAll('[part~="option"]').length;
             el.setOptions([null, 'ok']);
-            const nullTexts = Array.from(listbox.children).map(
+            const nullTexts = Array.from(
+                listbox.querySelectorAll('[part~="option"]')).map(
                 (o) => o.querySelector('[part="option-text"]').textContent);
 
             return { set, nullCount, nullTexts };
@@ -912,9 +754,6 @@ test('renders option text as text content', async ({ page }) => {
     expect(result.html).toBe('&lt;b&gt;A&lt;/b&gt;');
 });
 
-// The open element carries a representative option so the scan reaches
-// the expanded listbox; the closed elements cover the trigger's naming
-// paths.
 test('observes the col attribute (column mapping)', async ({ page }) => {
     await page.goto(FIXTURE);
     const result = await page.evaluate(async (component) => {
@@ -955,8 +794,7 @@ test('shipped stylesheet styles the checklist parts', async ({ page }) => {
 
         const el = document.createElement('tf-checklist');
         el.className = 'div_checklist';
-        el.setAttribute('trigger-text', 'country');
-        el.setAttribute('open', '');
+        el.setAttribute('accessible-listbox-label', 'country options');
         el.setOptions([
             { value: 'angola', text: 'Angola' },
             { value: 'algeria', text: 'Algeria', selected: true },
@@ -1062,7 +900,6 @@ test('shipped stylesheet paints the checklist option hover',
             document.body.appendChild(legacy);
 
             const el = document.createElement('tf-checklist');
-            el.setAttribute('open', '');
             el.setOptions([{ value: 'angola', text: 'Angola' }]);
             document.body.appendChild(el);
         }, COMPONENT);
@@ -1096,7 +933,6 @@ test('the selected checkmark follows the selected-icon token',
             await import(component);
 
             const el = document.createElement('tf-checklist');
-            el.setAttribute('open', '');
             el.setOptions([
                 { value: 'angola', text: 'Angola' },
                 { value: 'algeria', text: 'Algeria', selected: true }
@@ -1153,7 +989,6 @@ test('shipped themes keep the checklist look', async ({ page }) => {
 
             const el = document.createElement('tf-checklist');
             el.className = 'div_checklist';
-            el.setAttribute('open', '');
             el.setOptions([{ value: 'angola', text: 'Angola' }]);
             document.body.appendChild(el);
 
@@ -1185,25 +1020,25 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
         document.body.appendChild(scope);
 
         const labelled = document.createElement('tf-checklist');
-        labelled.setAttribute('trigger-text', 'Category');
-        labelled.setAttribute('accessible-label', 'Filter Category');
         labelled.setAttribute('accessible-listbox-label',
             'Filter Category options');
         scope.appendChild(labelled);
 
-        const defaultNamed = document.createElement('tf-checklist');
-        defaultNamed.setAttribute('trigger-text', 'Status');
-        scope.appendChild(defaultNamed);
-
-        const expanded = document.createElement('tf-checklist');
-        expanded.setAttribute('trigger-text', 'Country');
-        expanded.setAttribute('open', '');
-        expanded.setOptions([
+        const withOptions = document.createElement('tf-checklist');
+        withOptions.setAttribute('accessible-listbox-label',
+            'Filter Country options');
+        withOptions.setOptions([
             'Australia',
             { value: 'canada', text: 'Canada', selected: true },
             { value: 'france', text: 'France', disabled: true }
         ]);
-        scope.appendChild(expanded);
+        scope.appendChild(withOptions);
+
+        const activating = document.createElement('tf-checklist');
+        activating.setAttribute('accessible-listbox-label',
+            'Filter City options');
+        activating.setAttribute('activate-text', 'Load cities');
+        scope.appendChild(activating);
     }, COMPONENT);
 
     const violations = await scanAccessibility(

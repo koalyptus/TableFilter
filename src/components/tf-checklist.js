@@ -1,19 +1,17 @@
 /**
- * `<tf-checklist>` custom element: multi-select filter popup.
+ * `<tf-checklist>` custom element: multi-select checklist filter.
  *
- * An open shadow root exposing a `<button type="button">` trigger
- * (`part="trigger"`) and a listbox popover (`part="listbox"`), following
- * the WAI-ARIA APG combobox pattern with a multi-select listbox.
+ * An open shadow root exposing a scrollable multi-select listbox
+ * (`part="listbox"`) with option rows, matching the legacy
+ * `.div_checklist` box. The list is always visible: the element has no
+ * trigger, popover or header.
  *
  * Attributes:
- * - `trigger-text` — visible trigger text, rendered as text content.
- * - `accessible-label` — `aria-label` on the trigger. Unset keeps the
- *   trigger's text as its accessible name.
- * - `accessible-listbox-label` — `aria-label` on the listbox. Unset names
- *   the listbox from the trigger through `aria-labelledby`.
- * - `open` — whether the popover is expanded. The trigger click toggles
- *   it; `aria-expanded` and the listbox's `hidden` state follow.
- * - `disabled` — disables the trigger.
+ * - `accessible-listbox-label` — `aria-label` on the listbox.
+ * - `activate-text` — text shown inside the empty box before the options
+ *   are built (load-on-demand). Hidden once options render.
+ * - `disabled` — blocks option interaction.
+ * - `col` — reserved for #929 column mapping.
  *
  * Options are supplied through `setOptions()`. Each entry is either a
  * primitive value or an object with `value`, `text`, `disabled` and
@@ -32,31 +30,23 @@
  * `textContent` (markup shown literally, matching legacy behavior).
  *
  * Events:
- * - `open-change` — dispatched when the trigger toggles the popover, with
- *   `detail: {open}`, the expanded state as a boolean. Bubbles and crosses
- *   the shadow boundary.
- * - `selection-change` — dispatched when a click toggles an option, with
- *   `detail: {values}`, the selected values in option order. Bubbles and
- *   crosses the shadow boundary. `setOptions()` and
+ * - `selection-change` — dispatched when a click or key press toggles an
+ *   option, with `detail: {values}`, the selected values in option order.
+ *   Bubbles and crosses the shadow boundary. `setOptions()` and
  *   `setSelectedValues()` do not dispatch it.
  *
- * Content is projected into the trigger through `slot="trigger"`.
- * `setText()`, `setLabel()`, `setListboxLabel()` and `setOpen()` reflect
- * the matching attributes. Styling is left to the theme via `--tf-*`
- * custom properties and `::part()`. The shipped stylesheet reproduces the
- * legacy `.div_checklist` scroll box and `li.flt_checklist_item` options
- * on the `listbox`, `option`, `option-checkbox` and `option-text` parts
- * (static/style/filter-checklist.styl, #1082); the trigger has no legacy
- * equivalent and reuses the filter variables. No CSS class or
+ * `setListboxLabel()` reflects the matching attribute. Styling is left to
+ * the theme via `--tf-*` custom properties and `::part()`. The shipped
+ * stylesheet reproduces the legacy `.div_checklist` scroll box and
+ * `li.flt_checklist_item` options on the `listbox`, `option`,
+ * `option-checkbox` and `option-text` parts
+ * (static/style/filter-checklist.styl, #1082). No CSS class or
  * presentational style is shipped in the element.
  *
  * Importing this module registers the element. It is not part of the
  * legacy webpack bundle; consumers load it as a module.
  */
 
-// Ids live inside each instance's shadow root, so they are unique per
-// component instance. The trigger names the listbox by default.
-const TRIGGER_ID = 'trigger';
 const LISTBOX_ID = 'listbox';
 
 const OPTION_SELECTOR = '[part~="option"]';
@@ -65,14 +55,9 @@ const OPTION_SELECTOR = '[part~="option"]';
 // only; no class or presentational style is baked in.
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `
-    <button type="button" part="trigger" id="${TRIGGER_ID}"
-        aria-haspopup="listbox" aria-expanded="false"
-        aria-controls="${LISTBOX_ID}">
-        <slot name="trigger"></slot><span part="trigger-text"></span>
-    </button>
+    <div part="placeholder" hidden></div>
     <div part="listbox" id="${LISTBOX_ID}" role="listbox"
-        aria-multiselectable="true" aria-labelledby="${TRIGGER_ID}"
-        tabindex="-1" hidden></div>
+        aria-multiselectable="true" tabindex="0" hidden></div>
 `;
 
 /**
@@ -95,27 +80,23 @@ function normalizeOption(entry) {
 }
 
 /**
- * Multi-select filter popup following the WAI-ARIA combobox pattern.
+ * Multi-select checklist filter with an always-visible listbox.
  */
 export class TfChecklistElement extends HTMLElement {
     constructor() {
         super();
         this.attachShadow({ mode: 'open' });
         this.shadowRoot.appendChild(TEMPLATE.content.cloneNode(true));
-        this._trigger = this.shadowRoot.querySelector('button');
-        this._triggerText =
-            this.shadowRoot.querySelector('[part="trigger-text"]');
         this._listbox = this.shadowRoot.querySelector('[part="listbox"]');
+        this._placeholder =
+            this.shadowRoot.querySelector('[part="placeholder"]');
         // Option entries supplied through setOptions(), in render order.
         this._options = [];
         // Rendered option elements, aligned with _options by index.
         this._optionEls = [];
         this._searchString = '';
-        this._trigger.addEventListener('click', () => this._toggle());
         this._listbox.addEventListener('click', (evt) =>
             this._onOptionClick(evt));
-        this._trigger.addEventListener('keydown', (evt) =>
-            this._onTriggerKeydown(evt));
         this._listbox.addEventListener('keydown', (evt) =>
             this._onListboxKeydown(evt));
         this._listbox.addEventListener('focusin', () => {
@@ -127,36 +108,26 @@ export class TfChecklistElement extends HTMLElement {
     }
 
     /**
-     * Host attributes rendered into the trigger and listbox.
+     * Host attributes rendered into the listbox.
      * @return {Array<String>}
      */
     static get observedAttributes() {
-        return ['trigger-text', 'accessible-label',
-            'accessible-listbox-label', 'open',
+        return ['accessible-listbox-label', 'activate-text',
             'disabled', 'col']; // 'col' reserved for #929 column mapping
     }
 
     /**
-     * Render the host attributes into the trigger and listbox.
+     * Render the host attributes into the listbox.
      */
     connectedCallback() {
         this._update();
     }
 
     /**
-     * Render the changed host attributes into the trigger and listbox.
+     * Render the changed host attributes into the listbox.
      */
     attributeChangedCallback() {
         this._update();
-    }
-
-    /**
-     * Set the trigger's accessible name, rendered as `aria-label`.
-     * @param {*} label Accessible name
-     */
-    setLabel(label) {
-        this.setAttribute('accessible-label',
-            label == null ? '' : String(label));
     }
 
     /**
@@ -166,26 +137,6 @@ export class TfChecklistElement extends HTMLElement {
     setListboxLabel(label) {
         this.setAttribute('accessible-listbox-label',
             label == null ? '' : String(label));
-    }
-
-    /**
-     * Set the trigger text, rendered into the `trigger-text` part.
-     * @param {*} text Trigger text
-     */
-    setText(text) {
-        this.setAttribute('trigger-text', text == null ? '' : String(text));
-    }
-
-    /**
-     * Expand or collapse the popover.
-     * @param {Boolean} open Whether the popover is expanded
-     */
-    setOpen(open) {
-        if (open) {
-            this.setAttribute('open', '');
-        } else {
-            this.removeAttribute('open');
-        }
     }
 
     /**
@@ -228,6 +179,9 @@ export class TfChecklistElement extends HTMLElement {
      * @param {Event} evt Click event from inside the listbox
      */
     _onOptionClick(evt) {
+        if (this.hasAttribute('disabled')) {
+            return;
+        }
         const target = evt.target instanceof Element ? evt.target : null;
         const el = target ? target.closest(OPTION_SELECTOR) : null;
         if (!el) {
@@ -241,23 +195,20 @@ export class TfChecklistElement extends HTMLElement {
         }
 
         this._applySelection(option, index, !option.selected);
-        this.dispatchEvent(new CustomEvent('selection-change', {
-            detail: { values: this.getSelectedValues() },
-            bubbles: true,
-            composed: true
-        }));
+        this._dispatchSelection();
     }
 
     /**
      * Render every option entry into the listbox.
      */
     _renderOptions() {
-        this._listbox.textContent = '';
+        this._optionEls.forEach((el) => el.remove());
         this._optionEls = this._options.map((option, index) => {
             const el = this._createOption(option, index);
             this._listbox.appendChild(el);
             return el;
         });
+        this._updatePlaceholder();
     }
 
     /**
@@ -326,44 +277,24 @@ export class TfChecklistElement extends HTMLElement {
     }
 
     /**
-     * Keyboard navigation on trigger
+     * Dispatch the selection-change event with the current values.
      */
-    _onTriggerKeydown(evt) {
-        const open = this.hasAttribute('open');
-        if (evt.key === 'ArrowDown' || evt.key === 'ArrowUp' ||
-            evt.key === ' ' || evt.key === 'Enter') {
-            evt.preventDefault();
-            if (!open) {
-                this.setOpen(true);
-                this._setExpanded(true);
-                this.dispatchEvent(new CustomEvent('open-change', {
-                    detail: { open: true }, bubbles: true, composed: true
-                }));
-                const enabled = this._optionEls.filter(
-                    el => el.getAttribute('aria-disabled') !== 'true');
-                const first = enabled[0] || this._optionEls[0];
-                if (first) {
-                    first.focus();
-                }
-            }
-        }
-        if (evt.key === 'Escape' && open) {
-            evt.preventDefault();
-            this.setOpen(false);
-            this._setExpanded(false);
-            this.dispatchEvent(new CustomEvent('open-change', {
-                detail: { open: false },
-                bubbles: true,
-                composed: true
-            }));
-            this._trigger.focus();
-        }
+    _dispatchSelection() {
+        this.dispatchEvent(new CustomEvent('selection-change', {
+            detail: { values: this.getSelectedValues() },
+            bubbles: true,
+            composed: true
+        }));
     }
 
     /**
-     * Keyboard navigation inside listbox
+     * Keyboard navigation inside the listbox.
+     * @param {KeyboardEvent} evt Keydown event
      */
     _onListboxKeydown(evt) {
+        if (this.hasAttribute('disabled')) {
+            return;
+        }
         const options = this._optionEls.filter(
             el => el.getAttribute('aria-disabled') !== 'true');
         const focused = this.shadowRoot.activeElement;
@@ -372,7 +303,8 @@ export class TfChecklistElement extends HTMLElement {
         switch (k) {
             case 'ArrowDown': {
                 evt.preventDefault();
-                const next = options[index + 1] || options[0];
+                const next = index === -1 ?
+                    options[0] : (options[index + 1] || options[0]);
                 if (next) {
                     next.focus();
                 }
@@ -380,8 +312,10 @@ export class TfChecklistElement extends HTMLElement {
             }
             case 'ArrowUp': {
                 evt.preventDefault();
-                const prev = options[index - 1] ||
-                    options[options.length - 1];
+                const prev = index === -1 ?
+                    options[options.length - 1] :
+                    (options[index - 1] ||
+                        options[options.length - 1]);
                 if (prev) {
                     prev.focus();
                 }
@@ -404,7 +338,8 @@ export class TfChecklistElement extends HTMLElement {
             case ' ':
             case 'Enter': {
                 evt.preventDefault();
-                const target = evt.target.closest('[part~="option"]');
+                const target = evt.target instanceof Element ?
+                    evt.target.closest(OPTION_SELECTOR) : null;
                 if (target) {
                     const idx = Number(
                         target.getAttribute('data-index'));
@@ -412,40 +347,9 @@ export class TfChecklistElement extends HTMLElement {
                     if (option && !option.disabled) {
                         this._applySelection(
                             option, idx, !option.selected);
-                        this.dispatchEvent(new CustomEvent(
-                            'selection-change', {
-                                detail: {
-                                    values: this.getSelectedValues()
-                                },
-                                bubbles: true,
-                                composed: true
-                            }));
-                    }
-                    if (k === 'Enter' &&
-                        this.hasAttribute('open')) {
-                        this.setOpen(false);
-                        this._setExpanded(false);
-                        this.dispatchEvent(new CustomEvent(
-                            'open-change', {
-                                detail: { open: false },
-                                bubbles: true,
-                                composed: true
-                            }));
-                        this._trigger.focus();
+                        this._dispatchSelection();
                     }
                 }
-                break;
-            }
-            case 'Escape': {
-                evt.preventDefault();
-                this.setOpen(false);
-                this._setExpanded(false);
-                this.dispatchEvent(new CustomEvent('open-change', {
-                    detail: { open: false },
-                    bubbles: true,
-                    composed: true
-                }));
-                this._trigger.focus();
                 break;
             }
             default: {
@@ -458,12 +362,12 @@ export class TfChecklistElement extends HTMLElement {
                         () => {
                             this._searchString = '';
                         }, 500);
-                    const focused = this.shadowRoot.activeElement;
+                    const focusedEl = this.shadowRoot.activeElement;
                     const enabledEls = this._optionEls.filter(
                         el => el.getAttribute('aria-disabled') !== 'true');
-                    const startIndex = focused &&
-                        enabledEls.indexOf(focused) >= 0 ?
-                        enabledEls.indexOf(focused) + 1 : 0;
+                    const startIndex = focusedEl &&
+                        enabledEls.indexOf(focusedEl) >= 0 ?
+                        enabledEls.indexOf(focusedEl) + 1 : 0;
                     const match = enabledEls.slice(
                         startIndex).find(el => {
                         if (!el.hasAttribute('data-index')) {
@@ -492,19 +396,10 @@ export class TfChecklistElement extends HTMLElement {
             }
         }
     }
-    /**
-     * Toggle the popover and announce the new state.
-     */
-    _toggle() {
-        const open = !this.hasAttribute('open');
-        this.setOpen(open);
-        this.dispatchEvent(new CustomEvent('open-change', {
-            detail: { open },
-            bubbles: true,
-            composed: true
-        }));
-    }
 
+    /**
+     * Keep `aria-activedescendant` on the focused option.
+     */
     _updateActiveDescendant() {
         const focused = this.shadowRoot.activeElement;
         if (focused && this._optionEls.includes(focused)) {
@@ -515,56 +410,33 @@ export class TfChecklistElement extends HTMLElement {
     }
 
     /**
-     * Render the trigger and listbox attributes and expanded state.
+     * Render the listbox attributes and placeholder state.
      */
     _update() {
-        if (!this._trigger) {
+        if (!this._listbox) {
             return;
         }
 
-        this._setAriaLabel(this._trigger, 'accessible-label');
-        this._triggerText.textContent =
-            this.getAttribute('trigger-text') || '';
-        this._setListboxName();
-        this._setExpanded(this.hasAttribute('open'));
+        this._setAriaLabel(this._listbox, 'accessible-listbox-label');
+        this._updatePlaceholder();
 
         if (this.hasAttribute('disabled')) {
-            this._trigger.setAttribute('disabled', '');
+            this._listbox.setAttribute('aria-disabled', 'true');
         } else {
-            this._trigger.removeAttribute('disabled');
+            this._listbox.removeAttribute('aria-disabled');
         }
     }
 
     /**
-     * Name the listbox from its own attribute, or from the trigger.
+     * Show the activation text while the list is empty and hide the
+     * empty listbox.
      */
-    _setListboxName() {
-        const label = this.getAttribute('accessible-listbox-label');
-        if (label) {
-            this._listbox.setAttribute('aria-label', label);
-            this._listbox.removeAttribute('aria-labelledby');
-        } else {
-            this._listbox.removeAttribute('aria-label');
-            this._listbox.setAttribute('aria-labelledby', TRIGGER_ID);
-        }
-    }
-
-    /**
-     * Reflect the expanded state on the trigger and the popover.
-     * @param {Boolean} open Whether the popover is expanded
-     */
-    _setExpanded(open) {
-        this._trigger.setAttribute('aria-expanded', open ? 'true' : 'false');
-        if (open) {
-            this._listbox.removeAttribute('hidden');
-            this._listbox.focus();
-            this._searchString = '';
-            clearTimeout(this._searchTimeout);
-            this._updateActiveDescendant();
-        } else {
-            this._listbox.setAttribute('hidden', '');
-            this._listbox.removeAttribute('aria-activedescendant');
-        }
+    _updatePlaceholder() {
+        const text = this.getAttribute('activate-text') || '';
+        const empty = this._options.length === 0;
+        this._placeholder.textContent = text;
+        this._placeholder.hidden = !text || !empty;
+        this._listbox.hidden = empty;
     }
 
     /**

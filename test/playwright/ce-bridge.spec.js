@@ -1729,10 +1729,10 @@ test('results per page bridge double-init is guarded and reset re-inits',
     });
 
 // Checklist bridge (#930): the feature routes through <tf-checklist>
-// when the source registers it, so the options, selection state and
-// open state live in the element while the feature keeps the filtering,
-// linked-filter and load-on-demand behaviour. Each test asserts the host
-// and that interaction still reaches TableFilter.
+// when the source registers it, so the options and selection state live
+// in the element while the feature keeps the filtering, linked-filter and
+// load-on-demand behaviour. Each test asserts the host and that
+// interaction still reaches TableFilter.
 const CHECKLIST_TABLE_HTML =
     '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
     '<tbody>' +
@@ -1763,8 +1763,8 @@ window.checklistOption = function (host, text) {
             return label.textContent === text;
         });
 };
-window.checklistTrigger = function (host) {
-    return host.shadowRoot.querySelector('[part="trigger"]');
+window.checklistPlaceholder = function (host) {
+    return host.shadowRoot.querySelector('[part="placeholder"]');
 };
 window.visibleRows = function (tableId) {
     return Array.from(document.querySelectorAll('#' + tableId + ' tbody tr'))
@@ -1807,9 +1807,8 @@ test('checklist bridge uses tf-checklist with the legacy config',
                 byType: tf.getFiltersByType('checklist'),
                 byTypeIdx: tf.getFiltersByType('checklist', true),
                 filterElement: tf.getFilterElement(0) === host,
-                triggerText: host.getAttribute('trigger-text'),
                 listboxLabel: host.getAttribute('accessible-listbox-label'),
-                parts: ['trigger', 'listbox'].map((name) =>
+                parts: ['listbox'].map((name) =>
                     Boolean(sr.querySelector(`[part="${name}"]`))),
                 options: window.checklistOptions(host),
                 legacy: host.parentElement.querySelectorAll(
@@ -1831,9 +1830,8 @@ test('checklist bridge uses tf-checklist with the legacy config',
         expect(result.byType).toEqual([result.id]);
         expect(result.byTypeIdx).toEqual([0]);
         expect(result.filterElement).toBe(true);
-        expect(result.triggerText).toBe('City');
         expect(result.listboxLabel).toBe('City options');
-        expect(result.parts).toEqual([true, true]);
+        expect(result.parts).toEqual([true]);
         expect(result.options).toEqual([
             { text: 'Clear', selected: 'false', disabled: null },
             { text: 'Lyon', selected: 'false', disabled: null },
@@ -1865,7 +1863,6 @@ test('checklist bridge filters the table from an option click',
                 values: tf.feature('checkList').getValues(0),
                 filterValue: tf.getFilterValue(0),
                 visible: window.visibleRows('ce-checklist-click'),
-                triggerText: host.getAttribute('trigger-text'),
                 selected: window.checklistOptions(host)
                     .filter((option) => option.selected === 'true')
                     .map((option) => option.text),
@@ -1876,7 +1873,6 @@ test('checklist bridge filters the table from an option click',
             window.checklistOption(host, 'Paris').click();
             state.twoValues = tf.getFilterValue(0);
             state.twoVisible = window.visibleRows('ce-checklist-click');
-            state.twoTrigger = host.getAttribute('trigger-text');
 
             tf.destroy();
             return state;
@@ -1885,12 +1881,10 @@ test('checklist bridge filters the table from an option click',
         expect(result.values).toEqual(['Perth']);
         expect(result.filterValue).toEqual(['Perth']);
         expect(result.visible).toBe(1);
-        expect(result.triggerText).toBe('City (1)');
         expect(result.selected).toEqual(['Perth']);
         expect(result.active).toEqual(['flt0_ce-checklist-click']);
         expect(result.twoValues).toEqual(['Paris', 'Perth']);
         expect(result.twoVisible).toBe(2);
-        expect(result.twoTrigger).toBe('City (2)');
     });
 
 test('checklist bridge keeps the reset option exclusive',
@@ -2174,7 +2168,7 @@ test('checklist bridge mounts into external filters',
         expect(result.externalAfter).toBe(0);
     });
 
-test('checklist bridge builds on demand from the open state',
+test('checklist bridge builds on demand from a click in the empty box',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
@@ -2186,19 +2180,21 @@ test('checklist bridge builds on demand from the open state',
                 activate_checklist_text: 'Load cities'
             }, html);
             const host = window.checklistHost(tf, 0);
+            const placeholder = window.checklistPlaceholder(host);
 
             const before = {
-                triggerText: host.getAttribute('trigger-text'),
+                activateText: placeholder.textContent,
+                placeholderHidden: placeholder.hidden,
                 listboxLabel: host.getAttribute('accessible-listbox-label'),
                 filled: host.getAttribute('filled'),
                 options: window.checklistOptions(host).length
             };
 
-            window.checklistTrigger(host).click();
+            placeholder.click();
             const after = {
-                open: host.hasAttribute('open'),
                 filled: host.getAttribute('filled'),
-                triggerText: host.getAttribute('trigger-text'),
+                placeholderHidden: placeholder.hidden,
+                listboxLabel: host.getAttribute('accessible-listbox-label'),
                 options: window.checklistOptions(host)
                     .map((option) => option.text)
             };
@@ -2214,15 +2210,16 @@ test('checklist bridge builds on demand from the open state',
         }, CHECKLIST_TABLE_HTML);
 
         expect(result.before).toEqual({
-            triggerText: 'Load cities',
+            activateText: 'Load cities',
+            placeholderHidden: false,
             listboxLabel: 'Load cities options',
             filled: null,
             options: 0
         });
         expect(result.after).toEqual({
-            open: true,
             filled: '1',
-            triggerText: 'City',
+            placeholderHidden: true,
+            listboxLabel: 'City options',
             options: ['Clear', 'Lyon', 'Paris', 'Perth', 'Sydney']
         });
         expect(result.filtered).toEqual({

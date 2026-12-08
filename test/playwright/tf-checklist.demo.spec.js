@@ -1,8 +1,10 @@
 // Checklist bridge gate (#930): the demo page mounts the checklist filter
 // of the first column on <tf-checklist>, using the legacy div/ul/li
-// structure nowhere. The page lives in static/templates/ and is built
-// into the gitignored demos/ by grunt build-demos; the Vite dev server
-// that serves the repo root compiles the element module it imports.
+// structure nowhere. The element renders the legacy always-visible
+// `.div_checklist` box, with no trigger or popover. The page lives in
+// static/templates/ and is built into the gitignored demos/ by grunt
+// build-demos; the Vite dev server that serves the repo root compiles the
+// element module it imports.
 //
 // The gate conditions are silent-failure paths: the element is absent
 // from both published bundles, so the page imports it; a
@@ -27,15 +29,15 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
 
         // The feature routed through the bridge: the host is in the DOM
         // with its open shadow root, not the legacy div/ul/li structure.
-        await page.waitForSelector('tf-checklist [part="trigger"]', {
+        await page.waitForSelector('tf-checklist [part="listbox"]', {
             timeout: 15000
         });
 
         const result = await page.evaluate(() => {
             const host = document.querySelector('tf-checklist');
             const sr = host.shadowRoot;
-            const trigger = sr.querySelector('[part="trigger"]');
             const listbox = sr.querySelector('[part="listbox"]');
+            const placeholder = sr.querySelector('[part="placeholder"]');
 
             const option = (text) => Array.from(
                 sr.querySelectorAll('[part~="option"]')
@@ -63,18 +65,11 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
 
             const totalRows = rows().length;
             const before = {
-                triggerText: host.getAttribute('trigger-text'),
                 listboxLabel: host.getAttribute('accessible-listbox-label'),
-                expanded: trigger.getAttribute('aria-expanded'),
                 role: listbox.getAttribute('role'),
-                multiselectable: listbox.getAttribute('aria-multiselectable')
+                multiselectable: listbox.getAttribute('aria-multiselectable'),
+                placeholderHidden: placeholder.hidden
             };
-
-            // Expand the listbox first so the open-change path (and its
-            // aria-expanded reflection) is exercised; then select Angola.
-            trigger.click();
-            const expandedAfterTrigger =
-                trigger.getAttribute('aria-expanded');
 
             // Angola is one of the first countries in the table; the
             // feature filters the table to Angola's rows (checkList.js:139).
@@ -87,9 +82,7 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             ));
 
             const after = {
-                expandedAfterTrigger,
                 values: host.getSelectedValues(),
-                triggerText: host.getAttribute('trigger-text'),
                 selected: option('Angola').getAttribute('aria-selected'),
                 visible: visibleRows.length,
                 countries: Array.from(countries)
@@ -118,19 +111,16 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
         expect(result.hostId).toBe('flt0_demo');
         expect(result.col).toBe('0');
         expect(result.totalRows).toBe(1176);
-        expect(result.before.triggerText).toBe('country');
         expect(result.before.listboxLabel).toBe('country options');
-        expect(result.before.expanded).toBe('false');
         expect(result.before.role).toBe('listbox');
         expect(result.before.multiselectable).toBe('true');
+        expect(result.before.placeholderHidden).toBe(true);
         expect(result.after.values).toEqual(['Angola']);
-        expect(result.after.triggerText).toBe('country (1)');
-        expect(result.after.expandedAfterTrigger).toBe('true');
         expect(result.after.selected).toBe('true');
         expect(result.after.visible).toBeLessThan(result.totalRows);
         expect(result.after.countries).toEqual(['Angola']);
         expect(result.checklistStyles).toEqual({
-            hostDisplay: 'inline-block',
+            hostDisplay: 'block',
             hostBorderWidth: '0px',
             listboxHeight: '90px',
             listboxBorderWidth: '1px',

@@ -9,14 +9,13 @@ test.describe('tf-checklist keyboard', () => {
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             document.body.appendChild(el);
             el.setOptions(['a', 'b', 'c']);
         }, COMPONENT);
-        const trigger = page.locator(
-            'tf-checklist button[part="trigger"]');
-        await trigger.waitFor({ state: 'attached' });
-        await trigger.focus();
-        await trigger.press('ArrowDown');
+        const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('ArrowDown');
         await page.keyboard.press('ArrowDown');
@@ -24,8 +23,11 @@ test.describe('tf-checklist keyboard', () => {
             document.querySelector('tf-checklist').shadowRoot.activeElement.id);
         expect(wrapped).toBe('option-0');
         await page.keyboard.press('Space');
-        const expanded = await trigger.getAttribute('aria-expanded');
-        expect(typeof expanded).toBe('string');
+        const selected = await page.evaluate(() =>
+            document.querySelector('tf-checklist')
+                .shadowRoot.querySelector('[part~="option"]')
+                .getAttribute('aria-selected'));
+        expect(selected).toBe('true');
     });
 
     test('arrow wrap-around and disabled skip', async ({ page }) => {
@@ -33,17 +35,23 @@ test.describe('tf-checklist keyboard', () => {
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             document.body.appendChild(el);
             el.setOptions([
                 { value: 'x', text: 'x', disabled: true },
                 { value: 'y', text: 'y' },
             ]);
         }, COMPONENT);
-        const trigger = page.locator(
-            'tf-checklist button[part="trigger"]');
-        await trigger.waitFor({ state: 'attached' });
-        await trigger.focus();
-        await trigger.press('ArrowDown');
+        const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
+        const focused = await page.evaluate(() =>
+            document.querySelector('tf-checklist').shadowRoot.activeElement.id);
+        expect(focused).toBe('option-1');
+        await page.keyboard.press('ArrowDown');
+        const wrapped = await page.evaluate(() =>
+            document.querySelector('tf-checklist').shadowRoot.activeElement.id);
+        expect(wrapped).toBe('option-1');
         const opts = page.locator(
             'tf-checklist [part="listbox"] [role="option"]');
         await expect(opts).toHaveCount(2);
@@ -55,20 +63,17 @@ test.describe('tf-checklist keyboard', () => {
         await page.waitForTimeout(500);
         await page.evaluate(async () => {
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             el.setOptions(['apple', 'banana', 'cherry']);
             document.body.appendChild(el);
         });
-        const trigger = page.locator(
-            'tf-checklist button[part="trigger"]');
-        await trigger.waitFor({ state: 'attached' });
-        await trigger.focus();
-        await trigger.press('ArrowDown');
+        const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
         await page.keyboard.press('a');
         await page.keyboard.press('p');
-        const option = page.locator(
-            'tf-checklist [part="listbox"] [role="option"]'
-        ).first();
-        await expect(option).toBeVisible();
+        const focused = await page.evaluate(() =>
+            document.querySelector('tf-checklist').shadowRoot.activeElement.id);
+        expect(focused).toBe('option-0');
     });
 
     test('arrow up navigation', async ({ page }) => {
@@ -76,21 +81,18 @@ test.describe('tf-checklist keyboard', () => {
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             el.setOptions(['a', 'b', 'c']);
             document.body.appendChild(el);
         }, COMPONENT);
-        const trigger = page.locator('tf-checklist button[part="trigger"]');
-        await trigger.focus();
-        await trigger.press('ArrowDown');
+        const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
         await page.keyboard.press('ArrowUp');
         await page.keyboard.press('ArrowUp');
         const focused = await page.evaluate(() =>
             document.querySelector('tf-checklist').shadowRoot.activeElement.id);
         expect(focused).toBe('option-1');
-        const option = page.locator(
-            'tf-checklist [part="listbox"] [role="option"]'
-        ).first();
-        await expect(option).toBeVisible();
     });
 
     test('home and end jump', async ({ page }) => {
@@ -98,54 +100,42 @@ test.describe('tf-checklist keyboard', () => {
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             el.setOptions(['a', 'b', 'c']);
             document.body.appendChild(el);
         }, COMPONENT);
-        const trigger = page.locator('tf-checklist button[part="trigger"]');
-        await trigger.focus();
-        await trigger.press('ArrowDown');
+        const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
         await page.keyboard.press('End');
-        await page.keyboard.press('Home');
-        const focused = await page.evaluate(() =>
+        const end = await page.evaluate(() =>
             document.querySelector('tf-checklist').shadowRoot.activeElement.id);
-        expect(focused).toBe('option-0');
-        const opts = page.locator(
-            'tf-checklist [part="listbox"] [role="option"]');
-        await expect(opts).toHaveCount(3);
+        expect(end).toBe('option-2');
+        await page.keyboard.press('Home');
+        const home = await page.evaluate(() =>
+            document.querySelector('tf-checklist').shadowRoot.activeElement.id);
+        expect(home).toBe('option-0');
     });
 
-    test('enter closes and applies', async ({ page }) => {
+    test('enter toggles the focused option', async ({ page }) => {
         await page.goto(FIXTURE);
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             el.setOptions(['a', 'b', 'c']);
             document.body.appendChild(el);
         }, COMPONENT);
-        const trigger = page.locator('tf-checklist button[part="trigger"]');
-        await trigger.focus();
-        await trigger.press('ArrowDown');
+        const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
         await page.keyboard.press('Enter');
-        await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-    });
-
-    test('escape closes and returns focus', async ({ page }) => {
-        await page.goto(FIXTURE);
-        await page.addScriptTag({ url: COMPONENT, type: 'module' });
-        await page.waitForTimeout(500);
-        await page.evaluate(async () => {
-            const el = document.createElement('tf-checklist');
-            el.setOptions(['a']);
-            document.body.appendChild(el);
-        });
-        const trigger = page.locator(
-            'tf-checklist button[part="trigger"]');
-        await trigger.waitFor({ state: 'attached' });
-        await trigger.focus();
-        await trigger.press('ArrowDown');
-        await page.keyboard.press('Escape');
-        const expanded = await trigger.getAttribute('aria-expanded');
-        expect(expanded).toBe('false');
+        const selected = await page.evaluate(() =>
+            document.querySelector('tf-checklist')
+                .shadowRoot.querySelector('[part~="option"]')
+                .getAttribute('aria-selected'));
+        expect(selected).toBe('true');
+        await expect(listbox).toBeVisible();
     });
 
     test('type-ahead startIndex after disabled options', async ({ page }) => {
@@ -153,6 +143,7 @@ test.describe('tf-checklist keyboard', () => {
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             document.body.appendChild(el);
             el.setOptions([
                 { value: 'd', text: 'disabled', disabled: true },
@@ -160,13 +151,10 @@ test.describe('tf-checklist keyboard', () => {
                 { value: 'b', text: 'bear' },
             ]);
         }, COMPONENT);
-        const trigger = page.locator(
-            'tf-checklist button[part="trigger"]');
-        await trigger.waitFor({ state: 'attached' });
-        await trigger.focus();
-        await trigger.press('ArrowDown');
-        await page.keyboard.press('b');
         const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
+        await page.keyboard.press('b');
         const activeDesc = await listbox.getAttribute(
             'aria-activedescendant');
         expect(activeDesc).toContain('option-2');
@@ -177,78 +165,51 @@ test.describe('tf-checklist keyboard', () => {
         await page.evaluate(async (c) => {
             await import(c);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             document.body.appendChild(el);
             el.setOptions(['apple', 'banana']);
         }, COMPONENT);
-        const trigger = page.locator('tf-checklist button[part="trigger"]');
-        await trigger.focus();
-        await trigger.press('ArrowDown');
         const listbox = page.locator('tf-checklist [part="listbox"]');
+        await listbox.focus();
+        await page.keyboard.press('ArrowDown');
         const activeDesc = await listbox.getAttribute(
             'aria-activedescendant');
-        expect(typeof activeDesc).toBe('string');
-        expect(activeDesc.length).toBeGreaterThan(0);
-        await trigger.focus();
+        expect(activeDesc).toBe('option-0');
+        await listbox.focus();
         const activeDescAfter = await listbox.getAttribute(
             'aria-activedescendant');
         expect(activeDescAfter).toBeNull();
     });
 
-    test('state cleared on close and reopen', async ({ page }) => {
+    test('all-disabled list keeps focus on the listbox', async ({ page }) => {
         await page.goto(FIXTURE);
-        await page.evaluate(async (c) => {
-            await import(c);
+        const state = await page.evaluate(async (component) => {
+            await import(component);
             const el = document.createElement('tf-checklist');
+            el.setAttribute('accessible-listbox-label', 'Options');
             document.body.appendChild(el);
-            el.setOptions(['a', 'b']);
+            el.setOptions([
+                { value: 'a', text: 'A', disabled: true },
+                { value: 'b', text: 'B', disabled: true }
+            ]);
+            const listbox = el.shadowRoot.querySelector(
+                '[part="listbox"]');
+            listbox.focus();
+            listbox.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'ArrowDown', bubbles: true
+            }));
+            const focused = el.shadowRoot.activeElement.id;
+            listbox.dispatchEvent(new KeyboardEvent('keydown', {
+                key: 'Home', bubbles: true
+            }));
+            const afterHome = el.shadowRoot.activeElement.id;
+            el.remove();
+            return { focused, afterHome };
         }, COMPONENT);
-        const trigger = page.locator('tf-checklist button[part="trigger"]');
-        await trigger.focus();
-        await trigger.press('ArrowDown');
-        const listbox = page.locator('tf-checklist [part="listbox"]');
-        const activeDescBefore = await listbox.getAttribute(
-            'aria-activedescendant');
-        expect(typeof activeDescBefore).toBe('string');
-        await trigger.press('Escape');
-        const activeDescAfter = await listbox.getAttribute(
-            'aria-activedescendant');
-        expect(activeDescAfter).toBeNull();
-        await trigger.press('ArrowDown');
-        const activeDescAfterReopen = await listbox.getAttribute(
-            'aria-activedescendant');
-        expect(typeof activeDescAfterReopen).toBe('string');
-    });
-
-    test('opening with all options disabled focuses the first option',
-        async ({ page }) => {
-            await page.goto(FIXTURE);
-            const focused = await page.evaluate(async (component) => {
-                await import(component);
-                const el = document.createElement('tf-checklist');
-                document.body.appendChild(el);
-                el.setOptions([
-                    { value: 'a', text: 'A', disabled: true },
-                    { value: 'b', text: 'B', disabled: true }
-                ]);
-                const trigger = el.shadowRoot.querySelector(
-                    'button[part="trigger"]');
-                trigger.focus();
-                trigger.dispatchEvent(new KeyboardEvent('keydown', {
-                    key: 'ArrowDown', bubbles: true
-                }));
-                const opened = el.shadowRoot.activeElement.id;
-                el.shadowRoot.activeElement.dispatchEvent(
-                    new KeyboardEvent('keydown', {
-                        key: 'Home', bubbles: true
-                    }));
-                const afterHome = el.shadowRoot.activeElement.id;
-                el.remove();
-                return { opened, afterHome };
-            }, COMPONENT);
-            expect(focused).toEqual({
-                opened: 'option-0', afterHome: 'option-0'
-            });
+        expect(state).toEqual({
+            focused: 'listbox', afterHome: 'listbox'
         });
+    });
 
     test('type-ahead tolerates malformed options and resets its buffer',
         async ({ page }) => {
@@ -256,6 +217,7 @@ test.describe('tf-checklist keyboard', () => {
             const state = await page.evaluate(async (component) => {
                 await import(component);
                 const el = document.createElement('tf-checklist');
+                el.setAttribute('accessible-listbox-label', 'Options');
                 document.body.appendChild(el);
                 el.setOptions(['apple', 'banana']);
                 const options = el.shadowRoot.querySelectorAll(
