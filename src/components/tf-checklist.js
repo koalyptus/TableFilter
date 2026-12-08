@@ -432,6 +432,9 @@ export class TfChecklistElement extends HTMLElement {
      * empty listbox.
      */
     _updatePlaceholder() {
+        if (!this._listbox || !this._placeholder) {
+            return;
+        }
         const text = this.getAttribute('activate-text') || '';
         const empty = this._options.length === 0;
         this._placeholder.textContent = text;

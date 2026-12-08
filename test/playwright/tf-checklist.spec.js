@@ -604,6 +604,35 @@ test('ignores clicks on disabled options', async ({ page }) => {
     });
 });
 
+test('ignores clicks when the host is disabled', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-checklist');
+        el.setOptions(['a']);
+        el.setAttribute('disabled', '');
+        document.body.appendChild(el);
+
+        const option = el.shadowRoot.querySelector('[part~="option"]');
+        let changes = 0;
+        el.addEventListener('selection-change', () => { changes++; });
+        option.click();
+
+        return {
+            selected: option.getAttribute('aria-selected'),
+            values: el.getSelectedValues(),
+            changes
+        };
+    }, COMPONENT);
+
+    expect(result).toEqual({
+        selected: 'false',
+        values: [],
+        changes: 0
+    });
+});
+
 test('ignores invalid clicks and missing render targets', async ({ page }) => {
     await page.goto(FIXTURE);
 
@@ -616,8 +645,15 @@ test('ignores invalid clicks and missing render targets', async ({ page }) => {
         try {
             el._onOptionClick({ target: null });
             el._onOptionClick({ target: document.createElement('div') });
+            // out-of-range index: no rendered element to update
             el._applySelection(
                 { value: 'x', text: 'x', disabled: false }, 99, true);
+            // missing listbox: update/render guards should no-op
+            const orphan = document.createElement('tf-checklist');
+            orphan._listbox = null;
+            orphan._placeholder = { textContent: '', hidden: false };
+            orphan._update();
+            orphan._updatePlaceholder();
             el._listbox = null;
             el._update();
         } catch (err) {
