@@ -39,8 +39,10 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
                     host.shadowRoot.querySelector('[part="popup"]')).length,
                 popupLabels: hosts.map((host) =>
                     host.getAttribute('accessible-popup-label')),
-                checklist: hosts[2].querySelectorAll(
-                    'input[type="checkbox"]').length,
+                checklistElement:
+                    Boolean(hosts[2].querySelector('tf-checklist')),
+                checklistOptions: hosts[2].querySelector('tf-checklist')
+                    .shadowRoot.querySelectorAll('[part~="option"]').length,
                 selectTag: hosts[1].querySelector('select').tagName,
                 legacyPlaceholders:
                     document.querySelectorAll('div.popUpPlaceholder').length,
@@ -98,7 +100,8 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             inHeader: true,
             shadowPopups: 8,
             popupLabels: Array(8).fill('Column filter'),
-            checklist: 8,
+            checklistElement: true,
+            checklistOptions: 8,
             selectTag: 'SELECT',
             // col_8 has no filter, so it keeps the legacy container and no
             // trigger.

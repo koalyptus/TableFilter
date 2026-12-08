@@ -65,11 +65,18 @@ export class TfPopupFilterElement extends HTMLElement {
             this._handleOutsidePointerDown(event);
         };
 
-        this._trigger.addEventListener('click', () => this._toggle());
-        this._triggerSlot.addEventListener('click', () => this._toggle());
+        this._trigger.addEventListener('click', (event) => {
+            event.stopPropagation();
+            this._toggle();
+        });
+        this._triggerSlot.addEventListener('click', (event) => {
+            event.stopPropagation();
+            this._toggle();
+        });
         this._triggerSlot.addEventListener(
             'slotchange', () => this._syncLayout());
         this.addEventListener('keydown', (event) => this._onKeydown(event));
+        this.addEventListener('click', (event) => event.stopPropagation());
     }
 
     /**

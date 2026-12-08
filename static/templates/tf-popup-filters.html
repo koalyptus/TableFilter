@@ -13,7 +13,8 @@
     filter in a popup with focus management, Escape and outside-pointer
     dismissal. Sortable headers are rendered through
     <code>&lt;tf-sort-header&gt;</code>, so each header can contain both
-    the pop-up filter trigger and the sort trigger.
+    the pop-up filter trigger and the sort trigger. The checklist filter is
+    rendered through <code>&lt;tf-checklist&gt;</code> inside the popup.
 </p>
 <p>
     The configuration matches the legacy pop-up filters demo:
@@ -32,6 +33,7 @@
      registers the elements. -->
 <script type="module" src="../src/components/tf-popup-filter.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
+<script type="module" src="../src/components/tf-checklist.js"></script>
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
@@ -57,7 +59,8 @@
 
     Promise.all([
         customElements.whenDefined('tf-popup-filter'),
-        customElements.whenDefined('tf-sort-header')
+        customElements.whenDefined('tf-sort-header'),
+        customElements.whenDefined('tf-checklist')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);
         tf.init();

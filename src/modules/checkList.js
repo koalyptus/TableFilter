@@ -55,7 +55,7 @@ export class CheckList extends BaseDropdown {
         this.ceValues = [];
 
         /**
-         * Trigger names cached per column for `<tf-checklist>` hosts
+         * Column names cached per column for `<tf-checklist>` hosts
          * @type {Array}
          * @private
          */
@@ -168,27 +168,25 @@ export class CheckList extends BaseDropdown {
 
         values = this.normalizeCESelection(colIndex, values);
         this.ceValues[colIndex] = values;
-        this.syncCEText(colIndex);
+        this.syncCELabel(colIndex);
 
         this.emitter.emit('filter-focus', tf, host);
         tf.filter();
     }
 
     /**
-     * `<tf-checklist>` open event handler used by the load-on-demand
-     * feature: the options are rendered on the first expansion
+     * `<tf-checklist>` click handler used by the load-on-demand
+     * feature: the options are rendered on the first press inside the
+     * empty box
      * @param {Number} colIndex Column index
-     * @param {Event} evt `open-change` event
      * @private
      */
-    onCEOpenChange(colIndex, evt) {
+    onCEClick(colIndex) {
         let host = this.ceElms[colIndex];
-        if (!evt.detail || !evt.detail.open || !host) {
+        if (!host || host.getAttribute('filled') === '1') {
             return;
         }
-        if (host.getAttribute('filled') !== '1') {
-            this.build(colIndex);
-        }
+        this.build(colIndex);
     }
 
     /**
@@ -217,30 +215,24 @@ export class CheckList extends BaseDropdown {
     }
 
     /**
-     * Render the trigger text from the column name and the selection
-     * count, and name the listbox from the same column name
+     * Name the listbox from the column name
      * (v1-webcomponents-investigation.md:247-289)
      * @param {Number} colIndex Column index
      * @private
      */
-    syncCEText(colIndex) {
+    syncCELabel(colIndex) {
         let host = this.ceElms[colIndex];
         if (!host) {
             return;
         }
 
         let name = this.getCEName(colIndex);
-        let count = (this.ceValues[colIndex] || [])
-            .filter((value) => value !== '').length;
-
-        host.setAttribute('trigger-text',
-            count ? `${name} (${count})` : name);
         host.setAttribute('accessible-listbox-label', `${name} options`);
     }
 
     /**
-     * Return the trigger name for a column: its header text, or a
-     * position-based fallback when the header is empty
+     * Return the column name: its header text, or a position-based
+     * fallback when the header is empty
      * @param {Number} colIndex Column index
      * @returns {String} Column name
      * @private
@@ -341,16 +333,16 @@ export class CheckList extends BaseDropdown {
         tf.fltIds.push(host.id);
 
         let evt = this.ceEvt[colIndex] = {
-            selectionChange: (e) => this.onCESelectionChange(colIndex, e),
-            openChange: (e) => this.onCEOpenChange(colIndex, e)
+            selectionChange: (e) => this.onCESelectionChange(colIndex, e)
         };
         addEvt(host, 'selection-change', evt.selectionChange);
-        addEvt(host, 'open-change', evt.openChange);
 
         if (!tf.loadFltOnDemand) {
             this.build(colIndex);
         } else {
-            host.setAttribute('trigger-text', this.activateText);
+            evt.click = () => this.onCEClick(colIndex);
+            addEvt(host, 'click', evt.click);
+            host.setAttribute('activate-text', this.activateText);
             host.setAttribute('accessible-listbox-label',
                 `${this.activateText} options`);
         }
@@ -502,7 +494,7 @@ export class CheckList extends BaseDropdown {
         host.setAttribute('filled', '1');
 
         this.ceValues[colIndex] = [];
-        this.syncCEText(colIndex);
+        this.syncCELabel(colIndex);
 
         this.emitter.emit('after-populating-filter', tf, colIndex, host);
     }
@@ -756,7 +748,7 @@ export class CheckList extends BaseDropdown {
 
         host.setSelectedValues(selected);
         this.ceValues[colIndex] = selected;
-        this.syncCEText(colIndex);
+        this.syncCELabel(colIndex);
     }
 
     /**
@@ -799,7 +791,9 @@ export class CheckList extends BaseDropdown {
             let evt = this.ceEvt[colIndex];
             if (evt) {
                 removeEvt(host, 'selection-change', evt.selectionChange);
-                removeEvt(host, 'open-change', evt.openChange);
+                if (evt.click) {
+                    removeEvt(host, 'click', evt.click);
+                }
             }
             if (host.parentNode) {
                 removeElm(host);
