@@ -918,6 +918,46 @@ test('a plain pointerdown event closes the popup', async ({ page }) => {
     });
 });
 
+test('a click inside the popup does not close it', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-popup-filter');
+        el.innerHTML =
+            '<button type="button" slot="trigger">Filter</button>' +
+            '<div class="filter-body"><button type="button" ' +
+            'class="option">Alpha</button></div>';
+        document.body.appendChild(el);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const sr = el.shadowRoot;
+        const trigger = sr.querySelector('[part="trigger"]');
+        const popup = sr.querySelector('[part="popup"]');
+        const option = el.querySelector('.option');
+
+        trigger.click();
+        const opened = el.hasAttribute('open');
+
+        option.click();
+
+        const afterClick = {
+            open: el.hasAttribute('open'),
+            hidden: popup.hidden,
+            expanded: trigger.getAttribute('aria-expanded')
+        };
+        el.remove();
+        return { opened, afterClick };
+    }, COMPONENT);
+
+    expect(result.opened).toBe(true);
+    expect(result.afterClick).toEqual({
+        open: true,
+        hidden: false,
+        expanded: 'true'
+    });
+});
+
 test('upgrades declarative markup present before the module loads',
     async ({ page }) => {
         await page.goto(FIXTURE);
