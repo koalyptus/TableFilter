@@ -21,7 +21,8 @@
 </p>
 <p>
     The rows counter is rendered through
-    <code>&lt;tf-rows-counter&gt;</code>.
+    <code>&lt;tf-rows-counter&gt;</code>, and the status bar through
+    <code>&lt;tf-status&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
@@ -34,6 +35,7 @@
      registers the element. -->
 <script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
+<script type="module" src="../src/components/tf-status.js"></script>
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
@@ -48,7 +50,8 @@
 
     Promise.all([
         customElements.whenDefined('tf-help'),
-        customElements.whenDefined('tf-rows-counter')
+        customElements.whenDefined('tf-rows-counter'),
+        customElements.whenDefined('tf-status')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);
         tf.init();
