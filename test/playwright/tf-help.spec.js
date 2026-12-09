@@ -1486,3 +1486,58 @@ test('shipped stylesheet styles the help trigger, dialog and close',
         expect(result.link).toEqual(result.legacyLink);
         expect(result.close).toEqual(result.legacyClose);
     });
+
+// Each shipped theme overrides the legacy `.helpBtn:hover` fill to
+// transparent; the trigger part keeps that fill and the `.inf a:hover`
+// underline (#1083).
+test('shipped themes keep the help trigger hover look',
+    async ({ page }) => {
+        const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+        for (const theme of themes) {
+            await page.goto(FIXTURE);
+            await page.addStyleTag({
+                url: '/dist/tablefilter/style/tablefilter.css'
+            });
+            await page.addStyleTag({
+                url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+            });
+
+            await page.evaluate(async (component) => {
+                await import(component);
+
+                const toolbar = document.createElement('div');
+                toolbar.className = 'inf';
+                document.body.appendChild(toolbar);
+
+                const legacy = document.createElement('a');
+                legacy.className = 'helpBtn';
+                legacy.href = 'javascript:void(0);';
+                legacy.textContent = '?';
+                toolbar.appendChild(legacy);
+
+                const el = document.createElement('tf-help');
+                el.setAttribute('trigger-text', '?');
+                toolbar.appendChild(el);
+            }, COMPONENT);
+
+            const trigger = page.locator('tf-help [part="trigger"]');
+            const legacy = page.locator('a.helpBtn');
+            const readHover = (locator) => locator.evaluate((node) => {
+                const style = getComputedStyle(node);
+                return {
+                    backgroundColor: style.backgroundColor,
+                    textDecorationLine: style.textDecorationLine
+                };
+            });
+
+            await trigger.hover();
+            const triggerHover = await readHover(trigger);
+            await legacy.hover();
+            const legacyHover = await readHover(legacy);
+
+            expect(triggerHover, theme).toEqual(legacyHover);
+            expect(triggerHover.backgroundColor, theme)
+                .toBe('rgba(0, 0, 0, 0)');
+        }
+    });
