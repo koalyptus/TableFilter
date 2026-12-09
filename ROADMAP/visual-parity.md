@@ -38,7 +38,10 @@ apply to the element. `<tf-help>` carries rules in
 the projected instructions and footer. The trigger reproduces `.helpBtn`
 and the dialog reproduces `div.helpCont`; the native `<dialog>` renders in
 the top layer, so the legacy arrow, offset margin and `z-index` do not
-apply.
+apply. `<tf-status>` carries rules in `static/style/status-bar.styl`
+(#1077) for the `label` and `message` parts, reproducing the legacy span
+layout inside `.status`; the `.status` host rules, including the
+`.grd_inf .status` overrides, apply to the element.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 
