@@ -1373,3 +1373,182 @@ test('two instances on one page open and close independently',
             a: false, b: false, aExpanded: 'false', bAttr: false
         });
     });
+
+// The shipped stylesheet reaches the help host and parts (#1083): the
+// trigger reproduces `.helpBtn`, the dialog reproduces `div.helpCont`,
+// and the close control reproduces the legacy footer link. The legacy
+// arrow, offset margin and z-index have no counterpart because the
+// dialog renders in the top layer.
+test('shipped stylesheet styles the help trigger, dialog and close',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'inf';
+            document.body.appendChild(toolbar);
+
+            const legacyCont = document.createElement('div');
+            legacyCont.className = 'helpCont';
+            legacyCont.style.display = 'block';
+            legacyCont.innerHTML =
+                '<p>Use the operators</p><a class="link">Learn more</a>' +
+                '<div class="helpFooter"><h4>TableFilter</h4></div>' +
+                '<a class="close" href="javascript:void(0);">Close</a>';
+            toolbar.appendChild(legacyCont);
+            const legacyBtn = document.createElement('a');
+            legacyBtn.className = 'helpBtn';
+            legacyBtn.href = 'javascript:void(0);';
+            legacyBtn.textContent = '?';
+            toolbar.appendChild(legacyBtn);
+
+            const el = document.createElement('tf-help');
+            el.setAttribute('trigger-text', '?');
+            el.setAttribute('instructions-text', 'Use the operators');
+            el.setAttribute('close-text', 'Close');
+            el.innerHTML = '<p slot="instructions">Use the operators' +
+                '<a class="link">Learn more</a>' +
+                '<div class="helpFooter"><h4>TableFilter</h4></div></p>';
+            toolbar.appendChild(el);
+            el.setOpen(true);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+            const rectHeight = (node) =>
+                Math.round(node.getBoundingClientRect().height);
+            const rectWidth = (node) =>
+                Math.round(node.getBoundingClientRect().width);
+            const textOffset = (box, text) => {
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                return Math.round(
+                    range.getBoundingClientRect().top -
+                    box.getBoundingClientRect().top);
+            };
+
+            const sr = el.shadowRoot;
+            const trigger = sr.querySelector('[part="trigger"]');
+            const dialog = sr.querySelector('[part="dialog"]');
+            const close = sr.querySelector('[part="close"]');
+            const instructions = sr.querySelector('[part="instructions"]');
+            const instructionsText =
+                sr.querySelector('[part="instructions-text"]');
+            const projectedLink =
+                el.querySelector('[slot="instructions"] .link');
+            const legacyLink = legacyCont.querySelector('.link');
+            const legacyClose = legacyCont.querySelector('.close');
+
+            const TRIGGER_PROPS = ['height', 'paddingLeft', 'paddingRight',
+                'verticalAlign', 'borderTopWidth', 'backgroundColor',
+                'color', 'fontWeight'];
+            const DIALOG_PROPS = ['width', 'padding', 'borderTopWidth',
+                'borderTopColor', 'backgroundColor', 'color', 'lineHeight',
+                'textAlign'];
+            const TEXT_PROPS = ['color', 'lineHeight', 'fontSize'];
+            const LINK_PROPS = ['color', 'textDecorationLine', 'fontWeight'];
+            const CLOSE_PROPS = ['color', 'lineHeight', 'fontWeight',
+                'textDecorationLine'];
+
+            const state = {
+                trigger: style(trigger, TRIGGER_PROPS),
+                legacyTrigger: style(legacyBtn, TRIGGER_PROPS),
+                triggerHeight: rectHeight(trigger),
+                legacyTriggerHeight: rectHeight(legacyBtn),
+                triggerTextOffset: textOffset(
+                    trigger, sr.querySelector('[part="trigger-text"]')),
+                legacyTriggerTextOffset: textOffset(legacyBtn, legacyBtn),
+                dialog: style(dialog, DIALOG_PROPS),
+                legacyDialog: style(legacyCont, DIALOG_PROPS),
+                dialogWidth: rectWidth(dialog),
+                legacyDialogWidth: rectWidth(legacyCont),
+                instructionsText:
+                    style(instructionsText, TEXT_PROPS),
+                legacyInstructionsText:
+                    style(legacyCont.querySelector('p'), TEXT_PROPS),
+                instructionsAlign: getComputedStyle(instructions)
+                    .textAlign,
+                link: style(projectedLink, LINK_PROPS),
+                legacyLink: style(legacyLink, LINK_PROPS),
+                close: style(close, CLOSE_PROPS),
+                legacyClose: style(legacyClose, CLOSE_PROPS)
+            };
+            el.remove();
+            toolbar.remove();
+            return state;
+        }, COMPONENT);
+
+        expect(result.trigger).toEqual(result.legacyTrigger);
+        expect(result.triggerHeight).toBe(result.legacyTriggerHeight);
+        expect(result.triggerTextOffset).toBe(result.legacyTriggerTextOffset);
+        expect(result.dialog).toEqual(result.legacyDialog);
+        expect(result.dialogWidth).toBe(result.legacyDialogWidth);
+        expect(result.instructionsText).toEqual(result.legacyInstructionsText);
+        expect(result.instructionsAlign).toBe('left');
+        expect(result.link).toEqual(result.legacyLink);
+        expect(result.close).toEqual(result.legacyClose);
+    });
+
+// Each shipped theme overrides the legacy `.helpBtn:hover` fill to
+// transparent; the trigger part keeps that fill and the `.inf a:hover`
+// underline (#1083).
+test('shipped themes keep the help trigger hover look',
+    async ({ page }) => {
+        const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+        for (const theme of themes) {
+            await page.goto(FIXTURE);
+            await page.addStyleTag({
+                url: '/dist/tablefilter/style/tablefilter.css'
+            });
+            await page.addStyleTag({
+                url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+            });
+
+            await page.evaluate(async (component) => {
+                await import(component);
+
+                const toolbar = document.createElement('div');
+                toolbar.className = 'inf';
+                document.body.appendChild(toolbar);
+
+                const legacy = document.createElement('a');
+                legacy.className = 'helpBtn';
+                legacy.href = 'javascript:void(0);';
+                legacy.textContent = '?';
+                toolbar.appendChild(legacy);
+
+                const el = document.createElement('tf-help');
+                el.setAttribute('trigger-text', '?');
+                toolbar.appendChild(el);
+            }, COMPONENT);
+
+            const trigger = page.locator('tf-help [part="trigger"]');
+            const legacy = page.locator('a.helpBtn');
+            const readHover = (locator) => locator.evaluate((node) => {
+                const style = getComputedStyle(node);
+                return {
+                    backgroundColor: style.backgroundColor,
+                    textDecorationLine: style.textDecorationLine
+                };
+            });
+
+            await trigger.hover();
+            const triggerHover = await readHover(trigger);
+            await legacy.hover();
+            const legacyHover = await readHover(legacy);
+
+            expect(triggerHover, theme).toEqual(legacyHover);
+            expect(triggerHover.backgroundColor, theme)
+                .toBe('rgba(0, 0, 0, 0)');
+        }
+    });

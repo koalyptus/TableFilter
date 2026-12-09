@@ -314,8 +314,8 @@ export class Help extends Feature {
             instructions.innerHTML = sanitizeHtml(DEFAULT_INSTR_HTML);
         }
 
-        // TODO(#1083): the projected footer keeps no close link; the
-        // element renders its own close control.
+        // The projected footer carries no close link; the element
+        // renders its own close control.
         this.appendMarkup(instructions, this.footerMarkup(false));
         host.appendChild(instructions);
 

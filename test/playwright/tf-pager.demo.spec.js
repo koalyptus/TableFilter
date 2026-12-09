@@ -38,6 +38,16 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     // The rows counter routes through the element as well.
     await expect(page.locator('tf-rows-counter')).toHaveCount(1);
 
+    // The help trigger routes through the element as well.
+    await expect(page.locator('tf-help')).toHaveCount(1);
+    const helpLabel = await page.evaluate(() => {
+        const host = document.querySelector('tf-help');
+        const trigger = host && host.shadowRoot &&
+            host.shadowRoot.querySelector('[part="trigger"]');
+        return trigger ? trigger.getAttribute('aria-label') : null;
+    });
+    expect(helpLabel).toBe('Help');
+
     // Loader mounts hidden (init calls show(NONE) after closeDelay) and
     // carries the configured text in the element's message part.
     await page.waitForFunction(() => {

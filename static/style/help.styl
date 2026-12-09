@@ -55,3 +55,98 @@ div.helpFooter
     h4
         margin              2px 2px 2px 2px
         color               var(--tf-text, #333)
+
+/**
+ * <tf-help> shadow parts (src/components/tf-help.js)
+ *
+ * The trigger reproduces `.helpBtn`; the dialog reproduces `div.helpCont`
+ * and the close control replaces the legacy footer link. The native
+ * <dialog> renders in the top layer: the legacy arrow, offset margin and
+ * z-index do not apply.
+ */
+
+tf-help
+    display                 inline-block
+    vertical-align          top
+
+    &::part(trigger)
+        display                 inline-flex
+        align-items             flex-start
+        justify-content         center
+        box-sizing              content-box
+        appearance              none
+        height                  27px
+        margin                  0
+        padding                 8px 15px 0 15px
+        vertical-align          top
+        border                  0
+        background              transparent
+        color                   var(--tf-text, #333)
+        font-family             inherit
+        font-size               inherit
+        font-weight             bold
+        line-height             normal
+        text-align              center
+        text-decoration         none
+        cursor                  pointer
+
+        &:hover
+            background-color    $toolbar-hover-color
+            text-decoration     underline
+
+    &::part(dialog)
+        box-sizing              content-box
+        width                   300px
+        max-height              70vh
+        max-width               none
+        margin                  auto
+        padding                 10px
+        overflow                auto
+        border                  1px solid var(--tf-border, #ccc)
+        background-color        var(--tf-bg, #fff)
+        color                   var(--tf-text, #333)
+        box-shadow(3px 3px 2px var(--tf-shadow, #888))
+        line-height             20px
+        font-size               inherit
+        text-align              left
+
+    &::part(instructions)
+        text-align              left
+        line-height             20px
+        color                   var(--tf-text, #333)
+
+    &::part(instructions-text)
+        font-size               inherit
+        line-height             20px
+        color                   var(--tf-text, #333)
+
+    &::part(close)
+        display                 block
+        width                   max-content
+        margin                  8px auto 0 auto
+        padding                 0
+        border                  0
+        background              transparent
+        color                   var(--tf-text, #333)
+        font-family             inherit
+        font-size               inherit
+        font-weight             bold
+        line-height             20px
+        text-decoration         none
+        cursor                  pointer
+
+    &::part(close-text)
+        font-size               inherit
+        font-weight             bold
+        line-height             20px
+        color                   var(--tf-text, #333)
+
+    // Projected instructions and footer (light DOM inside the dialog)
+    [slot="instructions"]
+        a
+            color               var(--tf-error, #cc0000)
+            text-decoration     underline
+            font-weight         normal
+
+        hr
+            border              1px solid var(--tf-border, #ccc)

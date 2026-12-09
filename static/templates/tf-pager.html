@@ -13,7 +13,8 @@
     selector uses <code>&lt;tf-results-per-page&gt;</code> (#1042). The activity
     indicator is a <code>&lt;tf-loader&gt;</code> with a configured
     <code>text</code>. The rows counter is rendered through
-    <code>&lt;tf-rows-counter&gt;</code>.
+    <code>&lt;tf-rows-counter&gt;</code>, and the help trigger through
+    <code>&lt;tf-help&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
@@ -25,6 +26,7 @@
      init waits for the registration. Both go away once the bundle
      registers the element. -->
 <script type="module" src="../src/components/tf-clear-button.js"></script>
+<script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-loader.js"></script>
 <script type="module" src="../src/components/tf-pager.js"></script>
 <script type="module" src="../src/components/tf-results-per-page.js"></script>
@@ -45,6 +47,9 @@
             text: 'Loading rows...'
         },
         status_bar: true,
+        help_instructions: {
+            label: 'Help'
+        },
         paging: {
             length: 10,
             results_per_page: ['Records: ', [10, 25, 50, 100]]
@@ -54,6 +59,7 @@
 
     Promise.all([
         customElements.whenDefined('tf-pager'),
+        customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-loader'),
         customElements.whenDefined('tf-results-per-page'),
         customElements.whenDefined('tf-rows-counter'),

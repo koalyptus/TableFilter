@@ -32,7 +32,13 @@ text; the element has no trigger or popover, matching the legacy
 `.div_checklist` box. `<tf-rows-counter>` carries rules in
 `static/style/rows-counter.styl` (#1078) for the `label` and `count`
 parts, reproducing the `.tot span` typography; the `.tot` host rules
-apply to the element.
+apply to the element. `<tf-help>` carries rules in
+`static/style/help.styl` (#1083) for the `trigger`, `dialog`,
+`instructions`, `instructions-text`, `close` and `close-text` parts, plus
+the projected instructions and footer. The trigger reproduces `.helpBtn`
+and the dialog reproduces `div.helpCont`; the native `<dialog>` renders in
+the top layer, so the legacy arrow, offset margin and `z-index` do not
+apply.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 

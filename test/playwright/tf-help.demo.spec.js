@@ -110,3 +110,99 @@ test(`help mounts through the bridge: ${DEMO_PAGE}`, async ({ page }) => {
     expect(pageErrors).toEqual([]);
 });
 
+// The shipped stylesheet reaches the help parts in the toolbar context
+// (#1083): the trigger reproduces `.helpBtn`, the dialog reproduces
+// `div.helpCont`, the instructions reset the `.rdiv` right alignment,
+// and the close control matches the legacy footer link.
+test(`help parity: shipped stylesheet reaches the parts: ${DEMO_PAGE}`,
+    async ({ page }) => {
+        await page.goto(`/${DEMO_PAGE}`);
+        await page.waitForFunction(
+            () => Boolean(customElements.get('tf-help'))
+        );
+        await page.waitForSelector('tf-help [part="trigger"]', {
+            timeout: 15000
+        });
+
+        const result = await page.evaluate(() => {
+            const host = document.querySelector('tf-help');
+            const sr = host.shadowRoot;
+            const trigger = sr.querySelector('[part="trigger"]');
+            const dialog = sr.querySelector('[part="dialog"]');
+            const instructions = sr.querySelector('[part="instructions"]');
+            const instructionsText =
+                sr.querySelector('[part="instructions-text"]');
+            const close = sr.querySelector('[part="close"]');
+            const closeText = sr.querySelector('[part="close-text"]');
+            const toolbar = host.parentElement;
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            return {
+                toolbarAlign: getComputedStyle(toolbar).textAlign,
+                toolbarClass: toolbar.className,
+                trigger: style(trigger, ['display', 'boxSizing', 'height',
+                    'padding', 'verticalAlign', 'backgroundColor', 'color',
+                    'fontWeight', 'cursor']),
+                dialog: style(dialog, ['width', 'padding',
+                    'borderTopWidth', 'borderTopColor', 'backgroundColor',
+                    'color', 'lineHeight', 'textAlign']),
+                instructions: style(instructions,
+                    ['textAlign', 'lineHeight', 'color']),
+                instructionsText: style(instructionsText,
+                    ['lineHeight', 'color']),
+                close: style(close, ['color', 'fontWeight', 'lineHeight',
+                    'textDecorationLine', 'cursor']),
+                closeText: style(closeText,
+                    ['color', 'fontWeight', 'lineHeight'])
+            };
+        });
+
+        expect(result.toolbarClass).toContain('rdiv');
+        expect(result.toolbarAlign).toBe('right');
+        expect(result.trigger).toEqual({
+            display: 'inline-flex',
+            boxSizing: 'content-box',
+            height: '27px',
+            padding: '8px 15px 0px',
+            verticalAlign: 'top',
+            backgroundColor: 'rgba(0, 0, 0, 0)',
+            color: 'rgb(51, 51, 51)',
+            fontWeight: '700',
+            cursor: 'pointer'
+        });
+        expect(result.dialog).toEqual({
+            width: '300px',
+            padding: '10px',
+            borderTopWidth: '1px',
+            borderTopColor: 'rgb(204, 204, 204)',
+            backgroundColor: 'rgb(255, 255, 255)',
+            color: 'rgb(51, 51, 51)',
+            lineHeight: '20px',
+            textAlign: 'left'
+        });
+        expect(result.instructions).toEqual({
+            textAlign: 'left',
+            lineHeight: '20px',
+            color: 'rgb(51, 51, 51)'
+        });
+        expect(result.instructionsText.lineHeight).toBe('20px');
+        expect(result.instructionsText.color).toBe('rgb(51, 51, 51)');
+        expect(result.close).toEqual({
+            color: 'rgb(51, 51, 51)',
+            fontWeight: '700',
+            lineHeight: '20px',
+            textDecorationLine: 'none',
+            cursor: 'pointer'
+        });
+        expect(result.closeText.lineHeight).toBe('20px');
+        expect(result.closeText.fontWeight).toBe('700');
+        expect(result.closeText.color).toBe('rgb(51, 51, 51)');
+    });
+
