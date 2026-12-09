@@ -8,19 +8,16 @@
 <h1>{NAME} v{VERSION}</h1>
 <h2>Web components theme roller demo</h2>
 <p>
-    Theme roller for the web-component rendering path. The select swaps
-    the theme stylesheet on the live table.
+    This demo shows how to implement a theme roller.
 </p>
 <p>
-    Every <code>&lt;tf-*&gt;</code> element available so far renders in
-    this demo:
-    <code>&lt;tf-checklist&gt;</code> in the first column's pop-up filter,
-    <code>&lt;tf-clear-button&gt;</code>,
-    <code>&lt;tf-help&gt;</code>, <code>&lt;tf-loader&gt;</code>,
-    <code>&lt;tf-no-results&gt;</code>,
+    The table and configuration match the legacy theme roller demo.
+    Features render through <code>&lt;tf-*&gt;</code> elements:
+    <code>&lt;tf-checklist&gt;</code> on the second column,
+    <code>&lt;tf-clear-button&gt;</code>, <code>&lt;tf-help&gt;</code>,
+    <code>&lt;tf-loader&gt;</code>, <code>&lt;tf-no-results&gt;</code>,
     <code>&lt;tf-pager&gt;</code> with
     <code>&lt;tf-results-per-page&gt;</code>,
-    <code>&lt;tf-popup-filter&gt;</code>,
     <code>&lt;tf-rows-counter&gt;</code>,
     <code>&lt;tf-sort-header&gt;</code> and
     <code>&lt;tf-status&gt;</code>.
@@ -30,14 +27,14 @@
 
 <div>
     Theme:
-    <select id="tf-theme-select">
+    <select onchange="javascript:changeTheme(this.value);">
         <option value="default" selected="selected">default</option>
         <option value="mytheme">mytheme</option>
         <option value="skyblue">skyblue</option>
         <option value="transparent">transparent</option>
     </select>
 </div>
-<!-- @import partials/countries-table-tiny.html -->
+<!-- @import partials/books.html -->
 
 <!-- @import partials/tablefilter-vite-script.html -->
 <!-- TODO(#965): the elements are absent from both published bundles, so
@@ -50,77 +47,120 @@
 <script type="module" src="../src/components/tf-loader.js"></script>
 <script type="module" src="../src/components/tf-no-results.js"></script>
 <script type="module" src="../src/components/tf-pager.js"></script>
-<script type="module" src="../src/components/tf-popup-filter.js"></script>
 <script type="module" src="../src/components/tf-results-per-page.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
 <script type="module" src="../src/components/tf-status.js"></script>
 <script data-config>
-    var filtersConfig = {
-        base_path: '../dist/tablefilter/',
-        col_0: 'checklist',
-        col_1: 'select',
-        popup_filters: true,
-        auto_filter: {
-            delay: 1100 //milliseconds
-        },
-        alternate_rows: true,
-        rows_counter: true,
-        btn_reset: {
-            text: 'Clear'
-        },
-        loader: {
-            text: 'Loading rows...'
-        },
-        status_bar: {
-            text: 'Status:'
-        },
-        help_instructions: {
-            label: 'Help'
-        },
-        no_results_message: true,
-        paging: {
-            length: 10,
-            results_per_page: ['Records: ', [10, 25, 50, 100]]
-        },
-        themes: [{ name: 'default' }],
-        col_widths: [
-            '200px', '120px', '120px',
-            '120px', '120px', '120px',
-            '120px', '120px', '120px'
+var filtersConfig = {
+    base_path: '../dist/tablefilter/',
+    filters_row_index: 2,
+    headers_row_index: 1,
+    sort: true,
+    col_types: [
+        'string', 'string', 'number',
+        'string', 'string', 'date'
+    ],
+    col_1: 'checklist',
+    rows_counter: {
+        text: 'Books: '
+    },
+    alternate_rows: true,
+    btn_reset: {
+        text: 'Clear'
+    },
+    loader: {
+        text: 'Loading rows...'
+    },
+    status_bar: {
+        text: 'Status:'
+    },
+    help_instructions: {
+        label: 'Help'
+    },
+    no_results_message: true,
+    paging: {
+        length: 10,
+        results_per_page: ['Records: ', [10, 25, 50, 100]]
+    },
+    mark_active_columns: {
+        highlight_column: true
+    },
+    col_widths: [
+        '340px', '240px', '90px',
+        '100px', '150px', '170px'
+    ],
+
+    /* Filter types*/
+    col_3: 'select',
+    col_4: 'select',
+
+    /* cell parser for 'In store' column */
+    cell_parser: {
+        cols: [3],
+        parse: function(o, cell, colIndex){
+            if(colIndex === 3){
+                var chk = cell.getElementsByTagName('input')[0];
+                if(!chk){
+                    return '';
+                }
+                if(chk.checked){
+                    return 'yes';
+                } else {
+                    return 'no';
+                }
+            }
+        }
+    },
+
+    /* Custom options for 'Shipping' column */
+    custom_options: {
+        cols: [4],
+        texts: [
+            ['1 Hour','12 Hours','24 Hours','2 Days','na']
         ],
-        extensions: [{ name: 'sort' }]
+        values: [
+            ['1 Hour','12 Hours','24 Hours','2 Days','na']
+        ],
+        sorts: [false]
+    },
+
+    /* theme */
+    themes: [{ name: 'default' }],
+
+    extensions: [{ name: 'sort' }]
+};
+
+Promise.all([
+    customElements.whenDefined('tf-checklist'),
+    customElements.whenDefined('tf-clear-button'),
+    customElements.whenDefined('tf-help'),
+    customElements.whenDefined('tf-loader'),
+    customElements.whenDefined('tf-no-results'),
+    customElements.whenDefined('tf-pager'),
+    customElements.whenDefined('tf-results-per-page'),
+    customElements.whenDefined('tf-rows-counter'),
+    customElements.whenDefined('tf-sort-header'),
+    customElements.whenDefined('tf-status')
+]).then(function () {
+    var tf = new TableFilter('books', filtersConfig, 2);
+    tf.init();
+
+    // TableFilter themes
+    window.THEMES = {
+        'default': tf.themesPath + 'default/default.css',
+        'mytheme': tf.themesPath + 'mytheme/mytheme.css',
+        'skyblue': tf.themesPath + 'skyblue/skyblue.css',
+        'transparent': tf.themesPath + 'transparent/transparent.css'
     };
 
-    Promise.all([
-        customElements.whenDefined('tf-checklist'),
-        customElements.whenDefined('tf-clear-button'),
-        customElements.whenDefined('tf-help'),
-        customElements.whenDefined('tf-loader'),
-        customElements.whenDefined('tf-no-results'),
-        customElements.whenDefined('tf-pager'),
-        customElements.whenDefined('tf-popup-filter'),
-        customElements.whenDefined('tf-results-per-page'),
-        customElements.whenDefined('tf-rows-counter'),
-        customElements.whenDefined('tf-sort-header'),
-        customElements.whenDefined('tf-status')
-    ]).then(function () {
-        var tf = new TableFilter('demo', filtersConfig);
-        tf.init();
-
-        var THEMES = {
-            'default': tf.themesPath + 'default/default.css',
-            'mytheme': tf.themesPath + 'mytheme/mytheme.css',
-            'skyblue': tf.themesPath + 'skyblue/skyblue.css',
-            'transparent': tf.themesPath + 'transparent/transparent.css'
-        };
-        document.getElementById('tf-theme-select')
-            .addEventListener('change', function (event) {
-                tf.getStylesheet('default').href =
-                    THEMES[event.target.value];
-            });
-    });
+    window.changeTheme = function (name) {
+        var stylesheet = tf.getStylesheet('default');
+        stylesheet.href = THEMES[name];
+    };
+});
 </script>
+
 <!-- @import partials/pre-inline-script.html -->
 </body>
 </html>
