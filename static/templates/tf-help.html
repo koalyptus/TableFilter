@@ -19,6 +19,10 @@
     (<code>aria-label</code>), not its visible text; visible text comes
     from <code>btn_text</code>.
 </p>
+<p>
+    The rows counter is rendered through
+    <code>&lt;tf-rows-counter&gt;</code>.
+</p>
 
 <!-- @import partials/pre.html -->
 <!-- @import partials/countries-table.html -->
@@ -29,6 +33,7 @@
      init waits for the registration. Both go away once the bundle
      registers the element. -->
 <script type="module" src="../src/components/tf-help.js"></script>
+<script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
@@ -41,7 +46,10 @@
         }
     };
 
-    customElements.whenDefined('tf-help').then(function () {
+    Promise.all([
+        customElements.whenDefined('tf-help'),
+        customElements.whenDefined('tf-rows-counter')
+    ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);
         tf.init();
     });

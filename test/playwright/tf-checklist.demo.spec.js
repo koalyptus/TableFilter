@@ -33,6 +33,9 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             timeout: 15000
         });
 
+        // The rows counter routes through the element as well.
+        await expect(page.locator('tf-rows-counter')).toHaveCount(1);
+
         const result = await page.evaluate(() => {
             const host = document.querySelector('tf-checklist');
             const sr = host.shadowRoot;

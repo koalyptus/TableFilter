@@ -25,6 +25,9 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
         await page.waitForSelector('tf-popup-filter button[slot="trigger"]',
             { timeout: 15000 });
 
+        // The rows counter routes through the element as well.
+        await expect(page.locator('tf-rows-counter')).toHaveCount(1);
+
         const initial = await page.evaluate(() => {
             const hosts = Array.from(
                 document.querySelectorAll('tf-popup-filter'));
