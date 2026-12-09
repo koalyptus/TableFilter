@@ -155,6 +155,59 @@ test('connects as a polite ARIA status live region', async ({ page }) => {
     expect(result.nestedAria).toBe(0);
 });
 
+// The shipped stylesheet reaches the rows-counter host and parts (#1078):
+// the `.tot` host rules apply to the element, and the parts reproduce the
+// `.tot span` typography.
+test('shipped stylesheet styles the rows-counter host and parts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacy = document.createElement('div');
+            legacy.className = 'tot';
+            legacy.innerHTML = '<span>Rows: </span><span>42</span>';
+            document.body.appendChild(legacy);
+
+            const el = document.createElement('tf-rows-counter');
+            el.className = 'tot';
+            el.setAttribute('text', 'Rows: ');
+            el.setAttribute('count', '42');
+            document.body.appendChild(el);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const HOST_PROPS = ['display', 'float', 'overflow', 'minWidth',
+                'margin', 'padding', 'verticalAlign'];
+            const PART_PROPS = ['fontWeight', 'fontSize', 'lineHeight'];
+
+            const sr = el.shadowRoot;
+            const legacySpans = legacy.querySelectorAll('span');
+            return {
+                host: style(el, HOST_PROPS),
+                legacyHost: style(legacy, HOST_PROPS),
+                label: style(sr.querySelector('[part="label"]'), PART_PROPS),
+                legacyLabel: style(legacySpans[0], PART_PROPS),
+                count: style(sr.querySelector('[part="count"]'), PART_PROPS),
+                legacyCount: style(legacySpans[1], PART_PROPS)
+            };
+        }, COMPONENT);
+
+        expect(result.host).toEqual(result.legacyHost);
+        expect(result.label).toEqual(result.legacyLabel);
+        expect(result.count).toEqual(result.legacyCount);
+    });
+
 test('is exposed to assistive tech as one status region', async ({ page }) => {
     await page.goto(FIXTURE);
 

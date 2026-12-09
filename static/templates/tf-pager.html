@@ -12,7 +12,8 @@
     element (#926) instead of the legacy spans and select. The results-per-page
     selector uses <code>&lt;tf-results-per-page&gt;</code> (#1042). The activity
     indicator is a <code>&lt;tf-loader&gt;</code> with a configured
-    <code>text</code>.
+    <code>text</code>. The rows counter is rendered through
+    <code>&lt;tf-rows-counter&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
@@ -27,6 +28,7 @@
 <script type="module" src="../src/components/tf-loader.js"></script>
 <script type="module" src="../src/components/tf-pager.js"></script>
 <script type="module" src="../src/components/tf-results-per-page.js"></script>
+<script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
 <script data-config>
     var filtersConfig = {
@@ -54,6 +56,7 @@
         customElements.whenDefined('tf-pager'),
         customElements.whenDefined('tf-loader'),
         customElements.whenDefined('tf-results-per-page'),
+        customElements.whenDefined('tf-rows-counter'),
         customElements.whenDefined('tf-sort-header')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);

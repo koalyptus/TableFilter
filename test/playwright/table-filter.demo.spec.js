@@ -74,6 +74,21 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             noResultsRestored,
             legacyDivs: document.querySelectorAll(
                 'table-filter div.no-results').length,
+            rowsCounterTag: tf.feature('rowsCounter') &&
+                tf.feature('rowsCounter').container.nodeName,
+            rowsCounterInHost: Boolean(
+                document.querySelector('table-filter tf-rows-counter')),
+            rowsCounterCount: tf.feature('rowsCounter') &&
+                tf.feature('rowsCounter').label.textContent,
+            rowsCounterLabel: (() => {
+                const host = document.querySelector(
+                    'table-filter tf-rows-counter');
+                const part = host && host.shadowRoot &&
+                    host.shadowRoot.querySelector('[part="label"]');
+                return part && part.textContent;
+            })(),
+            legacyRowsCounters: document.querySelectorAll(
+                'table-filter div.tot').length,
             before,
             filtered,
             restored
@@ -92,6 +107,11 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     expect(result.noResultsShown).toBe('block');
     expect(result.noResultsRestored).toBe('none');
     expect(result.legacyDivs).toBe(0);
+    expect(result.rowsCounterTag).toBe('TF-ROWS-COUNTER');
+    expect(result.rowsCounterInHost).toBe(true);
+    expect(result.rowsCounterLabel).toContain('Rows');
+    expect(Number(result.rowsCounterCount)).toBeGreaterThan(0);
+    expect(result.legacyRowsCounters).toBe(0);
     expect(result.filtered).toBeGreaterThan(0);
     expect(result.filtered).toBeLessThan(result.before);
     expect(result.restored).toBe(result.before);

@@ -35,6 +35,9 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         timeout: 15000
     });
 
+    // The rows counter routes through the element as well.
+    await expect(page.locator('tf-rows-counter')).toHaveCount(1);
+
     // Loader mounts hidden (init calls show(NONE) after closeDelay) and
     // carries the configured text in the element's message part.
     await page.waitForFunction(() => {

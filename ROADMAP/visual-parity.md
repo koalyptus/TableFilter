@@ -29,7 +29,10 @@ rule because legacy renders the text as a sibling `span.rspgSpan`.
 `<tf-checklist>` carries rules in `static/style/filter-checklist.styl`
 (#1082) for the always-visible listbox, options, checkbox and option
 text; the element has no trigger or popover, matching the legacy
-`.div_checklist` box.
+`.div_checklist` box. `<tf-rows-counter>` carries rules in
+`static/style/rows-counter.styl` (#1078) for the `label` and `count`
+parts, reproducing the `.tot span` typography; the `.tot` host rules
+apply to the element.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 
