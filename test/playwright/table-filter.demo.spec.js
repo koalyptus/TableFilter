@@ -87,6 +87,8 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                     host.shadowRoot.querySelector('[part="label"]');
                 return part && part.textContent;
             })(),
+            tfHelpHost: tf.feature('help') &&
+                tf.feature('help').el,
             legacyRowsCounters: document.querySelectorAll(
                 'table-filter div.tot').length,
             before,
@@ -110,6 +112,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     expect(result.rowsCounterTag).toBe('TF-ROWS-COUNTER');
     expect(result.rowsCounterInHost).toBe(true);
     expect(result.rowsCounterLabel).toContain('Rows');
+    expect(result.tfHelpHost).toBeTruthy();
     expect(Number(result.rowsCounterCount)).toBeGreaterThan(0);
     expect(result.legacyRowsCounters).toBe(0);
     expect(result.filtered).toBeGreaterThan(0);

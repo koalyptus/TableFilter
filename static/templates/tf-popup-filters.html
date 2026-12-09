@@ -16,7 +16,8 @@
     the pop-up filter trigger and the sort trigger. The checklist filter is
     rendered through <code>&lt;tf-checklist&gt;</code> inside the popup.
     The rows counter is rendered through
-    <code>&lt;tf-rows-counter&gt;</code>.
+    <code>&lt;tf-rows-counter&gt;</code>, and the help trigger through
+    <code>&lt;tf-help&gt;</code>.
 </p>
 <p>
     The configuration matches the legacy pop-up filters demo:
@@ -34,6 +35,7 @@
      init waits for the registration. Both go away once the bundle
      registers the elements. -->
 <script type="module" src="../src/components/tf-popup-filter.js"></script>
+<script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
 <script type="module" src="../src/components/tf-checklist.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
@@ -51,6 +53,9 @@
         rows_counter: true,
         btn_reset: true,
         status_bar: true,
+        help_instructions: {
+            label: 'Help'
+        },
         msg_filter: 'Filtering...',
         col_widths: [
             '125px', '90px', '100px',
@@ -62,6 +67,7 @@
 
     Promise.all([
         customElements.whenDefined('tf-popup-filter'),
+        customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-sort-header'),
         customElements.whenDefined('tf-checklist'),
         customElements.whenDefined('tf-rows-counter')

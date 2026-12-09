@@ -167,7 +167,7 @@ test(`help parity: shipped stylesheet reaches the parts: ${DEMO_PAGE}`,
         expect(result.toolbarClass).toContain('rdiv');
         expect(result.toolbarAlign).toBe('right');
         expect(result.trigger).toEqual({
-            display: 'inline-block',
+            display: 'inline-flex',
             boxSizing: 'content-box',
             height: '27px',
             padding: '8px 15px 0px',

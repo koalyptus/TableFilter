@@ -9,8 +9,9 @@
 <h2>Web components checklist demo</h2>
 <p>
     The checklist filter of the first column is rendered through the
-    <code>&lt;tf-checklist&gt;</code> custom element, and the rows
-    counter through <code>&lt;tf-rows-counter&gt;</code>.
+    <code>&lt;tf-checklist&gt;</code> custom element, the rows counter
+    through <code>&lt;tf-rows-counter&gt;</code>, and the help trigger
+    through <code>&lt;tf-help&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
@@ -22,6 +23,7 @@
      init waits for the registration. Both go away once the bundle
      registers <tf-checklist>. -->
 <script type="module" src="../src/components/tf-checklist.js"></script>
+<script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script data-config>
     var filtersConfig = {
@@ -31,11 +33,15 @@
         alternate_rows: true,
         rows_counter: true,
         btn_reset: true,
-        status_bar: true
+        status_bar: true,
+        help_instructions: {
+            label: 'Help'
+        }
     };
 
     Promise.all([
         customElements.whenDefined('tf-checklist'),
+        customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-rows-counter')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);

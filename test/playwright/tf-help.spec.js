@@ -1428,6 +1428,13 @@ test('shipped stylesheet styles the help trigger, dialog and close',
                 Math.round(node.getBoundingClientRect().height);
             const rectWidth = (node) =>
                 Math.round(node.getBoundingClientRect().width);
+            const textOffset = (box, text) => {
+                const range = document.createRange();
+                range.selectNodeContents(text);
+                return Math.round(
+                    range.getBoundingClientRect().top -
+                    box.getBoundingClientRect().top);
+            };
 
             const sr = el.shadowRoot;
             const trigger = sr.querySelector('[part="trigger"]');
@@ -1457,6 +1464,9 @@ test('shipped stylesheet styles the help trigger, dialog and close',
                 legacyTrigger: style(legacyBtn, TRIGGER_PROPS),
                 triggerHeight: rectHeight(trigger),
                 legacyTriggerHeight: rectHeight(legacyBtn),
+                triggerTextOffset: textOffset(
+                    trigger, sr.querySelector('[part="trigger-text"]')),
+                legacyTriggerTextOffset: textOffset(legacyBtn, legacyBtn),
                 dialog: style(dialog, DIALOG_PROPS),
                 legacyDialog: style(legacyCont, DIALOG_PROPS),
                 dialogWidth: rectWidth(dialog),
@@ -1479,6 +1489,7 @@ test('shipped stylesheet styles the help trigger, dialog and close',
 
         expect(result.trigger).toEqual(result.legacyTrigger);
         expect(result.triggerHeight).toBe(result.legacyTriggerHeight);
+        expect(result.triggerTextOffset).toBe(result.legacyTriggerTextOffset);
         expect(result.dialog).toEqual(result.legacyDialog);
         expect(result.dialogWidth).toBe(result.legacyDialogWidth);
         expect(result.instructionsText).toEqual(result.legacyInstructionsText);
