@@ -121,6 +121,51 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 el.textContent.includes('No results');
         }, null, { timeout: 8000 });
 
+        // The shipped stylesheet carries the shown message look (#1111):
+        // the bridged host wears the `.no-results` box and the projected
+        // content inherits it through the message-slot part. The page
+        // carries no component presentation CSS.
+        const shownNoResults = await page.evaluate(() => {
+            const el = document.querySelector('tf-no-results');
+            const hostStyle = getComputedStyle(el);
+            const slotStyle = getComputedStyle(
+                el.shadowRoot.querySelector('[part="message-slot"]'));
+            return {
+                className: el.className,
+                hasContent: el.hasAttribute('has-content'),
+                messageDisplay: getComputedStyle(
+                    el.shadowRoot.querySelector('[part="message"]')).display,
+                hostColor: hostStyle.color,
+                hostFontSize: hostStyle.fontSize,
+                hostPaddingTop: hostStyle.paddingTop,
+                hostPaddingBottom: hostStyle.paddingBottom,
+                hostTextAlign: hostStyle.textAlign,
+                hostMaxHeight: hostStyle.maxHeight,
+                hostBackground: hostStyle.backgroundColor,
+                slotDisplay: slotStyle.display,
+                slotColor: slotStyle.color,
+                slotTextAlign: slotStyle.textAlign
+            };
+        });
+
+        expect(shownNoResults.className).toBe('no-results');
+        expect(shownNoResults.hasContent).toBe(true);
+        expect(shownNoResults.messageDisplay).toBe('none');
+        expect(shownNoResults.hostColor).toBe('rgb(51, 51, 51)');
+        expect(shownNoResults.hostBackground).toBe('rgb(244, 244, 244)');
+        expect(shownNoResults.hostTextAlign).toBe('center');
+        expect(shownNoResults.hostPaddingTop)
+            .toBe(shownNoResults.hostFontSize);
+        expect(shownNoResults.hostPaddingBottom)
+            .toBe(shownNoResults.hostFontSize);
+        expect(shownNoResults.hostMaxHeight).toBe(
+            `${parseFloat(shownNoResults.hostFontSize) * 5}px`);
+        expect(shownNoResults.slotDisplay).toBe('block');
+        expect(shownNoResults.slotColor)
+            .toBe(shownNoResults.hostColor);
+        expect(shownNoResults.slotTextAlign)
+            .toBe(shownNoResults.hostTextAlign);
+
         await page.evaluate(() => {
             document.querySelector('tf-clear-button').shadowRoot
                 .querySelector('[part="button"]').click();
