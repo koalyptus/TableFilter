@@ -212,6 +212,151 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
     expect(result.message).toBe('rgb(9, 8, 7)');
 });
 
+// The shipped stylesheet reaches the status host and parts (#1077):
+// the `.status` host rules apply to the element (including the
+// `.grd_inf .status` grid overrides), and the parts reproduce the
+// legacy span layout inside `.status`.
+test('shipped stylesheet styles the status host and parts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const HOST_PROPS = ['display', 'float', 'overflow', 'minWidth',
+                'margin', 'padding', 'position', 'fontSize', 'color'];
+            const PART_PROPS = ['display', 'fontSize', 'fontWeight',
+                'lineHeight', 'color'];
+
+            const build = (wrapperClass) => {
+                const wrapper = document.createElement('div');
+                if (wrapperClass) {
+                    wrapper.className = wrapperClass;
+                }
+                document.body.appendChild(wrapper);
+
+                const legacy = document.createElement('div');
+                legacy.className = 'status';
+                legacy.innerHTML =
+                    '<span>Status: </span><span>Filtering...</span>';
+                wrapper.appendChild(legacy);
+
+                const el = document.createElement('tf-status');
+                el.className = 'status';
+                el.setAttribute('text', 'Status: ');
+                el.setAttribute('message', 'Filtering...');
+                wrapper.appendChild(el);
+
+                const sr = el.shadowRoot;
+                const legacySpans = legacy.querySelectorAll('span');
+                const snapshot = {
+                    host: style(el, HOST_PROPS),
+                    legacyHost: style(legacy, HOST_PROPS),
+                    label: style(sr.querySelector('[part="label"]'),
+                        PART_PROPS),
+                    legacyLabel: style(legacySpans[0], PART_PROPS),
+                    message: style(sr.querySelector('[part="message"]'),
+                        PART_PROPS),
+                    legacyMessage: style(legacySpans[1], PART_PROPS)
+                };
+                wrapper.remove();
+                return snapshot;
+            };
+
+            return { plain: build(null), grd: build('grd_inf') };
+        }, COMPONENT);
+
+        for (const context of ['plain', 'grd']) {
+            expect(result[context].host)
+                .toEqual(result[context].legacyHost);
+            expect(result[context].label)
+                .toEqual(result[context].legacyLabel);
+            expect(result[context].message)
+                .toEqual(result[context].legacyMessage);
+        }
+        expect(result.grd.host.position).toBe('absolute');
+        expect(result.grd.host.fontSize).toBe('12px');
+    });
+
+// The shipped themes reach the status host and parts (#1077): each
+// theme stylesheet styles the bridged host through the `.status`
+// class, and the parts inherit the toolbar typography.
+test('shipped themes style the status host and parts', async ({ page }) => {
+    const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+    for (const theme of themes) {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+        await page.addStyleTag({
+            url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const toolbar = document.createElement('div');
+            toolbar.className = 'inf';
+            document.body.appendChild(toolbar);
+
+            const legacy = document.createElement('div');
+            legacy.className = 'status';
+            legacy.innerHTML =
+                '<span>Status: </span><span>Filtering...</span>';
+            toolbar.appendChild(legacy);
+
+            const el = document.createElement('tf-status');
+            el.className = 'status';
+            el.setAttribute('text', 'Status: ');
+            el.setAttribute('message', 'Filtering...');
+            toolbar.appendChild(el);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const HOST_PROPS = ['display', 'float', 'overflow', 'minWidth',
+                'margin', 'padding', 'borderRightWidth'];
+            const PART_PROPS = ['display', 'fontSize', 'color'];
+
+            const sr = el.shadowRoot;
+            const legacySpans = legacy.querySelectorAll('span');
+            const snapshot = {
+                host: style(el, HOST_PROPS),
+                legacyHost: style(legacy, HOST_PROPS),
+                label: style(sr.querySelector('[part="label"]'),
+                    PART_PROPS),
+                legacyLabel: style(legacySpans[0], PART_PROPS),
+                message: style(sr.querySelector('[part="message"]'),
+                    PART_PROPS),
+                legacyMessage: style(legacySpans[1], PART_PROPS)
+            };
+            toolbar.remove();
+            return snapshot;
+        }, COMPONENT);
+
+        expect(result.host, theme).toEqual(result.legacyHost);
+        expect(result.label, theme).toEqual(result.legacyLabel);
+        expect(result.message, theme).toEqual(result.legacyMessage);
+    }
+});
+
 // #906: the host is the live region. `role="status"` implies polite and
 // atomic, so they are set (not defaulted) on connect and a consumer's
 // value is corrected; the shadow parts stay ARIA-free so a message

@@ -16,7 +16,8 @@
     the pop-up filter trigger and the sort trigger. The checklist filter is
     rendered through <code>&lt;tf-checklist&gt;</code> inside the popup.
     The rows counter is rendered through
-    <code>&lt;tf-rows-counter&gt;</code>, and the help trigger through
+    <code>&lt;tf-rows-counter&gt;</code>, the status bar through
+    <code>&lt;tf-status&gt;</code>, and the help trigger through
     <code>&lt;tf-help&gt;</code>.
 </p>
 <p>
@@ -39,6 +40,7 @@
 <script type="module" src="../src/components/tf-sort-header.js"></script>
 <script type="module" src="../src/components/tf-checklist.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
+<script type="module" src="../src/components/tf-status.js"></script>
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
@@ -70,7 +72,8 @@
         customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-sort-header'),
         customElements.whenDefined('tf-checklist'),
-        customElements.whenDefined('tf-rows-counter')
+        customElements.whenDefined('tf-rows-counter'),
+        customElements.whenDefined('tf-status')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);
         tf.init();

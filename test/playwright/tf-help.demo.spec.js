@@ -27,6 +27,9 @@ test(`help mounts through the bridge: ${DEMO_PAGE}`, async ({ page }) => {
     // The rows counter routes through the element as well.
     await expect(page.locator('tf-rows-counter')).toHaveCount(1);
 
+    // The status bar routes through the element as well.
+    await expect(page.locator('tf-status')).toHaveCount(1);
+
     const result = await page.evaluate(() => {
         const host = document.querySelector('tf-help');
         const sr = host.shadowRoot;

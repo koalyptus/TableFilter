@@ -38,6 +38,9 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     // The rows counter routes through the element as well.
     await expect(page.locator('tf-rows-counter')).toHaveCount(1);
 
+    // The status bar routes through the element as well.
+    await expect(page.locator('tf-status')).toHaveCount(1);
+
     // The help trigger routes through the element as well.
     await expect(page.locator('tf-help')).toHaveCount(1);
     const helpLabel = await page.evaluate(() => {
@@ -146,9 +149,16 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
 
         const loader = document.querySelector('tf-loader');
         let loaderShown = getComputedStyle(loader).display !== 'none';
+        let loaderOverTable = false;
         const loaderObserver = new MutationObserver(() => {
             if (getComputedStyle(loader).display !== 'none') {
                 loaderShown = true;
+                const l = loader.getBoundingClientRect();
+                const t = document.querySelector('#demo')
+                    .getBoundingClientRect();
+                loaderOverTable = l.left >= t.left &&
+                    l.right <= t.right &&
+                    l.top >= t.top && l.bottom <= t.bottom;
             }
         });
         loaderObserver.observe(loader, {
@@ -221,6 +231,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             legacyResultsLeftovers,
             legacyLeftovers,
             loaderShown,
+            loaderOverTable,
             pagerStyles,
             pagerIcon,
             resultsStyles,
@@ -284,6 +295,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         backgroundImage: 'none'
     });
     expect(result.loaderShown).toBe(true);
+    expect(result.loaderOverTable).toBe(true);
     expect(loaderAtRest).toEqual({
         tag: 'TF-LOADER',
         className: 'loader',

@@ -11,3 +11,16 @@
     height              100%
     margin              0
     padding             0.5em
+
+/**
+ * <tf-status> shadow parts (src/components/tf-status.js)
+ *
+ * The parts reproduce the legacy span layout inside `.status`:
+ * inline spans inheriting the host typography.
+ */
+
+tf-status
+    &::part(label),
+    &::part(message)
+        display             inline
+        font-size           inherit

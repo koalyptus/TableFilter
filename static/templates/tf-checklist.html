@@ -10,8 +10,9 @@
 <p>
     The checklist filter of the first column is rendered through the
     <code>&lt;tf-checklist&gt;</code> custom element, the rows counter
-    through <code>&lt;tf-rows-counter&gt;</code>, and the help trigger
-    through <code>&lt;tf-help&gt;</code>.
+    through <code>&lt;tf-rows-counter&gt;</code>, the status bar through
+    <code>&lt;tf-status&gt;</code>, and the help trigger through
+    <code>&lt;tf-help&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
@@ -25,6 +26,7 @@
 <script type="module" src="../src/components/tf-checklist.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
+<script type="module" src="../src/components/tf-status.js"></script>
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
@@ -42,7 +44,8 @@
     Promise.all([
         customElements.whenDefined('tf-checklist'),
         customElements.whenDefined('tf-help'),
-        customElements.whenDefined('tf-rows-counter')
+        customElements.whenDefined('tf-rows-counter'),
+        customElements.whenDefined('tf-status')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);
         tf.init();
