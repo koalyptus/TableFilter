@@ -159,3 +159,95 @@ test('tolerates a shadow root without the button part', async ({ page }) => {
 
     expect(error).toBeNull();
 });
+
+// The shipped stylesheet reaches the clear-button part (#1079): the
+// no-text part reproduces `input.reset` and the text part reproduces
+// `a.reset` inside the grid toolbar, with no consumer CSS beyond the
+// shipped stylesheet. Each theme stylesheet is loaded alongside the base
+// so the icon image, width, and hover rules are covered per theme.
+test('shipped stylesheet styles the clear-button part in both modes',
+    async ({ page }) => {
+        const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+        const readStyles = (selector, props) => page.evaluate(
+            ([sel, props]) => {
+                const node = document.querySelector(sel);
+                const button = node.shadowRoot ?
+                    node.shadowRoot.querySelector('button') : node;
+                const computed = getComputedStyle(button);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            },
+            [selector, props]
+        );
+
+        const ICON_PROPS = ['display', 'width', 'height', 'borderTopWidth',
+            'padding', 'backgroundImage', 'verticalAlign', 'backgroundColor'];
+        const TEXT_PROPS = ['fontWeight', 'lineHeight', 'padding',
+            'borderTopWidth', 'backgroundColor', 'color', 'cursor',
+            'textDecoration', 'fontFamily', 'fontSize'];
+
+        for (const theme of themes) {
+            await page.goto(FIXTURE);
+            await page.addStyleTag({
+                url: '/dist/tablefilter/style/tablefilter.css'
+            });
+            await page.addStyleTag({
+                url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+            });
+
+            await page.evaluate(async (component) => {
+                await import(component);
+
+                const grd = document.createElement('div');
+                grd.className = 'grd_inf';
+                document.body.appendChild(grd);
+
+                const legacyIcon = document.createElement('input');
+                legacyIcon.className = 'reset';
+                legacyIcon.id = 'legacy-icon';
+                grd.appendChild(legacyIcon);
+
+                const legacyText = document.createElement('a');
+                legacyText.className = 'reset';
+                legacyText.id = 'legacy-text';
+                legacyText.href = 'javascript:void(0);';
+                legacyText.textContent = 'Clear';
+                grd.appendChild(legacyText);
+
+                const icon = document.createElement('tf-clear-button');
+                icon.className = 'reset';
+                icon.id = 'ce-icon';
+                grd.appendChild(icon);
+
+                const text = document.createElement('tf-clear-button');
+                text.className = 'reset';
+                text.id = 'ce-text';
+                text.setAttribute('text', 'Clear');
+                grd.appendChild(text);
+            }, COMPONENT);
+
+            expect(await readStyles('#ce-icon', ICON_PROPS), theme).
+                toEqual(await readStyles('#legacy-icon', ICON_PROPS));
+            expect(await readStyles('#ce-text', TEXT_PROPS), theme).
+                toEqual(await readStyles('#legacy-text', TEXT_PROPS));
+
+            await page.locator('#ce-icon').hover();
+            const iconHover = await readStyles('#ce-icon',
+                ['backgroundColor']);
+            await page.locator('#legacy-icon').hover();
+            const legacyIconHover = await readStyles('#legacy-icon',
+                ['backgroundColor']);
+            expect(iconHover, theme).toEqual(legacyIconHover);
+
+            await page.locator('#ce-text').hover();
+            const textHover = await readStyles('#ce-text',
+                ['textDecoration']);
+            await page.locator('#legacy-text').hover();
+            const legacyTextHover = await readStyles('#legacy-text',
+                ['textDecoration']);
+            expect(textHover, theme).toEqual(legacyTextHover);
+        }
+    });

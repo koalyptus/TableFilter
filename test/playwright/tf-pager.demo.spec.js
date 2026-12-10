@@ -124,6 +124,24 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             selectVerticalAlign: resultsSelectStyle.verticalAlign
         };
 
+        // Visual parity (#1079): the clear button routes through the
+        // element and the shipped stylesheet styles the text part. The
+        // demo carries no clear-button presentation CSS of its own.
+        const clearHost = document.querySelector('tf-clear-button');
+        const clearButton = clearHost && clearHost.shadowRoot &&
+            clearHost.shadowRoot.querySelector('button');
+        const clearStyle = clearButton ? getComputedStyle(clearButton) : null;
+        const clearStyles = clearButton ? {
+            text: clearHost.getAttribute('text'),
+            paddingTop: clearStyle.paddingTop,
+            paddingLeft: clearStyle.paddingLeft,
+            fontWeight: clearStyle.fontWeight,
+            lineHeight: clearStyle.lineHeight,
+            borderTopWidth: clearStyle.borderTopWidth,
+            backgroundColor: clearStyle.backgroundColor,
+            backgroundImage: clearStyle.backgroundImage
+        } : null;
+
         // 1177 rows (countries-table partial) at length 10.
         const totalPages = host.getAttribute('total-pages');
 
@@ -216,7 +234,8 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             loaderOverTable,
             pagerStyles,
             pagerIcon,
-            resultsStyles
+            resultsStyles,
+            clearStyles
         };
     });
 
@@ -264,6 +283,16 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         selectBorder: '1px',
         selectBackgroundColor: 'rgb(255, 255, 255)',
         selectVerticalAlign: 'middle'
+    });
+    expect(result.clearStyles).toEqual({
+        text: 'Clear',
+        paddingTop: '5px',
+        paddingLeft: '5px',
+        fontWeight: expect.stringMatching(/^(normal|400)$/),
+        lineHeight: '35px',
+        borderTopWidth: '0px',
+        backgroundColor: 'rgba(0, 0, 0, 0)',
+        backgroundImage: 'none'
     });
     expect(result.loaderShown).toBe(true);
     expect(result.loaderOverTable).toBe(true);
