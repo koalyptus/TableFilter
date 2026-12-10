@@ -42,11 +42,16 @@ tf-clear-button:not([text])::part(button)
         background-color    $toolbar-hover-color
 
 tf-clear-button[text]::part(button)
-    font-weight             normal !important
+    font-weight             normal
     line-height             $min-height
     padding                 5px 5px
     border                  0
     background              transparent
-    color                   inherit
+    color                   var(--tf-text, #333)
+    cursor                  pointer
+    text-decoration         none
     font-family             inherit
     font-size               inherit
+
+    &:hover
+        text-decoration     underline

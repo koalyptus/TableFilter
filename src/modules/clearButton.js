@@ -108,14 +108,9 @@ export class ClearButton extends Feature {
             elm(this.targetId);
 
         // Bridge to <tf-clear-button> (scaffold #911). Use the custom
-        // element only when the source registers it (Vite / module load)
-        // and `html` is unset. `!this.html` is load-bearing: when it is
-        // set it is either the default icon markup (`<input class="reset">`,
-        // the class the themes paint the eraser icon on) or user-supplied
-        // `btn_reset.html`. The element renders a bare `<button part="button">`
-        // that no theme selector targets yet, so sending these to it would
-        // lose the icon and drop custom markup. Both stay on the legacy
-        // span/input|a structure until #965 moves theming to `::part()`.
+        // element when the source registers it (Vite / module load) and
+        // `html` is unset; the default icon markup and consumer
+        // `btn_reset.html` stay on the legacy span/input|a structure.
         // TODO(#965): restore static import once namespace migration lands.
         // initCE/initLegacy are split so the legacy path is a clean
         // deletion boundary when #965 lands.
@@ -143,8 +138,8 @@ export class ClearButton extends Feature {
         if (this.text) {
             cont.setAttribute('text', this.text);
         } else if (!this.tf.enableIcons) {
-            // Icons off without a label keeps the text look; #1048
-            // supplies the default label.
+            // Icons off without a label keeps the text look.
+            // TODO(#1048): drop when the default label lands.
             cont.setAttribute('text', '');
         }
         if (this.tooltip) {

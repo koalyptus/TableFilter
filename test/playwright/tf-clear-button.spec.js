@@ -162,7 +162,8 @@ test('tolerates a shadow root without the button part', async ({ page }) => {
 
 // The shipped stylesheet reaches the clear-button part (#1079): the
 // no-text part reproduces `input.reset` and the text part reproduces
-// `a.reset`, with no consumer CSS beyond the shipped stylesheet.
+// `a.reset` inside the grid toolbar, with no consumer CSS beyond the
+// shipped stylesheet.
 test('shipped stylesheet styles the clear-button part in both modes',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -170,52 +171,73 @@ test('shipped stylesheet styles the clear-button part in both modes',
             url: '/dist/tablefilter/style/tablefilter.css'
         });
 
-        const result = await page.evaluate(async (component) => {
+        await page.evaluate(async (component) => {
             await import(component);
+
+            const grd = document.createElement('div');
+            grd.className = 'grd_inf';
+            document.body.appendChild(grd);
 
             const legacyIcon = document.createElement('input');
             legacyIcon.className = 'reset';
-            document.body.appendChild(legacyIcon);
+            legacyIcon.id = 'legacy-icon';
+            grd.appendChild(legacyIcon);
 
             const legacyText = document.createElement('a');
             legacyText.className = 'reset';
+            legacyText.id = 'legacy-text';
+            legacyText.href = 'javascript:void(0);';
             legacyText.textContent = 'Clear';
-            document.body.appendChild(legacyText);
+            grd.appendChild(legacyText);
 
             const icon = document.createElement('tf-clear-button');
             icon.className = 'reset';
-            document.body.appendChild(icon);
+            icon.id = 'ce-icon';
+            grd.appendChild(icon);
 
             const text = document.createElement('tf-clear-button');
             text.className = 'reset';
+            text.id = 'ce-text';
             text.setAttribute('text', 'Clear');
-            document.body.appendChild(text);
+            grd.appendChild(text);
+        }, COMPONENT);
 
-            const style = (node, props) => {
-                const computed = getComputedStyle(node);
+        const readStyles = (selector, props) => page.evaluate(
+            ([sel, props]) => {
+                const node = document.querySelector(sel);
+                const button = node.shadowRoot ?
+                    node.shadowRoot.querySelector('button') : node;
+                const computed = getComputedStyle(button);
                 return props.reduce((out, prop) => {
                     out[prop] = computed[prop];
                     return out;
                 }, {});
-            };
+            },
+            [selector, props]
+        );
 
-            const ICON_PROPS = ['display', 'width', 'height', 'borderTopWidth',
-                'padding', 'backgroundImage', 'verticalAlign'];
-            const TEXT_PROPS = ['fontWeight', 'lineHeight', 'padding',
-                'borderTopWidth', 'backgroundColor', 'color', 'fontFamily',
-                'fontSize'];
+        const ICON_PROPS = ['display', 'width', 'height', 'borderTopWidth',
+            'padding', 'backgroundImage', 'verticalAlign', 'backgroundColor'];
+        const TEXT_PROPS = ['fontWeight', 'lineHeight', 'padding',
+            'borderTopWidth', 'backgroundColor', 'color', 'cursor',
+            'textDecoration', 'fontFamily', 'fontSize'];
 
-            const iconButton = icon.shadowRoot.querySelector('button');
-            const textButton = text.shadowRoot.querySelector('button');
+        expect(await readStyles('#ce-icon', ICON_PROPS)).
+            toEqual(await readStyles('#legacy-icon', ICON_PROPS));
+        expect(await readStyles('#ce-text', TEXT_PROPS)).
+            toEqual(await readStyles('#legacy-text', TEXT_PROPS));
 
-            return {
-                icon: style(iconButton, ICON_PROPS),
-                legacyIcon: style(legacyIcon, ICON_PROPS),
-                text: style(textButton, TEXT_PROPS),
-                legacyText: style(legacyText, TEXT_PROPS)
-            };
-        }, COMPONENT);
+        await page.locator('#ce-icon').hover();
+        const iconHover = await readStyles('#ce-icon', ['backgroundColor']);
+        await page.locator('#legacy-icon').hover();
+        const legacyIconHover = await readStyles('#legacy-icon',
+            ['backgroundColor']);
+        expect(iconHover).toEqual(legacyIconHover);
 
-        expect(result.icon).toEqual(result.legacyIcon);
-        expect(result.text).toEqual(result.legacyText);
+        await page.locator('#ce-text').hover();
+        const textHover = await readStyles('#ce-text', ['textDecoration']);
+        await page.locator('#legacy-text').hover();
+        const legacyTextHover = await readStyles('#legacy-text',
+            ['textDecoration']);
+        expect(textHover).toEqual(legacyTextHover);
     });
