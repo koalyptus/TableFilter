@@ -25,7 +25,6 @@
 <!-- @import partials/dummy-table-with-totals-footer.html -->
 
 <!-- @import partials/tablefilter-script.html -->
-<script type="module" src="../src/components/tf-clear-button.js"></script>
 <script data-config>
 var id = function (id){
     return document.getElementById(id);
@@ -83,9 +82,7 @@ var tfConfig = {
 };
 
 var tf = new TableFilter('demo-tot', tfConfig);
-customElements.whenDefined('tf-clear-button').then(function () {
-    tf.init();
-});
+tf.init();
 
 </script>
 
@@ -118,9 +115,7 @@ var tf2Config = {
 };
 
 var tf2 = new TableFilter('demo', tf2Config);
-customElements.whenDefined('tf-clear-button').then(function () {
-    tf2.init();
-});
+tf2.init();
 </script>
 
 <!-- @import partials/pre-inline-script.html -->

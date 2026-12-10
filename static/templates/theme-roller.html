@@ -25,7 +25,6 @@
 <!-- @import partials/books.html -->
 
 <!-- @import partials/tablefilter-script.html -->
-<script type="module" src="../src/components/tf-clear-button.js"></script>
 <script data-config>
 var tfConfig = {
     base_path: '../dist/tablefilter/',
@@ -86,9 +85,7 @@ var tfConfig = {
 };
 
 var tf = new TableFilter('books', tfConfig, 2);
-customElements.whenDefined('tf-clear-button').then(function () {
-    tf.init();
-});
+tf.init();
 
 // TableFilter themes
 var THEMES = {

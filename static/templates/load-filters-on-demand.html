@@ -15,7 +15,6 @@
 <!-- @import partials/countries-table.html -->
 
 <!-- @import partials/tablefilter-script.html -->
-<script type="module" src="../src/components/tf-clear-button.js"></script>
 <script data-config>
 var tfConfig = {
     base_path: '../dist/tablefilter/',
@@ -36,9 +35,7 @@ var tfConfig = {
 };
 
 var tf = new TableFilter('demo', tfConfig);
-customElements.whenDefined('tf-clear-button').then(function () {
-    tf.init();
-});
+tf.init();
 </script>
 <!-- @import partials/pre-inline-script.html -->
 </body>
