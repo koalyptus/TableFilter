@@ -305,10 +305,9 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
     expect(result.slot).toBe('rgb(9, 8, 7)');
 });
 
-// The shipped stylesheet reaches the loader host and parts (#1102): the
-// bridge applies the legacy `.loader` class to the host (#917), so the
-// absolute box and the typography style the host. The message part
-// inherits the host colour, weight and shadow and adds no second box.
+// The shipped stylesheet styles the loader host and message part (#1102):
+// the bridged host reproduces the legacy `.loader` box and the message
+// part inherits its colour, weight and text shadow with no box of its own.
 test('shipped stylesheet styles the loader host and message part',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -396,9 +395,9 @@ test('shipped stylesheet styles the loader host and message part',
         expect(result.slotDisplay).toBe('contents');
     });
 
-// The shipped themes reach the loader host and message part (#1102): the
-// theme `.loader` rules style the host, and the part inherits the host
-// colour, weight and shadow rather than overriding them.
+// The shipped themes style the loader host and message part (#1102): the
+// theme `.loader` rules reach the host and the part inherits the host
+// colour, weight and text shadow.
 test('shipped themes style the loader host and message part',
     async ({ page }) => {
         const themes = ['default', 'mytheme', 'skyblue', 'transparent'];

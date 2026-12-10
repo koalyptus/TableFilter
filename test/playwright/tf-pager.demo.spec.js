@@ -82,9 +82,9 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     const loaderAtRest = await page.evaluate(() => {
         const el = document.querySelector('tf-loader');
         const message = el.shadowRoot.querySelector('[part=message]');
-        // Visual parity (#1102): the bridge applies the `.loader` class
-        // to the host, so the shipped default-theme box and typography
-        // come from the stylesheet; the message part inherits them.
+        // The shipped default-theme loader styles reach the bridged host
+        // and message part (#1102): the `.loader` class carries the box
+        // and typography, and the message part inherits them.
         const hostStyle = getComputedStyle(el);
         const messageStyle = getComputedStyle(message);
         return {
