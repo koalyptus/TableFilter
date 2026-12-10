@@ -538,11 +538,12 @@ test('shipped stylesheet styles the no-results host and parts',
             expect(result[context].standaloneHostDisplay, context)
                 .toBe('block');
         }
-        expect(result.plain.slot.backgroundColor)
+        expect(result.plain.message.backgroundColor, 'plain message')
+            .toBe('rgb(244, 244, 244)');
+        expect(result.grd.message.backgroundColor, 'grd message')
             .toBe('rgba(0, 0, 0, 0)');
-        expect(result.grd.slot.backgroundColor)
-            .toBe(result.grd.legacyHost.backgroundColor);
-        expect(result.grd.host.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(result.grd.host.backgroundColor, 'grd host')
+            .toBe('rgba(0, 0, 0, 0)');
     });
 
 // The shipped themes reach the no-results host and parts (#1111): each
