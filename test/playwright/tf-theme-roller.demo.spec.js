@@ -100,7 +100,7 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.checklistOptions).toBeGreaterThan(0);
         expect(state.rowsLabel).toBe('Books: ');
         expect(state.rowsCount).toBe('1-10 / 18');
-        expect(state.statusLabel).toBe('');
+        expect(state.statusLabel).toBe('Status:');
         expect(state.helpLabel).toBe('Help');
         expect(state.clearText).toBe('Clear');
         expect(state.loaderText).toBe('Loading rows...');
@@ -134,9 +134,10 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                     .length === 10;
         }, null, { timeout: 8000 });
 
-        // Paging puts the status message in the toolbar slot: the
-        // host stays inside the toolbar while the message is up
-        // (it clears ~250ms after the operation).
+        // Paging puts the status message in the toolbar slot beside
+        // the label: the host stays inside the toolbar and the label
+        // stays up while the message is up (the message clears
+        // ~250ms after the operation).
         await page.evaluate(() => {
             document.querySelector('tf-pager').shadowRoot
                 .querySelector('[part="next"]').click();
@@ -145,9 +146,12 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
             const host = document.querySelector('tf-status');
             const msg = host.shadowRoot
                 .querySelector('[part="message"]');
+            const label = host.shadowRoot
+                .querySelector('[part="label"]');
             const h = host.getBoundingClientRect();
             const i = host.closest('.inf').getBoundingClientRect();
             return msg.textContent.length > 0 &&
+                label.textContent === 'Status:' &&
                 h.top >= i.top && h.bottom <= i.bottom &&
                 h.left >= i.left && h.right <= i.right;
         }, null, { timeout: 8000, polling: 10 });
