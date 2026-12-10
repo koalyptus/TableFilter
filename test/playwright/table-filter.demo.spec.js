@@ -101,6 +101,28 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             })(),
             legacyRowsCounters: document.querySelectorAll(
                 'table-filter div.tot').length,
+            statusTag: tf.feature('statusBar') &&
+                tf.feature('statusBar').container.nodeName,
+            statusInHost: Boolean(
+                document.querySelector('table-filter tf-status')),
+            statusClass: (() => {
+                const host = document.querySelector(
+                    'table-filter tf-status');
+                return host && host.className;
+            })(),
+            statusParts: (() => {
+                const host = document.querySelector(
+                    'table-filter tf-status');
+                const sr = host && host.shadowRoot;
+                return {
+                    label: Boolean(sr &&
+                        sr.querySelector('[part="label"]')),
+                    message: Boolean(sr &&
+                        sr.querySelector('[part="message"]'))
+                };
+            })(),
+            legacyStatuses: document.querySelectorAll(
+                'table-filter div.status').length,
             before,
             filtered,
             restored
@@ -128,6 +150,11 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     });
     expect(Number(result.rowsCounterCount)).toBeGreaterThan(0);
     expect(result.legacyRowsCounters).toBe(0);
+    expect(result.statusTag).toBe('TF-STATUS');
+    expect(result.statusInHost).toBe(true);
+    expect(result.statusClass).toBe('status');
+    expect(result.statusParts).toEqual({ label: true, message: true });
+    expect(result.legacyStatuses).toBe(0);
     expect(result.filtered).toBeGreaterThan(0);
     expect(result.filtered).toBeLessThan(result.before);
     expect(result.restored).toBe(result.before);

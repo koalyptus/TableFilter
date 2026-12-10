@@ -13,11 +13,14 @@
     selector uses <code>&lt;tf-results-per-page&gt;</code> (#1042). The activity
     indicator is a <code>&lt;tf-loader&gt;</code> with a configured
     <code>text</code>. The rows counter is rendered through
-    <code>&lt;tf-rows-counter&gt;</code>, and the help trigger through
+    <code>&lt;tf-rows-counter&gt;</code>, the status bar through
+    <code>&lt;tf-status&gt;</code>, and the help trigger through
     <code>&lt;tf-help&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
+<!-- Clears the floated config panel. -->
+<div style="clear: both;"></div>
 <!-- @import partials/countries-table.html -->
 
 <!-- @import partials/tablefilter-vite-script.html -->
@@ -32,6 +35,7 @@
 <script type="module" src="../src/components/tf-results-per-page.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
+<script type="module" src="../src/components/tf-status.js"></script>
 <script data-config>
     var filtersConfig = {
         base_path: '../dist/tablefilter/',
@@ -63,7 +67,8 @@
         customElements.whenDefined('tf-loader'),
         customElements.whenDefined('tf-results-per-page'),
         customElements.whenDefined('tf-rows-counter'),
-        customElements.whenDefined('tf-sort-header')
+        customElements.whenDefined('tf-sort-header'),
+        customElements.whenDefined('tf-status')
     ]).then(function () {
         var tf = new TableFilter('demo', filtersConfig);
         tf.init();
