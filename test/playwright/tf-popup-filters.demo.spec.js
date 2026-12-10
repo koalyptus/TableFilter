@@ -117,8 +117,36 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
                 document.querySelectorAll('tf-popup-filter'));
             const checklistHost = hosts[2];
             const container = checklistHost.querySelector('.popUpFilter');
+            const slotted =
+                checklistHost.querySelector('button[slot="trigger"]');
 
             checklistHost.querySelector('button[slot="trigger"]').click();
+            // Visual parity (#1120): the shipped stylesheet reaches the
+            // popup and trigger parts and the demo carries no component
+            // presentation CSS of its own. The popup part carries the
+            // legacy div.popUpFilter box; the projected container
+            // renders inside it without a second box, and the slotted
+            // trigger carries no button chrome.
+            const popup = checklistHost.shadowRoot
+                .querySelector('[part="popup"]');
+            const popupStyle = getComputedStyle(popup);
+            const containerStyle = getComputedStyle(container);
+            const slottedStyle = getComputedStyle(slotted);
+            const shipped = {
+                popupWidth: popupStyle.width,
+                popupBackground: popupStyle.backgroundColor,
+                popupBorderColor: popupStyle.borderTopColor,
+                popupShadow: popupStyle.boxShadow,
+                popupPadding: popupStyle.paddingTop,
+                containerPosition: containerStyle.position,
+                containerBackground: containerStyle.backgroundColor,
+                containerBorder: containerStyle.borderTopWidth,
+                containerShadow: containerStyle.boxShadow,
+                slottedBackground: slottedStyle.backgroundColor,
+                slottedBorder: slottedStyle.borderTopWidth,
+                slottedPadding: slottedStyle.paddingTop,
+                hostPosition: getComputedStyle(checklistHost).position
+            };
             const opened = {
                 hasOpen: checklistHost.hasAttribute('open'),
                 popupHidden: checklistHost.shadowRoot
@@ -140,7 +168,7 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             select.value = 'RUS';
             select.dispatchEvent(new Event('change', { bubbles: true }));
 
-            return { opened, closed };
+            return { opened, closed, shipped };
         });
 
         await page.waitForFunction(() => {
@@ -175,6 +203,21 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
         expect(result.closed).toEqual({
             hasOpen: false,
             display: 'none'
+        });
+        expect(result.shipped).toEqual({
+            popupWidth: '100px',
+            popupBackground: 'rgb(234, 234, 234)',
+            popupBorderColor: 'rgb(234, 234, 234)',
+            popupShadow: 'rgb(136, 136, 136) 3px 3px 2px 0px',
+            popupPadding: '0px',
+            containerPosition: 'static',
+            containerBackground: 'rgba(0, 0, 0, 0)',
+            containerBorder: '0px',
+            containerShadow: 'none',
+            slottedBackground: 'rgba(0, 0, 0, 0)',
+            slottedBorder: '0px',
+            slottedPadding: '0px',
+            hostPosition: 'relative'
         });
         expect(pageErrors).toEqual([]);
     });

@@ -409,7 +409,7 @@ test('focuses the popup when projected content cannot take focus',
             await import(component);
             const el = document.createElement('tf-popup-filter');
             el.innerHTML = '<div class="popUpFilter">' +
-                '<input aria-label="Filter value"></div>';
+                '<input aria-label="Filter value" disabled></div>';
             document.body.appendChild(el);
             await new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -1051,6 +1051,283 @@ test('does not define the element when customElements is unavailable',
 
         expect(result.error).toBeNull();
         expect(result.undefinedAfterImport).toBe(true);
+    });
+
+// The shipped stylesheet styles the popup and trigger parts (#1120):
+// the popup part reproduces div.popUpFilter, the projected container
+// renders inside it without a second box, and the slotted and fallback
+// triggers carry no button chrome.
+test('shipped stylesheet styles the popup and trigger parts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const style = (node, props, pseudo) => {
+                const computed = getComputedStyle(node, pseudo);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+            const rect = (node) => {
+                const box = node.getBoundingClientRect();
+                return {
+                    width: Math.round(box.width),
+                    height: Math.round(box.height)
+                };
+            };
+
+            const POPUP_PROPS = ['position', 'width', 'backgroundColor',
+                'borderTopWidth', 'borderTopStyle', 'borderTopColor',
+                'boxShadow', 'paddingTop', 'paddingRight', 'paddingBottom',
+                'paddingLeft', 'fontFamily', 'fontSize', 'color',
+                'lineHeight'];
+            const PSEUDO_PROPS = ['content', 'position', 'bottom', 'left',
+                'width', 'height', 'borderBottomWidth',
+                'borderBottomColor', 'borderLeftWidth', 'marginLeft',
+                'borderTopColor'];
+            const TRIGGER_PROPS = ['backgroundColor', 'borderTopWidth',
+                'paddingTop', 'paddingLeft', 'marginTop', 'marginLeft',
+                'appearance', 'cursor', 'fontFamily', 'fontSize', 'color'];
+            const CONTAINER_PROPS = ['position', 'backgroundColor',
+                'borderTopWidth', 'boxShadow', 'marginTop', 'paddingTop'];
+            const SELECT = '<select class="flt" aria-label="City filter">' +
+                '<option>Sydney</option></select>';
+            const ICON = '<img src="/dist/tablefilter/style/themes/' +
+                'icn_filter.gif" alt="Column filter">';
+
+            const wrapper = document.createElement('div');
+            wrapper.style.cssText = 'position:relative;width:600px;' +
+                'font-family:Arial;font-size:13px;';
+            document.body.appendChild(wrapper);
+
+            const legacyCell = document.createElement('div');
+            legacyCell.style.cssText = 'background:#eaeaea;' +
+                'padding:5px 9px;width:200px;';
+            const legacyPlaceholder = document.createElement('div');
+            legacyPlaceholder.className = 'popUpPlaceholder';
+            const legacyBox = document.createElement('div');
+            legacyBox.className = 'popUpFilter';
+            legacyBox.style.display = 'block';
+            legacyBox.innerHTML = SELECT;
+            legacyPlaceholder.appendChild(legacyBox);
+            const legacySpan = document.createElement('span');
+            legacySpan.className = 'ci';
+            legacySpan.innerHTML = ICON;
+            legacyCell.append('City', legacyPlaceholder, legacySpan);
+            wrapper.appendChild(legacyCell);
+
+            const bridgedCell = document.createElement('div');
+            bridgedCell.style.cssText = 'background:#eaeaea;' +
+                'padding:5px 9px;width:200px;margin-top:120px;';
+            const bridged = document.createElement('tf-popup-filter');
+            bridged.className = 'popUpPlaceholder';
+            bridged.innerHTML = '<button type="button" slot="trigger">' +
+                ICON + '</button>' +
+                '<div class="popUpFilter" style="display:block">' +
+                SELECT + '</div>';
+            bridgedCell.append('City', bridged);
+            wrapper.appendChild(bridgedCell);
+            bridged.setOpen(true);
+
+            const fallback = document.createElement('tf-popup-filter');
+            fallback.setText('Filter');
+            fallback.innerHTML = '<input aria-label="Filter value">';
+            wrapper.appendChild(fallback);
+
+            const customHost = document.createElement('tf-popup-filter');
+            customHost.className = 'customPlaceholder';
+            wrapper.appendChild(customHost);
+
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            const sr = bridged.shadowRoot;
+            const popup = sr.querySelector('[part="popup"]');
+            const container = bridged.querySelector('.popUpFilter');
+            const fallbackTrigger = fallback.shadowRoot
+                .querySelector('[part="trigger"]');
+            const snapshot = {
+                popup: style(popup, POPUP_PROPS),
+                legacyBox: style(legacyBox, POPUP_PROPS),
+                popupAfter: style(popup, PSEUDO_PROPS, '::after'),
+                legacyAfter: style(legacyBox, PSEUDO_PROPS, '::after'),
+                popupBefore: style(popup, PSEUDO_PROPS, '::before'),
+                legacyBefore: style(legacyBox, PSEUDO_PROPS, '::before'),
+                popupRect: rect(popup),
+                legacyRect: rect(legacyBox),
+                container: style(container, CONTAINER_PROPS),
+                containerAfterDisplay:
+                    getComputedStyle(container, '::after').display,
+                containerBeforeDisplay:
+                    getComputedStyle(container, '::before').display,
+                containerRect: rect(container),
+                slottedTrigger: style(
+                    bridged.querySelector('button[slot="trigger"]'),
+                    TRIGGER_PROPS),
+                fallbackTrigger: style(fallbackTrigger, TRIGGER_PROPS),
+                fallbackText: style(
+                    fallback.shadowRoot.querySelector(
+                        '[part="trigger-text"]'),
+                    ['fontFamily', 'fontSize', 'color', 'fontWeight']),
+                slottedFallbackDisplay:
+                    getComputedStyle(sr.querySelector(
+                        '[part="trigger"]')).display,
+                closedPopupDisplay: getComputedStyle(popup).display,
+                hostPosition: getComputedStyle(bridged).position,
+                customHostPosition: getComputedStyle(customHost).position,
+                contentSlotDisplay: getComputedStyle(
+                    sr.querySelector('[part="content-slot"]')).display
+            };
+            bridged.setOpen(false);
+            snapshot.reclosedPopupDisplay = getComputedStyle(popup).display;
+            wrapper.remove();
+            return snapshot;
+        }, COMPONENT);
+
+        expect(result.popup).toEqual(result.legacyBox);
+        expect(result.popupAfter).toEqual(result.legacyAfter);
+        expect(result.popupBefore).toEqual(result.legacyBefore);
+        expect(result.popupRect).toEqual(result.legacyRect);
+        expect(result.container).toEqual({
+            position: 'static',
+            backgroundColor: 'rgba(0, 0, 0, 0)',
+            borderTopWidth: '0px',
+            boxShadow: 'none',
+            marginTop: '0px',
+            paddingTop: '0px'
+        });
+        expect(result.containerAfterDisplay).toBe('none');
+        expect(result.containerBeforeDisplay).toBe('none');
+        expect(result.containerRect.width).toBe(result.popupRect.width - 2);
+        const triggerLook = {
+            backgroundColor: 'rgba(0, 0, 0, 0)',
+            borderTopWidth: '0px',
+            paddingTop: '0px',
+            paddingLeft: '0px',
+            marginTop: '0px',
+            marginLeft: '0px',
+            appearance: 'none',
+            cursor: 'pointer',
+            fontFamily: 'Arial',
+            fontSize: '13px',
+            color: 'rgb(0, 0, 0)'
+        };
+        expect(result.slottedTrigger).toEqual(triggerLook);
+        expect(result.fallbackTrigger).toEqual(triggerLook);
+        expect(result.fallbackText).toEqual({
+            fontFamily: 'Arial',
+            fontSize: '13px',
+            color: 'rgb(0, 0, 0)',
+            fontWeight: '400'
+        });
+        expect(result.slottedFallbackDisplay).toBe('none');
+        expect(result.closedPopupDisplay).toBe('block');
+        expect(result.reclosedPopupDisplay).toBe('none');
+        expect(result.hostPosition).toBe('relative');
+        expect(result.customHostPosition).toBe('relative');
+        expect(result.contentSlotDisplay).toBe('block');
+    });
+
+// The shipped themes keep the popup on the legacy .popUpFilter look
+// (#1120): each theme stylesheet loads over the main stylesheet, and
+// the popup part, its arrow pseudos and the neutralised projected
+// container keep the legacy computed styles.
+test('shipped themes keep the popup on the legacy look',
+    async ({ page }) => {
+        const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+        for (const theme of themes) {
+            await page.goto(FIXTURE);
+            await page.addStyleTag({
+                url: '/dist/tablefilter/style/tablefilter.css'
+            });
+            await page.addStyleTag({
+                url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+            });
+
+            const result = await page.evaluate(async (component) => {
+                await import(component);
+
+                const style = (node, props, pseudo) => {
+                    const computed = getComputedStyle(node, pseudo);
+                    return props.reduce((out, prop) => {
+                        out[prop] = computed[prop];
+                        return out;
+                    }, {});
+                };
+
+                const POPUP_PROPS = ['width', 'backgroundColor',
+                    'borderTopWidth', 'borderTopColor', 'boxShadow',
+                    'paddingTop', 'fontFamily', 'fontSize', 'color'];
+                const PSEUDO_PROPS = ['borderBottomWidth',
+                    'borderBottomColor', 'borderLeftWidth', 'marginLeft'];
+                const SELECT = '<select class="flt" ' +
+                    'aria-label="City filter"><option>Sydney</option>' +
+                    '</select>';
+
+                const wrapper = document.createElement('div');
+                wrapper.style.cssText = 'position:relative;width:600px;' +
+                    'font-family:Arial;font-size:13px;';
+                document.body.appendChild(wrapper);
+
+                const legacyPlaceholder = document.createElement('div');
+                legacyPlaceholder.className = 'popUpPlaceholder';
+                const legacyBox = document.createElement('div');
+                legacyBox.className = 'popUpFilter';
+                legacyBox.style.display = 'block';
+                legacyBox.innerHTML = SELECT;
+                legacyPlaceholder.appendChild(legacyBox);
+                wrapper.appendChild(legacyPlaceholder);
+
+                const bridged = document.createElement('tf-popup-filter');
+                bridged.className = 'popUpPlaceholder';
+                bridged.innerHTML = '<button type="button" ' +
+                    'slot="trigger">Filter</button>' +
+                    '<div class="popUpFilter" style="display:block">' +
+                    SELECT + '</div>';
+                wrapper.appendChild(bridged);
+                bridged.setOpen(true);
+                await new Promise((resolve) => setTimeout(resolve, 0));
+
+                const popup = bridged.shadowRoot
+                    .querySelector('[part="popup"]');
+                const container = bridged.querySelector('.popUpFilter');
+                const snapshot = {
+                    popup: style(popup, POPUP_PROPS),
+                    legacyBox: style(legacyBox, POPUP_PROPS),
+                    popupAfter: style(popup, PSEUDO_PROPS, '::after'),
+                    legacyAfter: style(legacyBox, PSEUDO_PROPS, '::after'),
+                    popupBefore: style(popup, PSEUDO_PROPS, '::before'),
+                    legacyBefore: style(legacyBox, PSEUDO_PROPS, '::before'),
+                    containerPosition:
+                        getComputedStyle(container).position,
+                    containerBackground:
+                        getComputedStyle(container).backgroundColor,
+                    containerBorder:
+                        getComputedStyle(container).borderTopWidth,
+                    containerShadow: getComputedStyle(container).boxShadow,
+                    hostPosition: getComputedStyle(bridged).position
+                };
+                wrapper.remove();
+                return snapshot;
+            }, COMPONENT);
+
+            expect(result.popup, theme).toEqual(result.legacyBox);
+            expect(result.popupAfter, theme).toEqual(result.legacyAfter);
+            expect(result.popupBefore, theme)
+                .toEqual(result.legacyBefore);
+            expect(result.containerPosition, theme).toBe('static');
+            expect(result.containerBackground, theme)
+                .toBe('rgba(0, 0, 0, 0)');
+            expect(result.containerBorder, theme).toBe('0px');
+            expect(result.containerShadow, theme).toBe('none');
+            expect(result.hostPosition, theme).toBe('relative');
+        }
     });
 
 // Scans a closed named trigger and two open popups: one named by the
