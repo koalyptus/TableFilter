@@ -82,13 +82,29 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     const loaderAtRest = await page.evaluate(() => {
         const el = document.querySelector('tf-loader');
         const message = el.shadowRoot.querySelector('[part=message]');
+        // Visual parity (#1102): the bridge applies the `.loader` class
+        // to the host, so the shipped default-theme box and typography
+        // come from the stylesheet; the message part inherits them.
+        const hostStyle = getComputedStyle(el);
+        const messageStyle = getComputedStyle(message);
         return {
             tag: el.nodeName,
             className: el.className,
             text: el.getAttribute('text'),
             message: message.textContent,
             messageHidden: message.hidden,
-            legacyDivs: document.querySelectorAll('div.loader').length
+            legacyDivs: document.querySelectorAll('div.loader').length,
+            position: hostStyle.position,
+            zIndex: hostStyle.zIndex,
+            fontWeight: hostStyle.fontWeight,
+            backgroundColor: hostStyle.backgroundColor,
+            borderRadius: hostStyle.borderTopLeftRadius,
+            color: hostStyle.color,
+            textShadow: hostStyle.textShadow,
+            messageWeight: messageStyle.fontWeight,
+            messageColor: messageStyle.color,
+            messageShadow: messageStyle.textShadow,
+            messageMargin: messageStyle.marginTop
         };
     });
 
@@ -323,7 +339,18 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         text: 'Loading rows...',
         message: 'Loading rows...',
         messageHidden: false,
-        legacyDivs: 0
+        legacyDivs: 0,
+        position: 'absolute',
+        zIndex: '1000',
+        fontWeight: '600',
+        backgroundColor: 'rgb(167, 167, 168)',
+        borderRadius: '10px',
+        color: 'rgb(255, 255, 255)',
+        textShadow: 'rgb(51, 51, 51) 1px 1px 0px',
+        messageWeight: '600',
+        messageColor: 'rgb(255, 255, 255)',
+        messageShadow: 'rgb(51, 51, 51) 1px 1px 0px',
+        messageMargin: '0px'
     });
     expect(pageErrors).toEqual([]);
 });

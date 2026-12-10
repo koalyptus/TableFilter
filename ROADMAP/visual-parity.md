@@ -51,6 +51,13 @@ class (#919); the `message` part carries the same box for the plain-text
 fallback and hides while the host has the `has-content` attribute. The
 grid-layout `.grd_Cont .no-results` transparent override reaches the host
 and the `message` part.
+`<tf-loader>` carries rules in `static/style/loader.styl` (#1102) for the
+`message-slot` and `message` parts. The bridge applies the legacy
+`.loader` class to the host (#917), so the absolute box, the `--tf-*`
+tokens and the four theme overrides style the host; projected
+`loader.html` markup renders through `message-slot` inside that box and
+the `message` part inherits the host colour, weight and text shadow
+without adding a second box.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 

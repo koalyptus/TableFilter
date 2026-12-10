@@ -14,3 +14,21 @@
     border-radius       10px
     color               var(--tf-text-on-accent, #FFF)
     text-shadow         1px 1px var(--tf-text, #333)
+
+/**
+ * <tf-loader> shadow parts (src/components/tf-loader.js)
+ *
+ * The bridge applies the legacy `.loader` class to the host (#917), so
+ * the `.loader` box, the `--tf-*` tokens and the theme overrides style
+ * the host. The `message-slot` part projects the host children unchanged
+ * and the `message` part inherits the host colour, weight and shadow.
+ */
+
+tf-loader
+    &::part(message-slot)
+        display             contents
+
+    &::part(message)
+        font-weight         inherit
+        color               inherit
+        text-shadow         inherit
