@@ -230,23 +230,36 @@ test('slotchange toggles the message part', async ({ page }) => {
 
         const message = el.shadowRoot.querySelector('[part=message]');
         const initiallyHidden = message.hidden;
+        const initiallyHasContent = el.hasAttribute('has-content');
 
         const strong = document.createElement('strong');
         strong.textContent = 'No match';
         el.appendChild(strong);
         await new Promise((resolve) => setTimeout(resolve, 0));
         const hiddenWithContent = message.hidden;
+        const hasContentWithContent = el.hasAttribute('has-content');
 
         strong.remove();
         await new Promise((resolve) => setTimeout(resolve, 0));
         const hiddenAfterRemoval = message.hidden;
+        const hasContentAfterRemoval = el.hasAttribute('has-content');
 
-        return { initiallyHidden, hiddenWithContent, hiddenAfterRemoval };
+        return {
+            initiallyHidden,
+            initiallyHasContent,
+            hiddenWithContent,
+            hasContentWithContent,
+            hiddenAfterRemoval,
+            hasContentAfterRemoval
+        };
     }, COMPONENT);
 
     expect(result.initiallyHidden).toBe(false);
+    expect(result.initiallyHasContent).toBe(false);
     expect(result.hiddenWithContent).toBe(true);
+    expect(result.hasContentWithContent).toBe(true);
     expect(result.hiddenAfterRemoval).toBe(false);
+    expect(result.hasContentAfterRemoval).toBe(false);
 });
 
 test('setText() sets and clears the rendered message', async ({ page }) => {
@@ -414,6 +427,181 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
 
     expect(result.message).toBe('rgb(1, 2, 3)');
     expect(result.slot).toBe('rgb(9, 8, 7)');
+});
+
+// The shipped stylesheet reaches the no-results host and parts (#1111):
+// the `.no-results` host rules apply to the bridged element, projected
+// content inherits that box through the message-slot part, and the
+// message part carries the same box for the plain-text fallback.
+test('shipped stylesheet styles the no-results host and parts',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const HOST_PROPS = ['display', 'color', 'marginTop',
+                'marginRight', 'marginBottom', 'marginLeft', 'paddingTop',
+                'paddingRight', 'paddingBottom', 'paddingLeft', 'textAlign',
+                'maxHeight', 'backgroundColor'];
+            const SLOT_PROPS = ['display', 'color', 'textAlign',
+                'backgroundColor'];
+
+            const build = (wrapperClass) => {
+                const wrapper = document.createElement('div');
+                if (wrapperClass) {
+                    wrapper.className = wrapperClass;
+                }
+                document.body.appendChild(wrapper);
+
+                const legacy = document.createElement('div');
+                legacy.className = 'no-results';
+                legacy.style.display = 'block';
+                legacy.textContent = 'No results';
+                wrapper.appendChild(legacy);
+
+                const bridged = document.createElement('tf-no-results');
+                bridged.className = 'no-results';
+                bridged.style.display = 'block';
+                bridged.textContent = 'No results';
+                wrapper.appendChild(bridged);
+
+                const standalone = document.createElement('tf-no-results');
+                standalone.setAttribute('text', 'No results');
+                wrapper.appendChild(standalone);
+
+                const sr = bridged.shadowRoot;
+                const snapshot = {
+                    host: style(bridged, HOST_PROPS),
+                    legacyHost: style(legacy, HOST_PROPS),
+                    slot: style(
+                        sr.querySelector('[part="message-slot"]'),
+                        SLOT_PROPS),
+                    bridgedMessageDisplay: getComputedStyle(
+                        sr.querySelector('[part="message"]')).display,
+                    bridgedHasContent: bridged.hasAttribute('has-content'),
+                    message: style(
+                        standalone.shadowRoot.querySelector(
+                            '[part="message"]'),
+                        HOST_PROPS),
+                    standaloneHasContent:
+                        standalone.hasAttribute('has-content'),
+                    standaloneHostDisplay:
+                        getComputedStyle(standalone).display
+                };
+                wrapper.remove();
+                return snapshot;
+            };
+
+            return { plain: build(null), grd: build('grd_Cont') };
+        }, COMPONENT);
+
+        for (const context of ['plain', 'grd']) {
+            expect(result[context].host, context)
+                .toEqual(result[context].legacyHost);
+            expect(result[context].message, context)
+                .toEqual(result[context].legacyHost);
+            expect(result[context].slot.display, context).toBe('block');
+            expect(result[context].slot.color, context)
+                .toBe(result[context].legacyHost.color);
+            expect(result[context].slot.textAlign, context)
+                .toBe(result[context].legacyHost.textAlign);
+            expect(result[context].bridgedMessageDisplay, context)
+                .toBe('none');
+            expect(result[context].bridgedHasContent, context).toBe(true);
+            expect(result[context].standaloneHasContent, context)
+                .toBe(false);
+            expect(result[context].standaloneHostDisplay, context)
+                .toBe('block');
+        }
+        expect(result.plain.slot.backgroundColor)
+            .toBe('rgba(0, 0, 0, 0)');
+        expect(result.grd.slot.backgroundColor)
+            .toBe(result.grd.legacyHost.backgroundColor);
+        expect(result.grd.host.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+    });
+
+// The shipped themes reach the no-results host and parts (#1111): each
+// theme stylesheet loads over the main stylesheet, and the host, slot
+// and fallback message keep the legacy `.no-results` look.
+test('shipped themes style the no-results host and parts', async ({ page }) => {
+    const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+    for (const theme of themes) {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+        await page.addStyleTag({
+            url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacy = document.createElement('div');
+            legacy.className = 'no-results';
+            legacy.style.display = 'block';
+            legacy.textContent = 'No results';
+            document.body.appendChild(legacy);
+
+            const bridged = document.createElement('tf-no-results');
+            bridged.className = 'no-results';
+            bridged.style.display = 'block';
+            bridged.textContent = 'No results';
+            document.body.appendChild(bridged);
+
+            const standalone = document.createElement('tf-no-results');
+            standalone.setAttribute('text', 'No results');
+            document.body.appendChild(standalone);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const HOST_PROPS = ['display', 'color', 'marginTop',
+                'paddingTop', 'paddingBottom', 'textAlign', 'maxHeight',
+                'backgroundColor'];
+            const SLOT_PROPS = ['display', 'color', 'textAlign'];
+
+            const sr = bridged.shadowRoot;
+            const snapshot = {
+                host: style(bridged, HOST_PROPS),
+                legacyHost: style(legacy, HOST_PROPS),
+                slot: style(sr.querySelector('[part="message-slot"]'),
+                    SLOT_PROPS),
+                message: style(
+                    standalone.shadowRoot.querySelector('[part="message"]'),
+                    HOST_PROPS)
+            };
+            legacy.remove();
+            bridged.remove();
+            standalone.remove();
+            return snapshot;
+        }, COMPONENT);
+
+        expect(result.host, theme).toEqual(result.legacyHost);
+        expect(result.message, theme).toEqual(result.legacyHost);
+        expect(result.slot.color, theme).toBe(result.legacyHost.color);
+        expect(result.slot.textAlign, theme)
+            .toBe(result.legacyHost.textAlign);
+        expect(result.slot.display, theme).toBe('block');
+    }
 });
 
 test('two instances on one page render independently', async ({ page }) => {

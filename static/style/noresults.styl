@@ -12,3 +12,31 @@
     text-align                  center
     max-height                  5em
     background-color            var(--tf-border-light, #F4F4F4)
+
+/**
+ * <tf-no-results> shadow parts (src/components/tf-no-results.js)
+ *
+ * The host carries the `.no-results` box from the bridge class.
+ * Projected content renders through the `message-slot` part inside
+ * that box. The `message` part carries the same box and hides
+ * while the host has the `has-content` attribute.
+ */
+
+tf-no-results
+    display                     block
+
+    &::part(message-slot)
+        display                 block
+        margin                  0
+
+    &::part(message)
+        display                 block
+        color                   $th-font-color
+        margin                  0
+        padding                 1em 0
+        text-align              center
+        max-height              5em
+        background-color        var(--tf-border-light, #F4F4F4)
+
+    &[has-content]::part(message)
+        display                 none

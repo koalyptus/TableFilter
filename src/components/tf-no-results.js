@@ -85,17 +85,24 @@ export class TfNoResultsElement extends HTMLElement {
     }
 
     /**
-     * Hide the message part while the default slot carries an element or a
-     * non-whitespace text node.
+     * Hide the message part and set `has-content` on the host while the
+     * default slot carries an element or a non-whitespace text node.
+     * Remove `has-content` when the slot carries no such node.
      */
     _syncLayout() {
         if (!this._messageEl) {
             return;
         }
-        this._messageEl.hidden = this._messageSlot
+        const hasContent = this._messageSlot
             .assignedNodes({ flatten: true })
             .some((node) => node.nodeType === 1 ||
                 (node.nodeType === 3 && node.textContent.trim() !== ''));
+        this._messageEl.hidden = hasContent;
+        if (hasContent) {
+            this.setAttribute('has-content', '');
+        } else {
+            this.removeAttribute('has-content');
+        }
     }
 }
 
