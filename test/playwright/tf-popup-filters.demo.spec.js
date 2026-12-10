@@ -62,6 +62,25 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             legacyDivs: 0
         });
 
+        // The activity indicator routes through the element as well
+        // (#1102): the host carries the legacy class and its message
+        // part, with no legacy div beside it.
+        await expect(page.locator('tf-loader')).toHaveCount(1);
+        const loader = await page.evaluate(() => {
+            const host = document.querySelector('tf-loader');
+            return {
+                className: host.className,
+                hasMessage: Boolean(host.shadowRoot &&
+                    host.shadowRoot.querySelector('[part="message"]')),
+                legacyDivs: document.querySelectorAll('div.loader').length
+            };
+        });
+        expect(loader).toEqual({
+            className: 'loader',
+            hasMessage: true,
+            legacyDivs: 0
+        });
+
         const initial = await page.evaluate(() => {
             const hosts = Array.from(
                 document.querySelectorAll('tf-popup-filter'));
