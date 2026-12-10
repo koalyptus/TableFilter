@@ -54,6 +54,23 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         tf.setFilterValue(3, 'ZZZ');
         tf.filter();
         const noResultsShown = host && host.style.display;
+        // Visual parity (#1111): the shipped stylesheet carries the
+        // shown message look on the bridged host and slot.
+        const noResultsShownState = (() => {
+            if (!host) {
+                return null;
+            }
+            const slot = host.shadowRoot
+                .querySelector('[part="message-slot"]');
+            return {
+                className: host.className,
+                hasContent: host.hasAttribute('has-content'),
+                hostColor: getComputedStyle(host).color,
+                hostBackground: getComputedStyle(host).backgroundColor,
+                slotDisplay: getComputedStyle(slot).display,
+                slotColor: getComputedStyle(slot).color
+            };
+        })();
         await tf.clearFilters();
         const noResultsRestored = host && host.style.display;
 
@@ -71,6 +88,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             noResultsText,
             noResultsHidden,
             noResultsShown,
+            noResultsShownState,
             noResultsRestored,
             legacyDivs: document.querySelectorAll(
                 'table-filter div.no-results').length,
@@ -139,6 +157,14 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     expect(result.noResultsText).toContain('No results');
     expect(result.noResultsHidden).toBe('none');
     expect(result.noResultsShown).toBe('block');
+    expect(result.noResultsShownState).toEqual({
+        className: 'no-results',
+        hasContent: true,
+        hostColor: 'rgb(51, 51, 51)',
+        hostBackground: 'rgb(244, 244, 244)',
+        slotDisplay: 'block',
+        slotColor: 'rgb(51, 51, 51)'
+    });
     expect(result.noResultsRestored).toBe('none');
     expect(result.legacyDivs).toBe(0);
     expect(result.rowsCounterTag).toBe('TF-ROWS-COUNTER');
