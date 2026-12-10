@@ -93,11 +93,8 @@ export class TfNoResultsElement extends HTMLElement {
 
     /**
      * Hide the message part while the default slot carries an element
-     * or a non-whitespace text node, and show it otherwise. `hidden`
-     * on the part hides it without the shipped stylesheet. The
-     * shipped `display: block` on the part overrides the `[hidden]`
-     * display, so the stylesheet path hides it through the
-     * `has-content` attribute on the host.
+     * or a non-whitespace text node, and show it otherwise. Mirror
+     * that state on the `has-content` attribute on the host.
      */
     _syncLayout() {
         if (!this._messageEl) {
