@@ -37,6 +37,8 @@ TEMPLATE.innerHTML = `
     </button>
     <div part="popup" id="${POPUP_ID}" role="dialog"
         aria-labelledby="${TRIGGER_ID}" tabindex="-1" hidden>
+        <span part="arrow-outer" aria-hidden="true"></span>
+        <span part="arrow-inner" aria-hidden="true"></span>
         <slot part="content-slot"></slot>
     </div>
 `;

@@ -59,10 +59,12 @@ markup renders through `message-slot` inside that box. The `message`
 part has no box of its own and inherits the host colour, weight and text
 shadow.
 `<tf-popup-filter>` carries rules in `static/style/filters.styl` (#1120)
-for the host, `trigger`, `trigger-text`, `popup` and `content-slot`
-parts. The `popup` part reproduces `div.popUpFilter` (arrow, shadow,
-100px width, background, border and padding) and anchors below the
-trigger at the column edge. The projected container keeps the
+for the host, `trigger`, `trigger-text`, `popup`, `arrow-outer`,
+`arrow-inner` and `content-slot` parts. The `popup` part reproduces
+`div.popUpFilter` (shadow, 100px width, background, border and
+padding) and anchors below the trigger at the column edge; the
+`arrow-outer` and `arrow-inner` parts carry the legacy arrow
+triangles. The projected container keeps the
 `popUpFilter` class from the bridge (#921) and renders inside the popup
 box without a second box. The slotted trigger and the `trigger`
 fallback button carry no button chrome, reproducing the legacy icon
