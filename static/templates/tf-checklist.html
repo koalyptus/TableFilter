@@ -12,7 +12,8 @@
     <code>&lt;tf-checklist&gt;</code> custom element, the rows counter
     through <code>&lt;tf-rows-counter&gt;</code>, the status bar through
     <code>&lt;tf-status&gt;</code>, the help trigger through
-    <code>&lt;tf-help&gt;</code>, and the no-results message through
+    <code>&lt;tf-help&gt;</code>, the activity indicator through
+    <code>&lt;tf-loader&gt;</code>, and the no-results message through
     <code>&lt;tf-no-results&gt;</code>.
 </p>
 
@@ -27,6 +28,7 @@
 <script type="module" src="../src/components/tf-clear-button.js"></script>
 <script type="module" src="../src/components/tf-checklist.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
+<script type="module" src="../src/components/tf-loader.js"></script>
 <script type="module" src="../src/components/tf-no-results.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script type="module" src="../src/components/tf-status.js"></script>
@@ -39,6 +41,7 @@
         rows_counter: true,
         btn_reset: true,
         status_bar: true,
+        loader: true,
         no_results_message: true,
         help_instructions: {
             label: 'Help'
@@ -49,6 +52,7 @@
         customElements.whenDefined('tf-clear-button'),
         customElements.whenDefined('tf-checklist'),
         customElements.whenDefined('tf-help'),
+        customElements.whenDefined('tf-loader'),
         customElements.whenDefined('tf-no-results'),
         customElements.whenDefined('tf-rows-counter'),
         customElements.whenDefined('tf-status')

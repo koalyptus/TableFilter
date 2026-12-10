@@ -305,6 +305,164 @@ test('exposes ::part() styling hooks for theming', async ({ page }) => {
     expect(result.slot).toBe('rgb(9, 8, 7)');
 });
 
+// The shipped stylesheet styles the loader host and message part (#1102):
+// the bridged host reproduces the legacy `.loader` box and the message
+// part inherits its colour, weight and text shadow with no box of its own.
+test('shipped stylesheet styles the loader host and message part',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+            const roundRect = (node) => {
+                const rect = node.getBoundingClientRect();
+                return {
+                    x: Math.round(rect.x),
+                    y: Math.round(rect.y),
+                    width: Math.round(rect.width),
+                    height: Math.round(rect.height)
+                };
+            };
+
+            const HOST_PROPS = ['display', 'position', 'zIndex', 'width',
+                'height', 'marginTop', 'marginRight', 'marginBottom',
+                'marginLeft', 'paddingTop', 'paddingRight', 'paddingBottom',
+                'paddingLeft', 'fontWeight', 'backgroundColor',
+                'borderTopWidth', 'borderTopColor', 'borderRadius', 'color',
+                'textShadow'];
+            const MESSAGE_PROPS = ['display', 'fontWeight', 'color',
+                'textShadow', 'marginTop', 'paddingTop', 'backgroundColor'];
+
+            const wrapper = document.createElement('div');
+            wrapper.style.position = 'relative';
+            wrapper.style.width = '600px';
+            wrapper.style.height = '200px';
+            document.body.appendChild(wrapper);
+
+            const legacy = document.createElement('div');
+            legacy.className = 'loader';
+            legacy.textContent = 'Loading...';
+            wrapper.appendChild(legacy);
+
+            const bridged = document.createElement('tf-loader');
+            bridged.className = 'loader';
+            bridged.setText('Loading...');
+            wrapper.appendChild(bridged);
+
+            const sr = bridged.shadowRoot;
+            const message = sr.querySelector('[part="message"]');
+            const range = document.createRange();
+            range.selectNodeContents(legacy);
+
+            const snapshot = {
+                host: style(bridged, HOST_PROPS),
+                legacyHost: style(legacy, HOST_PROPS),
+                hostRect: roundRect(bridged),
+                legacyRect: roundRect(legacy),
+                message: style(message, MESSAGE_PROPS),
+                messageRect: roundRect(message),
+                legacyTextRect: roundRect(range),
+                slotDisplay:
+                    getComputedStyle(sr.querySelector('[part="message-slot"]'))
+                        .display
+            };
+            wrapper.remove();
+            return snapshot;
+        }, COMPONENT);
+
+        expect(result.host).toEqual(result.legacyHost);
+        expect(result.hostRect).toEqual(result.legacyRect);
+        expect(result.messageRect).toEqual(result.legacyTextRect);
+        expect(result.message.fontWeight)
+            .toBe(result.legacyHost.fontWeight);
+        expect(result.message.color).toBe(result.legacyHost.color);
+        expect(result.message.textShadow).toBe(result.legacyHost.textShadow);
+        expect(result.message.display).toBe('inline');
+        expect(result.message.marginTop).toBe('0px');
+        expect(result.message.paddingTop).toBe('0px');
+        expect(result.message.backgroundColor).toBe('rgba(0, 0, 0, 0)');
+        expect(result.slotDisplay).toBe('contents');
+    });
+
+// The shipped themes style the loader host and message part (#1102): the
+// theme `.loader` rules reach the host and the part inherits the host
+// colour, weight and text shadow.
+test('shipped themes style the loader host and message part',
+    async ({ page }) => {
+        const themes = ['default', 'mytheme', 'skyblue', 'transparent'];
+
+        for (const theme of themes) {
+            await page.goto(FIXTURE);
+            await page.addStyleTag({
+                url: '/dist/tablefilter/style/tablefilter.css'
+            });
+            await page.addStyleTag({
+                url: `/dist/tablefilter/style/themes/${theme}/${theme}.css`
+            });
+
+            const result = await page.evaluate(async (component) => {
+                await import(component);
+
+                const style = (node, props) => {
+                    const computed = getComputedStyle(node);
+                    return props.reduce((out, prop) => {
+                        out[prop] = computed[prop];
+                        return out;
+                    }, {});
+                };
+                const HOST_PROPS = ['display', 'position', 'zIndex',
+                    'fontWeight', 'backgroundColor', 'borderTopWidth',
+                    'borderTopColor', 'borderRadius', 'color',
+                    'textShadow'];
+                const MESSAGE_PROPS = ['display', 'fontWeight', 'color',
+                    'textShadow'];
+
+                const wrapper = document.createElement('div');
+                wrapper.style.position = 'relative';
+                document.body.appendChild(wrapper);
+
+                const legacy = document.createElement('div');
+                legacy.className = 'loader';
+                legacy.textContent = 'Loading...';
+                wrapper.appendChild(legacy);
+
+                const bridged = document.createElement('tf-loader');
+                bridged.className = 'loader';
+                bridged.setText('Loading...');
+                wrapper.appendChild(bridged);
+
+                const message = bridged.shadowRoot
+                    .querySelector('[part="message"]');
+                const snapshot = {
+                    host: style(bridged, HOST_PROPS),
+                    legacyHost: style(legacy, HOST_PROPS),
+                    message: style(message, MESSAGE_PROPS)
+                };
+                wrapper.remove();
+                return snapshot;
+            }, COMPONENT);
+
+            expect(result.host, theme).toEqual(result.legacyHost);
+            expect(result.message.display, theme).toBe('inline');
+            expect(result.message.fontWeight, theme)
+                .toBe(result.host.fontWeight);
+            expect(result.message.color, theme).toBe(result.host.color);
+            expect(result.message.textShadow, theme)
+                .toBe(result.host.textShadow);
+        }
+    });
+
 // The host is the live region; the shadow parts carry no ARIA
 // attributes.
 test('connects as a polite ARIA status live region', async ({ page }) => {
