@@ -48,6 +48,14 @@ input.flt
 input.reset
     background              transparent url(images/btn_eraser.gif) center center no-repeat !important
 
+tf-clear-button:not([text])::part(button)
+    background-image        url(images/btn_eraser.gif)
+    background-position     center center
+    background-repeat       no-repeat
+
+    &:hover
+        background-color    var(--tf-border-light, #F4F4F4)
+
 .helpBtn
     &:hover
         background-color    transparent

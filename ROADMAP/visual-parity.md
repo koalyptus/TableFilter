@@ -42,6 +42,13 @@ apply.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 
+`<tf-clear-button>` carries rules in `static/style/reset-button.styl`
+(#1079) for the `button` part, reproducing `input.reset` without text and
+`a.reset` with it. The bridge routes the clear button through the element
+whenever it is registered and no `btn_reset.html` is configured, and passes
+an empty `text` when icons are off so the part keeps the text look;
+#1048 supplies the default label for that state.
+
 The `<tf-pager>` parts reproduce both paging looks. With `enable_icons`
 on (the default) the shipped stylesheet paints the theme GIF backgrounds
 on the button parts; with `enable_icons: false` the bridge sets the
@@ -97,7 +104,10 @@ component issue closes.
 5. Themes: `default`, `mytheme`, `skyblue`, `transparent`.
 6. Bridge-state coupling, e.g. `<tf-pager>` requires `enable_icons: false`
    (`src/modules/paging.js:383-385`), which also moves the clear button onto
-   the element path and drops the theme-painted eraser (#1048).
+   the element path and drops the theme-painted eraser (#1048). The clear
+   button routes through the element when it is registered and no custom
+   `btn_reset.html` is configured; icons-off passes an empty `text` so the
+   part keeps the text look, and #1048 supplies the default label.
 7. Evidence lines for the release gate (§6).
 
 ## 5. Release gate

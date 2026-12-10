@@ -53,6 +53,13 @@ export class ClearButton extends Feature {
                 '" ' + 'title="' + this.tooltip + '" />'));
 
         /**
+         * Whether the clear button HTML is configured by the consumer
+         * @type {Boolean}
+         * @private
+         */
+        this.customHtml = Boolean(f.html);
+
+        /**
          * Default position in toolbar ('left'|'center'|'right')
          * @type {String}
          */
@@ -113,7 +120,7 @@ export class ClearButton extends Feature {
         // initCE/initLegacy are split so the legacy path is a clean
         // deletion boundary when #965 lands.
         if (typeof customElements !== 'undefined' &&
-            customElements.get('tf-clear-button') && !this.html) {
+            customElements.get('tf-clear-button') && !this.customHtml) {
             this.initCE(targetEl);
         } else {
             this.initLegacy(targetEl);
@@ -135,6 +142,10 @@ export class ClearButton extends Feature {
         cont.className = this.cssClass;
         if (this.text) {
             cont.setAttribute('text', this.text);
+        } else if (!this.tf.enableIcons) {
+            // Icons off without a label keeps the text look; #1048
+            // supplies the default label.
+            cont.setAttribute('text', '');
         }
         if (this.tooltip) {
             cont.setAttribute('accessible-label', this.tooltip);

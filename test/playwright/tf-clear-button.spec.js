@@ -159,3 +159,63 @@ test('tolerates a shadow root without the button part', async ({ page }) => {
 
     expect(error).toBeNull();
 });
+
+// The shipped stylesheet reaches the clear-button part (#1079): the
+// no-text part reproduces `input.reset` and the text part reproduces
+// `a.reset`, with no consumer CSS beyond the shipped stylesheet.
+test('shipped stylesheet styles the clear-button part in both modes',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+
+            const legacyIcon = document.createElement('input');
+            legacyIcon.className = 'reset';
+            document.body.appendChild(legacyIcon);
+
+            const legacyText = document.createElement('a');
+            legacyText.className = 'reset';
+            legacyText.textContent = 'Clear';
+            document.body.appendChild(legacyText);
+
+            const icon = document.createElement('tf-clear-button');
+            icon.className = 'reset';
+            document.body.appendChild(icon);
+
+            const text = document.createElement('tf-clear-button');
+            text.className = 'reset';
+            text.setAttribute('text', 'Clear');
+            document.body.appendChild(text);
+
+            const style = (node, props) => {
+                const computed = getComputedStyle(node);
+                return props.reduce((out, prop) => {
+                    out[prop] = computed[prop];
+                    return out;
+                }, {});
+            };
+
+            const ICON_PROPS = ['display', 'width', 'height', 'borderTopWidth',
+                'padding', 'backgroundImage', 'verticalAlign'];
+            const TEXT_PROPS = ['fontWeight', 'lineHeight', 'padding',
+                'borderTopWidth', 'backgroundColor', 'color', 'fontFamily',
+                'fontSize'];
+
+            const iconButton = icon.shadowRoot.querySelector('button');
+            const textButton = text.shadowRoot.querySelector('button');
+
+            return {
+                icon: style(iconButton, ICON_PROPS),
+                legacyIcon: style(legacyIcon, ICON_PROPS),
+                text: style(textButton, TEXT_PROPS),
+                legacyText: style(legacyText, TEXT_PROPS)
+            };
+        }, COMPONENT);
+
+        expect(result.icon).toEqual(result.legacyIcon);
+        expect(result.text).toEqual(result.legacyText);
+    });

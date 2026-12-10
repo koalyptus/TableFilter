@@ -69,6 +69,14 @@ tf-help::part(trigger):hover
 input.reset
     background                  transparent url(images/icn_clear_filters.png) center center no-repeat !important
 
+tf-clear-button:not([text])::part(button)
+    background-image            url(images/icn_clear_filters.png)
+    background-position         center center
+    background-repeat           no-repeat
+
+    &:hover
+        background-color    var(--tf-border-light, #F4F4F4)
+
 .nextPage
     background                  transparent url(images/btn_next_page.gif) center center no-repeat !important
     border                      1px solid transparent !important
