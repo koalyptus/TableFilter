@@ -35,6 +35,7 @@
      the page imports them from source; `type="module"` is deferred, so
      init waits for the registration. Both go away once the bundle
      registers the elements. -->
+<script type="module" src="../src/components/tf-clear-button.js"></script>
 <script type="module" src="../src/components/tf-popup-filter.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
@@ -68,6 +69,7 @@
     };
 
     Promise.all([
+        customElements.whenDefined('tf-clear-button'),
         customElements.whenDefined('tf-popup-filter'),
         customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-sort-header'),

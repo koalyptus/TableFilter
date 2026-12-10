@@ -33,6 +33,7 @@
 <!-- @import partials/table-with-grouped-headers.html -->
 
 <!-- @import partials/tablefilter-script.html -->
+<script type="module" src="../src/components/tf-clear-button.js"></script>
 <script data-config>
 var tfConfig = {
     base_path: '../dist/tablefilter/',
@@ -69,7 +70,9 @@ var tfConfig = {
 };
 
 var tf = new TableFilter('grouped-headers', tfConfig, 3);
-tf.init();
+customElements.whenDefined('tf-clear-button').then(function () {
+    tf.init();
+});
 
 </script>
 
