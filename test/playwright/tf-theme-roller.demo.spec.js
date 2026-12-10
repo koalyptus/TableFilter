@@ -86,8 +86,6 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 loaderText: q('tf-loader').shadowRoot
                     .querySelector('[part="message"]').textContent,
                 loaderDisplay: getComputedStyle(q('tf-loader')).display,
-                loaderInTarget: Boolean(
-                    q('tf-loader').closest('#tf-loader-target')),
                 pagerTotalPages: q('tf-pager')
                     .getAttribute('total-pages'),
                 visibleRows: rows,
@@ -107,7 +105,6 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.clearText).toBe('Clear');
         expect(state.loaderText).toBe('Loading rows...');
         expect(state.loaderDisplay).toBe('none');
-        expect(state.loaderInTarget).toBe(true);
         expect(state.pagerTotalPages).toBe('2');
         expect(state.visibleRows).toBe(10);
         expect(state.themeHref).toContain('default/default.css');
@@ -138,10 +135,10 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         }, null, { timeout: 8000 });
 
         // Paging puts the status message in the toolbar slot and
-        // shows the loader above the table: the status host stays
+        // shows the loader over the table: the status host stays
         // inside the toolbar while the message is up, and the loader
-        // is displayed in its target container. Both clear ~250ms
-        // after the operation.
+        // box sits inside the table box. Both clear ~250ms after the
+        // operation.
         await page.evaluate(() => {
             document.querySelector('tf-pager').shadowRoot
                 .querySelector('[part="next"]').click();
@@ -153,11 +150,15 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
             const h = host.getBoundingClientRect();
             const i = host.closest('.inf').getBoundingClientRect();
             const loader = document.querySelector('tf-loader');
+            const l = loader.getBoundingClientRect();
+            const t = document.querySelector('#books')
+                .getBoundingClientRect();
             return msg.textContent.length > 0 &&
                 h.top >= i.top && h.bottom <= i.bottom &&
                 h.left >= i.left && h.right <= i.right &&
                 getComputedStyle(loader).display !== 'none' &&
-                Boolean(loader.closest('#tf-loader-target'));
+                l.left >= t.left && l.right <= t.right &&
+                l.top >= t.top && l.bottom <= t.bottom;
         }, null, { timeout: 8000, polling: 10 });
 
         // The theme select swaps the theme stylesheet href and the

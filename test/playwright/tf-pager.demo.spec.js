@@ -131,9 +131,16 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
 
         const loader = document.querySelector('tf-loader');
         let loaderShown = getComputedStyle(loader).display !== 'none';
+        let loaderOverTable = false;
         const loaderObserver = new MutationObserver(() => {
             if (getComputedStyle(loader).display !== 'none') {
                 loaderShown = true;
+                const l = loader.getBoundingClientRect();
+                const t = document.querySelector('#demo')
+                    .getBoundingClientRect();
+                loaderOverTable = l.left >= t.left &&
+                    l.right <= t.right &&
+                    l.top >= t.top && l.bottom <= t.bottom;
             }
         });
         loaderObserver.observe(loader, {
@@ -206,6 +213,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             legacyResultsLeftovers,
             legacyLeftovers,
             loaderShown,
+            loaderOverTable,
             pagerStyles,
             pagerIcon,
             resultsStyles
@@ -258,6 +266,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         selectVerticalAlign: 'middle'
     });
     expect(result.loaderShown).toBe(true);
+    expect(result.loaderOverTable).toBe(true);
     expect(loaderAtRest).toEqual({
         tag: 'TF-LOADER',
         className: 'loader',
