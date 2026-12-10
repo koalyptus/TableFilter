@@ -10,7 +10,7 @@ const COMPONENT = '/src/components/tf-popup-filter.js';
 
 const PARTS = [
     'trigger-slot', 'trigger', 'trigger-text',
-    'popup', 'content-slot'
+    'popup', 'arrow-outer', 'arrow-inner', 'content-slot'
 ];
 
 test('registers an open shadow root exposing the popup parts',
@@ -1087,10 +1087,10 @@ test('shipped stylesheet styles the popup and trigger parts',
                 'boxShadow', 'paddingTop', 'paddingRight', 'paddingBottom',
                 'paddingLeft', 'fontFamily', 'fontSize', 'color',
                 'lineHeight'];
-            const PSEUDO_PROPS = ['content', 'position', 'bottom', 'left',
+            const ARROW_PROPS = ['position', 'bottom', 'left',
                 'width', 'height', 'borderBottomWidth',
                 'borderBottomColor', 'borderLeftWidth', 'marginLeft',
-                'borderTopColor'];
+                'borderTopColor', 'pointerEvents'];
             const TRIGGER_PROPS = ['backgroundColor', 'borderTopWidth',
                 'paddingTop', 'paddingLeft', 'marginTop', 'marginLeft',
                 'appearance', 'cursor', 'fontFamily', 'fontSize', 'color'];
@@ -1151,13 +1151,21 @@ test('shipped stylesheet styles the popup and trigger parts',
             const container = bridged.querySelector('.popUpFilter');
             const fallbackTrigger = fallback.shadowRoot
                 .querySelector('[part="trigger"]');
+            const arrowOuter = sr.querySelector('[part="arrow-outer"]');
+            const arrowInner = sr.querySelector('[part="arrow-inner"]');
             const snapshot = {
                 popup: style(popup, POPUP_PROPS),
                 legacyBox: style(legacyBox, POPUP_PROPS),
-                popupAfter: style(popup, PSEUDO_PROPS, '::after'),
-                legacyAfter: style(legacyBox, PSEUDO_PROPS, '::after'),
-                popupBefore: style(popup, PSEUDO_PROPS, '::before'),
-                legacyBefore: style(legacyBox, PSEUDO_PROPS, '::before'),
+                arrowInner: style(arrowInner, ARROW_PROPS),
+                legacyAfter: style(legacyBox, ARROW_PROPS, '::after'),
+                arrowOuter: style(arrowOuter, ARROW_PROPS),
+                legacyBefore: style(legacyBox, ARROW_PROPS, '::before'),
+                arrowStructure: {
+                    outerInPopup: arrowOuter.parentNode === popup,
+                    innerInPopup: arrowInner.parentNode === popup,
+                    outerHidden: arrowOuter.hasAttribute('aria-hidden'),
+                    innerHidden: arrowInner.hasAttribute('aria-hidden')
+                },
                 popupRect: rect(popup),
                 legacyRect: rect(legacyBox),
                 container: style(container, CONTAINER_PROPS),
@@ -1177,7 +1185,7 @@ test('shipped stylesheet styles the popup and trigger parts',
                 slottedFallbackDisplay:
                     getComputedStyle(sr.querySelector(
                         '[part="trigger"]')).display,
-                closedPopupDisplay: getComputedStyle(popup).display,
+                openPopupDisplay: getComputedStyle(popup).display,
                 hostPosition: getComputedStyle(bridged).position,
                 customHostPosition: getComputedStyle(customHost).position,
                 contentSlotDisplay: getComputedStyle(
@@ -1190,8 +1198,14 @@ test('shipped stylesheet styles the popup and trigger parts',
         }, COMPONENT);
 
         expect(result.popup).toEqual(result.legacyBox);
-        expect(result.popupAfter).toEqual(result.legacyAfter);
-        expect(result.popupBefore).toEqual(result.legacyBefore);
+        expect(result.arrowInner).toEqual(result.legacyAfter);
+        expect(result.arrowOuter).toEqual(result.legacyBefore);
+        expect(result.arrowStructure).toEqual({
+            outerInPopup: true,
+            innerInPopup: true,
+            outerHidden: true,
+            innerHidden: true
+        });
         expect(result.popupRect).toEqual(result.legacyRect);
         expect(result.container).toEqual({
             position: 'static',
@@ -1226,7 +1240,7 @@ test('shipped stylesheet styles the popup and trigger parts',
             fontWeight: '400'
         });
         expect(result.slottedFallbackDisplay).toBe('none');
-        expect(result.closedPopupDisplay).toBe('block');
+        expect(result.openPopupDisplay).toBe('block');
         expect(result.reclosedPopupDisplay).toBe('none');
         expect(result.hostPosition).toBe('relative');
         expect(result.customHostPosition).toBe('relative');
@@ -1235,7 +1249,7 @@ test('shipped stylesheet styles the popup and trigger parts',
 
 // The shipped themes keep the popup on the legacy .popUpFilter look
 // (#1120): each theme stylesheet loads over the main stylesheet, and
-// the popup part, its arrow pseudos and the neutralised projected
+// the popup part, its arrow parts and the neutralised projected
 // container keep the legacy computed styles.
 test('shipped themes keep the popup on the legacy look',
     async ({ page }) => {
@@ -1264,7 +1278,7 @@ test('shipped themes keep the popup on the legacy look',
                 const POPUP_PROPS = ['width', 'backgroundColor',
                     'borderTopWidth', 'borderTopColor', 'boxShadow',
                     'paddingTop', 'fontFamily', 'fontSize', 'color'];
-                const PSEUDO_PROPS = ['borderBottomWidth',
+                const ARROW_PROPS = ['borderBottomWidth',
                     'borderBottomColor', 'borderLeftWidth', 'marginLeft'];
                 const SELECT = '<select class="flt" ' +
                     'aria-label="City filter"><option>Sydney</option>' +
@@ -1297,13 +1311,18 @@ test('shipped themes keep the popup on the legacy look',
                 const popup = bridged.shadowRoot
                     .querySelector('[part="popup"]');
                 const container = bridged.querySelector('.popUpFilter');
+                const sr = bridged.shadowRoot;
                 const snapshot = {
                     popup: style(popup, POPUP_PROPS),
                     legacyBox: style(legacyBox, POPUP_PROPS),
-                    popupAfter: style(popup, PSEUDO_PROPS, '::after'),
-                    legacyAfter: style(legacyBox, PSEUDO_PROPS, '::after'),
-                    popupBefore: style(popup, PSEUDO_PROPS, '::before'),
-                    legacyBefore: style(legacyBox, PSEUDO_PROPS, '::before'),
+                    arrowInner: style(
+                        sr.querySelector('[part="arrow-inner"]'),
+                        ARROW_PROPS),
+                    legacyAfter: style(legacyBox, ARROW_PROPS, '::after'),
+                    arrowOuter: style(
+                        sr.querySelector('[part="arrow-outer"]'),
+                        ARROW_PROPS),
+                    legacyBefore: style(legacyBox, ARROW_PROPS, '::before'),
                     containerPosition:
                         getComputedStyle(container).position,
                     containerBackground:
@@ -1318,8 +1337,8 @@ test('shipped themes keep the popup on the legacy look',
             }, COMPONENT);
 
             expect(result.popup, theme).toEqual(result.legacyBox);
-            expect(result.popupAfter, theme).toEqual(result.legacyAfter);
-            expect(result.popupBefore, theme)
+            expect(result.arrowInner, theme).toEqual(result.legacyAfter);
+            expect(result.arrowOuter, theme)
                 .toEqual(result.legacyBefore);
             expect(result.containerPosition, theme).toBe('static');
             expect(result.containerBackground, theme)
