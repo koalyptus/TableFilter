@@ -34,6 +34,7 @@
         <option value="transparent">transparent</option>
     </select>
 </div>
+<div id="tf-loader-target" style="clear: both;"></div>
 <!-- @import partials/books.html -->
 
 <!-- @import partials/tablefilter-vite-script.html -->
@@ -70,7 +71,8 @@ var filtersConfig = {
         text: 'Clear'
     },
     loader: {
-        text: 'Loading rows...'
+        text: 'Loading rows...',
+        target_id: 'tf-loader-target'
     },
     status_bar: true,
     help_instructions: {
