@@ -86,6 +86,28 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 loaderText: q('tf-loader').shadowRoot
                     .querySelector('[part="message"]').textContent,
                 loaderDisplay: getComputedStyle(q('tf-loader')).display,
+                // Visual parity (#1102): the shipped stylesheet paints
+                // the bridged host and the message part inherits its
+                // colour, weight and text shadow.
+                loaderClass: q('tf-loader').className,
+                loaderPosition: getComputedStyle(q('tf-loader')).position,
+                loaderWeight: getComputedStyle(q('tf-loader')).fontWeight,
+                loaderBackground:
+                    getComputedStyle(q('tf-loader')).backgroundColor,
+                loaderRadius:
+                    getComputedStyle(q('tf-loader')).borderTopLeftRadius,
+                loaderColor: getComputedStyle(q('tf-loader')).color,
+                loaderShadow: getComputedStyle(q('tf-loader')).textShadow,
+                loaderMessageWeight: getComputedStyle(
+                    q('tf-loader').shadowRoot
+                        .querySelector('[part="message"]')).fontWeight,
+                loaderMessageColor: getComputedStyle(
+                    q('tf-loader').shadowRoot
+                        .querySelector('[part="message"]')).color,
+                loaderMessageShadow: getComputedStyle(
+                    q('tf-loader').shadowRoot
+                        .querySelector('[part="message"]')).textShadow,
+                loaderLegacyDivs: qa('div.loader').length,
                 pagerTotalPages: q('tf-pager')
                     .getAttribute('total-pages'),
                 visibleRows: rows,
@@ -105,6 +127,17 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.clearText).toBe('Clear');
         expect(state.loaderText).toBe('Loading rows...');
         expect(state.loaderDisplay).toBe('none');
+        expect(state.loaderClass).toBe('loader');
+        expect(state.loaderPosition).toBe('absolute');
+        expect(state.loaderWeight).toBe('600');
+        expect(state.loaderBackground).toBe('rgb(167, 167, 168)');
+        expect(state.loaderRadius).toBe('10px');
+        expect(state.loaderColor).toBe('rgb(255, 255, 255)');
+        expect(state.loaderShadow).toBe('rgb(51, 51, 51) 1px 1px 0px');
+        expect(state.loaderMessageWeight).toBe(state.loaderWeight);
+        expect(state.loaderMessageColor).toBe(state.loaderColor);
+        expect(state.loaderMessageShadow).toBe(state.loaderShadow);
+        expect(state.loaderLegacyDivs).toBe(0);
         expect(state.pagerTotalPages).toBe('2');
         expect(state.visibleRows).toBe(10);
         expect(state.themeHref).toContain('default/default.css');

@@ -82,6 +82,34 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                 tf.feature('loader').cont.nodeName,
             loaderInHost: Boolean(
                 document.querySelector('table-filter tf-loader')),
+            loaderState: (() => {
+                const host = document.querySelector(
+                    'table-filter tf-loader');
+                if (!host) {
+                    return null;
+                }
+                const message = host.shadowRoot
+                    .querySelector('[part="message"]');
+                const hostStyle = getComputedStyle(host);
+                const messageStyle = getComputedStyle(message);
+                // Visual parity (#1102): the shipped stylesheet paints
+                // the bridged host and the message part inherits its
+                // colour, weight and text shadow.
+                return {
+                    className: host.className,
+                    position: hostStyle.position,
+                    fontWeight: hostStyle.fontWeight,
+                    backgroundColor: hostStyle.backgroundColor,
+                    borderRadius: hostStyle.borderTopLeftRadius,
+                    color: hostStyle.color,
+                    textShadow: hostStyle.textShadow,
+                    messageWeight: messageStyle.fontWeight,
+                    messageColor: messageStyle.color,
+                    messageShadow: messageStyle.textShadow,
+                    legacyDivs:
+                        document.querySelectorAll('div.loader').length
+                };
+            })(),
             noResultsTag: host && host.nodeName,
             noResultsInHost: Boolean(
                 document.querySelector('table-filter tf-no-results')),
@@ -152,6 +180,19 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     expect(result.isoTag).toBe('SELECT');
     expect(result.loaderTag).toBe('TF-LOADER');
     expect(result.loaderInHost).toBe(true);
+    expect(result.loaderState).toEqual({
+        className: 'loader',
+        position: 'absolute',
+        fontWeight: '600',
+        backgroundColor: 'rgb(167, 167, 168)',
+        borderRadius: '10px',
+        color: 'rgb(255, 255, 255)',
+        textShadow: 'rgb(51, 51, 51) 1px 1px 0px',
+        messageWeight: '600',
+        messageColor: 'rgb(255, 255, 255)',
+        messageShadow: 'rgb(51, 51, 51) 1px 1px 0px',
+        legacyDivs: 0
+    });
     expect(result.noResultsTag).toBe('TF-NO-RESULTS');
     expect(result.noResultsInHost).toBe(true);
     expect(result.noResultsText).toContain('No results');
