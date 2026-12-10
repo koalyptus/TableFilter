@@ -51,6 +51,27 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     });
     expect(helpLabel).toBe('Help');
 
+    // The no-results message routes through the element as well
+    // (#1111): the host carries the legacy class and the default
+    // content through the slot, with no legacy div beside it.
+    await expect(page.locator('tf-no-results')).toHaveCount(1);
+    const noResults = await page.evaluate(() => {
+        const host = document.querySelector('tf-no-results');
+        return {
+            className: host.className,
+            hasContent: host.hasAttribute('has-content'),
+            text: host.textContent.trim(),
+            legacyDivs:
+                document.querySelectorAll('div.no-results').length
+        };
+    });
+    expect(noResults).toEqual({
+        className: 'no-results',
+        hasContent: true,
+        text: 'No results',
+        legacyDivs: 0
+    });
+
     // Loader mounts hidden (init calls show(NONE) after closeDelay) and
     // carries the configured text in the element's message part.
     await page.waitForFunction(() => {

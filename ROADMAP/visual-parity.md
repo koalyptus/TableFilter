@@ -44,6 +44,13 @@ stylesheet, reproducing the legacy span layout inside `.status`.
 The `.status` host rules, including the `.grd_inf .status` overrides
 and any theme `.status` rules, apply to the element; the theme
 stylesheets carry no `tf-status` rules of their own.
+`<tf-no-results>` carries rules in `static/style/noresults.styl` (#1111)
+for the `message-slot` and `message` parts. Projected content renders
+through `message-slot` inside the `.no-results` host box from the bridge
+class (#919); the `message` part carries the same box for the plain-text
+fallback and hides while the host has the `has-content` attribute. The
+grid-layout `.grd_Cont .no-results` transparent override reaches the host
+and the `message` part.
 The shadow internals of the other
 components remain unreachable from the shipped stylesheet.
 

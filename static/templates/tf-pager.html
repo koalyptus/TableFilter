@@ -14,8 +14,9 @@
     indicator is a <code>&lt;tf-loader&gt;</code> with a configured
     <code>text</code>. The rows counter is rendered through
     <code>&lt;tf-rows-counter&gt;</code>, the status bar through
-    <code>&lt;tf-status&gt;</code>, and the help trigger through
-    <code>&lt;tf-help&gt;</code>.
+    <code>&lt;tf-status&gt;</code>, the help trigger through
+    <code>&lt;tf-help&gt;</code>, and the no-results message through
+    <code>&lt;tf-no-results&gt;</code>.
 </p>
 
 <!-- @import partials/pre.html -->
@@ -31,6 +32,7 @@
 <script type="module" src="../src/components/tf-clear-button.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-loader.js"></script>
+<script type="module" src="../src/components/tf-no-results.js"></script>
 <script type="module" src="../src/components/tf-pager.js"></script>
 <script type="module" src="../src/components/tf-results-per-page.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
@@ -51,6 +53,7 @@
             text: 'Loading rows...'
         },
         status_bar: true,
+        no_results_message: true,
         help_instructions: {
             label: 'Help'
         },
@@ -66,6 +69,7 @@
         customElements.whenDefined('tf-pager'),
         customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-loader'),
+        customElements.whenDefined('tf-no-results'),
         customElements.whenDefined('tf-results-per-page'),
         customElements.whenDefined('tf-rows-counter'),
         customElements.whenDefined('tf-sort-header'),
