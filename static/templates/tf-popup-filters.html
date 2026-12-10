@@ -17,8 +17,9 @@
     rendered through <code>&lt;tf-checklist&gt;</code> inside the popup.
     The rows counter is rendered through
     <code>&lt;tf-rows-counter&gt;</code>, the status bar through
-    <code>&lt;tf-status&gt;</code>, and the help trigger through
-    <code>&lt;tf-help&gt;</code>.
+    <code>&lt;tf-status&gt;</code>, the help trigger through
+    <code>&lt;tf-help&gt;</code>, and the no-results message through
+    <code>&lt;tf-no-results&gt;</code>.
 </p>
 <p>
     The configuration matches the legacy pop-up filters demo:
@@ -37,6 +38,7 @@
      registers the elements. -->
 <script type="module" src="../src/components/tf-popup-filter.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
+<script type="module" src="../src/components/tf-no-results.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
 <script type="module" src="../src/components/tf-checklist.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
@@ -55,6 +57,7 @@
         rows_counter: true,
         btn_reset: true,
         status_bar: true,
+        no_results_message: true,
         help_instructions: {
             label: 'Help'
         },
@@ -70,6 +73,7 @@
     Promise.all([
         customElements.whenDefined('tf-popup-filter'),
         customElements.whenDefined('tf-help'),
+        customElements.whenDefined('tf-no-results'),
         customElements.whenDefined('tf-sort-header'),
         customElements.whenDefined('tf-checklist'),
         customElements.whenDefined('tf-rows-counter'),
