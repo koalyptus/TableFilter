@@ -221,6 +221,9 @@ test('whitespace-only and comment-only children keep the text fallback',
 
 test('slotchange toggles the message part', async ({ page }) => {
     await page.goto(FIXTURE);
+    await page.addStyleTag({
+        url: '/dist/tablefilter/style/tablefilter.css'
+    });
 
     const result = await page.evaluate(async (component) => {
         await import(component);
@@ -229,8 +232,10 @@ test('slotchange toggles the message part', async ({ page }) => {
         document.body.appendChild(el);
 
         const message = el.shadowRoot.querySelector('[part=message]');
+        const display = () => getComputedStyle(message).display;
         const initiallyHidden = message.hidden;
         const initiallyHasContent = el.hasAttribute('has-content');
+        const initiallyDisplay = display();
 
         const strong = document.createElement('strong');
         strong.textContent = 'No match';
@@ -238,28 +243,36 @@ test('slotchange toggles the message part', async ({ page }) => {
         await new Promise((resolve) => setTimeout(resolve, 0));
         const hiddenWithContent = message.hidden;
         const hasContentWithContent = el.hasAttribute('has-content');
+        const displayWithContent = display();
 
         strong.remove();
         await new Promise((resolve) => setTimeout(resolve, 0));
         const hiddenAfterRemoval = message.hidden;
         const hasContentAfterRemoval = el.hasAttribute('has-content');
+        const displayAfterRemoval = display();
 
         return {
             initiallyHidden,
             initiallyHasContent,
+            initiallyDisplay,
             hiddenWithContent,
             hasContentWithContent,
+            displayWithContent,
             hiddenAfterRemoval,
-            hasContentAfterRemoval
+            hasContentAfterRemoval,
+            displayAfterRemoval
         };
     }, COMPONENT);
 
     expect(result.initiallyHidden).toBe(false);
     expect(result.initiallyHasContent).toBe(false);
+    expect(result.initiallyDisplay).toBe('block');
     expect(result.hiddenWithContent).toBe(true);
     expect(result.hasContentWithContent).toBe(true);
+    expect(result.displayWithContent).toBe('none');
     expect(result.hiddenAfterRemoval).toBe(false);
     expect(result.hasContentAfterRemoval).toBe(false);
+    expect(result.displayAfterRemoval).toBe('block');
 });
 
 test('setText() sets and clears the rendered message', async ({ page }) => {

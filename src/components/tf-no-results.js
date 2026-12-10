@@ -7,6 +7,13 @@
  * the `text` attribute is the plain-text fallback rendered as text into
  * `message`, which hides while slotted content is present.
  *
+ * Attributes:
+ * - `text` — plain-text fallback rendered as text into the `message`
+ *   part; it hides while slotted content is present.
+ * - `has-content` — present on the host while the default slot
+ *   carries an element or a non-whitespace text node. The shipped
+ *   stylesheet hides `message` while it is present.
+ *
  * `connectedCallback()` applies the shared live-region contract to the host.
  * The bridge sanitises configured markup with `sanitizeHtml()` before
  * projecting it (P7, ROADMAP/content-projection-parity.md). The configurable
@@ -85,9 +92,12 @@ export class TfNoResultsElement extends HTMLElement {
     }
 
     /**
-     * Hide the message part and set `has-content` on the host while the
-     * default slot carries an element or a non-whitespace text node.
-     * Remove `has-content` when the slot carries no such node.
+     * Hide the message part while the default slot carries an element
+     * or a non-whitespace text node, and show it otherwise. `hidden`
+     * on the part hides it without the shipped stylesheet. The
+     * shipped `display: block` on the part overrides the `[hidden]`
+     * display, so the stylesheet path hides it through the
+     * `has-content` attribute on the host.
      */
     _syncLayout() {
         if (!this._messageEl) {
