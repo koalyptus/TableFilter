@@ -65,6 +65,7 @@
     };
 
     Promise.all([
+        customElements.whenDefined('tf-clear-button'),
         customElements.whenDefined('tf-pager'),
         customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-loader'),

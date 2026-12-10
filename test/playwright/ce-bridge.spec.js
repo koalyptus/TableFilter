@@ -77,9 +77,12 @@ test('clear button bridge uses tf-clear-button', async ({ page }) => {
     expect(result.removed).toBe(true);
 });
 
-test('icon markup stays on the legacy path when the element is loaded',
+test('icon clear button routes through tf-clear-button',
     async ({ page }) => {
         await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
 
         const result = await page.evaluate(async (tableHtml) => {
             await import('/src/components/tf-clear-button.js');
@@ -89,9 +92,9 @@ test('icon markup stays on the legacy path when the element is loaded',
             table.innerHTML = tableHtml;
             document.body.appendChild(table);
 
-            // Icons on (the default): this.html is <input class="reset">,
-            // the element the themes paint the eraser icon on. The element
-            // renders a bare <button>, so this must stay on the legacy path.
+            // Icons on (the default): the bridge routes the eraser through
+            // the element, and the shipped stylesheet paints it on the
+            // button part.
             const tf = new TableFilter('ce-clear-icon', {
                 base_path: '/dist/tablefilter/',
                 btn_reset: true
@@ -100,19 +103,112 @@ test('icon markup stays on the legacy path when the element is loaded',
 
             const clearButton = tf.feature('clearButton');
             const host = clearButton.container;
-            const icon = host ? host.querySelector('input.reset') : null;
+            const button = host && host.shadowRoot &&
+                host.shadowRoot.querySelector('button');
+            const style = button ? getComputedStyle(button) : null;
+            const backgroundImage = style && style.backgroundImage;
+            const width = style && style.width;
 
             clearButton.destroy();
             return {
                 registered: Boolean(customElements.get('tf-clear-button')),
                 tag: host ? host.nodeName : null,
-                hasIcon: !!icon
+                hasButton: !!button,
+                backgroundImage,
+                width
             };
         }, TABLE_HTML);
 
         expect(result.registered).toBe(true);
+        expect(result.tag).toBe('TF-CLEAR-BUTTON');
+        expect(result.hasButton).toBe(true);
+        expect(result.backgroundImage).toContain('btn_clear_filters.png');
+        expect(result.width).toBe('35px');
+    });
+
+test('icons-off clear button uses the text look on the element',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addStyleTag({
+            url: '/dist/tablefilter/style/tablefilter.css'
+        });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-clear-button.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-clear-off';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            // Icons off without a label: the bridge passes an empty text
+            // so the part keeps the text look (no eraser). #1048 supplies
+            // the default label.
+            const tf = new TableFilter('ce-clear-off', {
+                base_path: '/dist/tablefilter/',
+                enable_icons: false,
+                btn_reset: true
+            });
+            tf.init();
+
+            const clearButton = tf.feature('clearButton');
+            const host = clearButton.container;
+            const button = host && host.shadowRoot &&
+                host.shadowRoot.querySelector('button');
+            const style = button ? getComputedStyle(button) : null;
+            const padding = style && style.padding;
+            const backgroundImage = style && style.backgroundImage;
+
+            clearButton.destroy();
+            return {
+                tag: host ? host.nodeName : null,
+                text: host ? host.getAttribute('text') : null,
+                padding,
+                backgroundImage
+            };
+        }, TABLE_HTML);
+
+        expect(result.tag).toBe('TF-CLEAR-BUTTON');
+        expect(result.text).toBe('');
+        expect(result.padding).toBe('5px');
+        expect(result.backgroundImage).toBe('none');
+    });
+
+test('custom clear button html stays on the legacy path',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-clear-button.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-clear-html';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            // Consumer markup keeps the legacy path so the configured HTML
+            // is not projected through the element.
+            const tf = new TableFilter('ce-clear-html', {
+                base_path: '/dist/tablefilter/',
+                btn_reset: {
+                    html: '<input type="button" class="reset" value="Clear">'
+                }
+            });
+            tf.init();
+
+            const clearButton = tf.feature('clearButton');
+            const host = clearButton.container;
+            const custom = host ? host.querySelector('input.reset') : null;
+
+            clearButton.destroy();
+            return {
+                tag: host ? host.nodeName : null,
+                hasCustom: !!custom
+            };
+        }, TABLE_HTML);
+
         expect(result.tag).toBe('SPAN');
-        expect(result.hasIcon).toBe(true);
+        expect(result.hasCustom).toBe(true);
     });
 
 test('status bar bridge uses tf-status', async ({ page }) => {
