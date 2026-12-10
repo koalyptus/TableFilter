@@ -53,6 +53,9 @@ before opening a review.
 - [ ] No CSS class or presentational style shipped in the element
 - [ ] Styling surface is `--tf-*` custom properties + `::part()` hooks
 - [ ] `::part()` names documented in the component's docstring
+- [ ] Author `display` in a shipped `::part()` rule overrides the UA `[hidden]`
+  display: a `hidden`-toggled part also hides through a mirrored host
+  attribute, with `hidden` covering the no-stylesheet path
 - [ ] Visual parity issue created for the component (see ROADMAP/visual-parity.md)
 - [ ] Entry added to the `#1075` release-gate checklist
 - [ ] Demo page carries no presentation CSS beyond optional consumer overrides
