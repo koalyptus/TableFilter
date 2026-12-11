@@ -175,8 +175,10 @@ test('shipped stylesheet paints the toolbar container and sections',
             boxSizing: 'content-box'
         });
 
-        const anchorSelector = '.inf a.' +
-            result.anchor.className.split(/\s+/).join('.');
+        const anchorTokens = result.anchor.className.split(/\s+/)
+            .filter(Boolean);
+        const anchorSelector = '.inf a' +
+            (anchorTokens.length ? '.' + anchorTokens.join('.') : '');
         await page.locator(anchorSelector).hover();
         const hovered = await page.evaluate((sel) => {
             const style = getComputedStyle(document.querySelector(sel));

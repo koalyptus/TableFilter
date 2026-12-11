@@ -200,7 +200,7 @@ test('custom clear button html stays on the legacy path',
 
             const clearButton = tf.feature('clearButton');
             const host = clearButton.container;
-            const classes = clearButton.cssClass.split(/\s+/);
+            const classes = clearButton.cssClass.split(/\s+/).filter(Boolean);
             const custom = host ? Array.from(
                 host.querySelectorAll('input')).find((node) =>
                 classes.every((cls) => node.classList.contains(cls))) :

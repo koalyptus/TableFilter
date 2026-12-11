@@ -1,6 +1,8 @@
 // Every tf-* demo routes its clear button through <tf-clear-button>
-// (#1079). Legacy markup is a <span> holding an <input> or <a> in the
-// toolbar section; the element renders its <button> in the shadow root.
+// (#1079). Legacy clear markup is a <span> holding a
+// `javascript:void(0)` anchor or an empty-value button input; paging
+// buttons carry Next/Previous/Last/First titles. The element renders
+// its <button> in the shadow root.
 const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 
@@ -16,10 +18,23 @@ for (const demo of DEMOS) {
             await page.waitForTimeout(2500);
             const result = await page.evaluate(() => {
                 const host = document.querySelector('tf-clear-button');
+                const pagingTitles = ['Next', 'Previous', 'Last', 'First'];
+                const isLegacyClear = (node) => {
+                    if (node.nodeName === 'A') {
+                        return node.getAttribute('href') ===
+                            'javascript:void(0);';
+                    }
+                    return node.nodeName === 'INPUT' &&
+                        node.type === 'button' && node.value === '' &&
+                        !pagingTitles.includes(node.getAttribute('title'));
+                };
                 const legacyCount = () => {
-                    const scope = host ? host.parentElement : document;
-                    return scope.querySelectorAll(
-                        'span > input, span > a').length;
+                    // Host absent: the toolbar sits in the table caption.
+                    const scope = host ? host.parentElement :
+                        (document.querySelector('caption') || document);
+                    return Array.from(scope.querySelectorAll(
+                        'span > input, span > a')).filter(isLegacyClear)
+                        .length;
                 };
                 const legacy = legacyCount();
                 let legacyAfterInjection = legacy;
@@ -29,6 +44,7 @@ for (const demo of DEMOS) {
                     const injected = document.createElement('span');
                     const input = document.createElement('input');
                     input.type = 'button';
+                    input.title = 'Clear filters';
                     injected.appendChild(input);
                     host.parentElement.appendChild(injected);
                     legacyAfterInjection = legacyCount();
