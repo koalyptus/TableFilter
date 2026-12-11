@@ -102,7 +102,9 @@ stylesheet (`themes`, `enable_default_theme`) as `<link>` elements
 (#1190). Each shipped theme (`default`, `mytheme`, `skyblue`,
 `transparent`) styles the light-DOM table, filter row and toolbar
 through its legacy selectors. The `style_path`, `stylesheet` and
-`themes_path` overrides are inert (#822, tracked by #993). Per-theme
+`themes_path` options do not take effect: the loader reads them from
+the `config()` method instead of the configuration object (#822,
+tracked by #993). Per-theme
 screenshots are recorded under `ROADMAP/evidence/1190/`.
 
 `<tf-clear-button>` carries rules in `static/style/reset-button.styl`
