@@ -101,6 +101,39 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                     cellTextOverflow: cellStyle.textOverflow
                 };
             })(),
+            // Visual parity (#1188): the shipped stylesheet paints
+            // the engine-built filter row and controls inside
+            // <table-filter>.
+            filtersState: (() => {
+                const row = el.table.querySelector('.fltrow');
+                const cells = row.querySelectorAll('td');
+                const cellStyle = getComputedStyle(cells[0]);
+                const selectStyle = getComputedStyle(
+                    row.querySelector('select.flt'));
+                const inputStyle = getComputedStyle(
+                    row.querySelector('input.flt'));
+                const controlState = (style) => ({
+                    height: style.height,
+                    backgroundColor: style.backgroundColor,
+                    color: style.color,
+                    padding: style.padding,
+                    borderTopStyle: style.borderTopStyle,
+                    borderTopColor: style.borderTopColor
+                });
+                return {
+                    rowClass: row.className,
+                    rowBackground:
+                        getComputedStyle(row).backgroundColor,
+                    cellPadding: cellStyle.padding,
+                    cellBorderTop: cellStyle.borderTopColor,
+                    cellBorderBottom: cellStyle.borderBottomColor,
+                    cellBorderRight: cellStyle.borderRightColor,
+                    cellBorderRightLast: getComputedStyle(
+                        cells[cells.length - 1]).borderRightColor,
+                    select: controlState(selectStyle),
+                    input: controlState(inputStyle)
+                };
+            })(),
             hasSortExt: !!tf.extension('sort'),
             isoTag,
             loaderTag: tf.feature('loader') &&
@@ -215,6 +248,31 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         cellPadding: '8px 11.2px',
         cellBorderBottom: 'rgb(198, 198, 198)',
         cellTextOverflow: 'ellipsis'
+    });
+    expect(result.filtersState).toEqual({
+        rowClass: 'fltrow',
+        rowBackground: 'rgb(234, 234, 234)',
+        cellPadding: '3.2px',
+        cellBorderTop: 'rgb(244, 244, 244)',
+        cellBorderBottom: 'rgb(204, 204, 204)',
+        cellBorderRight: 'rgb(244, 244, 244)',
+        cellBorderRightLast: 'rgb(204, 204, 204)',
+        select: {
+            height: '35px',
+            backgroundColor: 'rgb(255, 255, 255)',
+            color: 'rgb(68, 68, 68)',
+            padding: '0px 0px 0px 3.2px',
+            borderTopStyle: 'inset',
+            borderTopColor: 'rgb(244, 244, 244)'
+        },
+        input: {
+            height: '35px',
+            backgroundColor: 'rgb(255, 255, 255)',
+            color: 'rgb(68, 68, 68)',
+            padding: '0px 0px 0px 3.2px',
+            borderTopStyle: 'inset',
+            borderTopColor: 'rgb(244, 244, 244)'
+        }
     });
     expect(result.hasSortExt).toBe(true);
     expect(result.isoTag).toBe('SELECT');
