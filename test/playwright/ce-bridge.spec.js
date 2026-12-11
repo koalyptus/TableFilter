@@ -186,29 +186,39 @@ test('custom clear button html stays on the legacy path',
             table.innerHTML = tableHtml;
             document.body.appendChild(table);
 
-            // Consumer markup keeps the legacy path so the configured HTML
-            // is not projected through the element.
+            // Custom html renders a light-DOM <input> inside a <span>
+            // container on the legacy path.
             const tf = new TableFilter('ce-clear-html', {
                 base_path: '/dist/tablefilter/',
                 btn_reset: {
-                    html: '<input type="button" class="reset" value="Clear">'
+                    css_class: 'myReset',
+                    html: '<input type="button" class="myReset" ' +
+                        'value="Clear">'
                 }
             });
             tf.init();
 
             const clearButton = tf.feature('clearButton');
             const host = clearButton.container;
-            const custom = host ? host.querySelector('input.reset') : null;
+            const classes = clearButton.cssClass.split(/\s+/);
+            const custom = host ? Array.from(
+                host.querySelectorAll('input')).find((node) =>
+                classes.every((cls) => node.classList.contains(cls))) :
+                null;
 
             clearButton.destroy();
             return {
                 tag: host ? host.nodeName : null,
-                hasCustom: !!custom
+                cssClass: clearButton.cssClass,
+                hasCustom: !!custom,
+                customValue: custom ? custom.value : null
             };
         }, TABLE_HTML);
 
         expect(result.tag).toBe('SPAN');
+        expect(result.cssClass).toBe('myReset');
         expect(result.hasCustom).toBe(true);
+        expect(result.customValue).toBe('Clear');
     });
 
 test('status bar bridge uses tf-status', async ({ page }) => {

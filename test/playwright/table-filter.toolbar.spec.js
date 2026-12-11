@@ -50,11 +50,14 @@ async function mountToolbar(page, attributes) {
                     filler: getComputedStyle(node, '::after').content
                 };
             };
-            const anchor = toolbar.cont.querySelector('a.reset');
+            const clearButton = el.tf.feature('clearButton');
+            const anchor = clearButton ? clearButton.element : null;
             const anchorStyle = anchor && getComputedStyle(anchor);
             return {
                 initialized: Boolean(el.tf && el.tf.isInitialized()),
                 hasShadow: Boolean(el.shadowRoot),
+                clearButtonCssClass: clearButton ? clearButton.cssClass :
+                    null,
                 inf: {
                     className: toolbar.cont.className,
                     clear: containerState.clear,
@@ -164,7 +167,7 @@ test('shipped stylesheet paints the toolbar container and sections',
         expect(pickSection(result.right)).toEqual(RIGHT_SECTION);
         expect(result.right.widthRatio).toBeCloseTo(0.3, 2);
         expect(result.anchor).toEqual({
-            className: 'reset',
+            className: result.clearButtonCssClass,
             textContent: 'Clear',
             color: 'rgb(51, 51, 51)',
             textDecorationLine: 'none',
@@ -172,15 +175,16 @@ test('shipped stylesheet paints the toolbar container and sections',
             boxSizing: 'content-box'
         });
 
-        await page.locator('.inf a.reset').hover();
-        const hovered = await page.evaluate(() => {
-            const style = getComputedStyle(
-                document.querySelector('.inf a.reset'));
+        const anchorSelector = '.inf a.' +
+            result.anchor.className.split(/\s+/).join('.');
+        await page.locator(anchorSelector).hover();
+        const hovered = await page.evaluate((sel) => {
+            const style = getComputedStyle(document.querySelector(sel));
             return {
                 color: style.color,
                 textDecorationLine: style.textDecorationLine
             };
-        });
+        }, anchorSelector);
         expect(hovered).toEqual({
             color: 'rgb(51, 51, 51)',
             textDecorationLine: 'underline'
