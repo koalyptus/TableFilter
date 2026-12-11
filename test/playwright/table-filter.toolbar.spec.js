@@ -42,7 +42,8 @@ async function mountToolbar(page, attributes) {
                 return {
                     className: node.className,
                     float: style.float,
-                    width: style.width,
+                    widthRatio: parseFloat(style.width) /
+                        parseFloat(containerState.width),
                     position: style.position,
                     textAlign: style.textAlign,
                     padding: style.padding,
@@ -59,7 +60,6 @@ async function mountToolbar(page, attributes) {
                     clear: containerState.clear,
                     height: containerState.height,
                     minWidth: containerState.minWidth,
-                    width: containerState.width,
                     backgroundColor: containerState.backgroundColor,
                     fontSize: containerState.fontSize,
                     margin: containerState.margin,
@@ -91,11 +91,12 @@ async function mountToolbar(page, attributes) {
 }
 
 // The sections declare position: inherit; the computed value is
-// static inside the static .inf container.
+// static inside the static .inf container. Section widths are
+// percentages of the container, whose used width follows the
+// table width.
 const LEFT_SECTION = {
     className: 'ldiv',
     float: 'left',
-    width: '120px',
     position: 'static',
     textAlign: 'left',
     padding: '0px',
@@ -104,7 +105,6 @@ const LEFT_SECTION = {
 const MIDDLE_SECTION = {
     className: 'mdiv',
     float: 'left',
-    width: '152px',
     position: 'static',
     textAlign: 'center',
     padding: '0px',
@@ -113,12 +113,23 @@ const MIDDLE_SECTION = {
 const RIGHT_SECTION = {
     className: 'rdiv',
     float: 'right',
-    width: '120px',
     position: 'static',
     textAlign: 'right',
     padding: '0px',
     filler: 'none'
 };
+
+// Picks the stylesheet-owned section fields from a section state.
+function pickSection(state) {
+    return {
+        className: state.className,
+        float: state.float,
+        position: state.position,
+        textAlign: state.textAlign,
+        padding: state.padding,
+        filler: state.filler
+    };
+}
 
 test('shipped stylesheet paints the toolbar container and sections',
     async ({ page }) => {
@@ -134,7 +145,6 @@ test('shipped stylesheet paints the toolbar container and sections',
             clear: 'both',
             height: '35px',
             minWidth: '400px',
-            width: '400px',
             backgroundColor: 'rgb(255, 255, 255)',
             fontSize: '16px',
             margin: '0px',
@@ -147,9 +157,12 @@ test('shipped stylesheet paints the toolbar container and sections',
             borderTopLeftRadius: '3px',
             borderTopRightRadius: '3px'
         });
-        expect(result.left).toEqual(LEFT_SECTION);
-        expect(result.middle).toEqual(MIDDLE_SECTION);
-        expect(result.right).toEqual(RIGHT_SECTION);
+        expect(pickSection(result.left)).toEqual(LEFT_SECTION);
+        expect(result.left.widthRatio).toBeCloseTo(0.3, 2);
+        expect(pickSection(result.middle)).toEqual(MIDDLE_SECTION);
+        expect(result.middle.widthRatio).toBeCloseTo(0.38, 2);
+        expect(pickSection(result.right)).toEqual(RIGHT_SECTION);
+        expect(result.right.widthRatio).toBeCloseTo(0.3, 2);
         expect(result.anchor).toEqual({
             className: 'reset',
             textContent: 'Clear',
@@ -184,15 +197,15 @@ test('empty toolbar sections carry the nbsp filler', async ({ page }) => {
     expect(result.inf.height).toBe('35px');
     // empty-content() renders a non-breaking space in an empty
     // section.
-    expect(result.left).toEqual({
+    expect(pickSection(result.left)).toEqual({
         ...LEFT_SECTION,
         filler: '"\u00A0"'
     });
-    expect(result.middle).toEqual({
+    expect(pickSection(result.middle)).toEqual({
         ...MIDDLE_SECTION,
         filler: '"\u00A0"'
     });
-    expect(result.right).toEqual({
+    expect(pickSection(result.right)).toEqual({
         ...RIGHT_SECTION,
         filler: '"\u00A0"'
     });
