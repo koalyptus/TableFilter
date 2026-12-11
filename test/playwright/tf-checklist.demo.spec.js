@@ -144,23 +144,28 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
                 countries: Array.from(countries)
             };
 
-            // The bridge stamps the configured container class on the
-            // element host (src/modules/checkList.js, initCE), so the
-            // check follows div_checklist_css_class instead of assuming
-            // its default. The legacy path renders a <div> container and
-            // a light-DOM <ul> list beside the host; the element path
-            // renders the listbox in its shadow root.
-            const containerClasses = Array.from(host.classList);
+            // Legacy markup is a light-DOM <div> carrying the
+            // configured container class and a <ul> carrying the
+            // configured list class. The element renders its listbox in
+            // the shadow root, so neither node appears beside it.
+            const tf = window.tf;
+            const checkList = tf.feature('checkList');
+            const containerClasses =
+                checkList.containerCssClass.split(/\s+/);
+            const listClasses = checkList.filterCssClass.split(/\s+/);
             const legacyLeftovers = Array.from(
                 host.parentElement.querySelectorAll('div, ul')
-            ).filter((node) =>
-                node.tagName === 'UL' ||
-                containerClasses.some((cls) => node.classList.contains(cls))
-            ).length;
+            ).filter((node) => {
+                const classes = node.tagName === 'UL' ?
+                    listClasses : containerClasses;
+                return classes.some((cls) => node.classList.contains(cls));
+            }).length;
 
             return {
                 hostTag: host.tagName,
                 hostId: host.id,
+                hostClass: host.className,
+                configuredContainerClass: checkList.containerCssClass,
                 col: host.getAttribute('col'),
                 totalRows,
                 before,
@@ -172,6 +177,7 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
 
         expect(result.hostTag).toBe('TF-CHECKLIST');
         expect(result.hostId).toBe('flt0_demo');
+        expect(result.hostClass).toBe(result.configuredContainerClass);
         expect(result.col).toBe('0');
         expect(result.totalRows).toBe(1176);
         expect(result.before.listboxLabel).toBe('country options');

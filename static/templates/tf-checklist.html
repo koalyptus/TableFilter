@@ -57,8 +57,8 @@
         customElements.whenDefined('tf-rows-counter'),
         customElements.whenDefined('tf-status')
     ]).then(function () {
-        var tf = new TableFilter('demo', filtersConfig);
-        tf.init();
+        window.tf = new TableFilter('demo', filtersConfig);
+        window.tf.init();
     });
 </script>
 <!-- @import partials/pre-inline-script.html -->
