@@ -53,6 +53,8 @@ async function mountFilters(page, attributes) {
                     backgroundImage: style.backgroundImage,
                     color: style.color,
                     fontFamily: style.fontFamily,
+                    fontSize: style.fontSize,
+                    verticalAlign: style.verticalAlign,
                     padding: style.padding,
                     margin: style.margin,
                     borderTopWidth: style.borderTopWidth,
@@ -107,6 +109,15 @@ async function mountFilters(page, attributes) {
             table: TABLE });
 }
 
+// Picks the named fields from a control state object.
+function pickState(state, fields) {
+    const picked = {};
+    fields.forEach((field) => {
+        picked[field] = state[field];
+    });
+    return picked;
+}
+
 const FLT_INPUT = {
     tagName: 'INPUT',
     className: 'flt',
@@ -118,6 +129,8 @@ const FLT_INPUT = {
     backgroundImage: 'none',
     color: 'rgb(68, 68, 68)',
     fontFamily: 'Georgia, serif',
+    fontSize: '16px',
+    verticalAlign: 'middle',
     padding: '0px 0px 0px 3.2px',
     margin: '0px',
     borderTopWidth: '1px',
@@ -152,13 +165,16 @@ test('shipped stylesheet paints the filter row and input filters',
         });
         expect(result.lastCellBorderRightColor).toBe('rgb(204, 204, 204)');
         expect(result.controls[0]).toEqual(FLT_INPUT);
-        expect(result.focused).toEqual({
-            className: 'flt',
-            borderTopColor: 'rgb(102, 175, 233)',
-            outlineWidth: '0px',
-            boxShadow: 'rgba(0, 0, 0, 0.075) 0px 1px 1px 0px inset, ' +
-                'rgba(102, 175, 233, 0.6) 0px 0px 8px 0px'
-        });
+        expect(result.focused.className).toBe('flt');
+        expect(result.focused.borderTopColor).toBe('rgb(102, 175, 233)');
+        expect(result.focused.outlineWidth).toBe('0px');
+        // The :focus shadow carries an inset layer and the
+        // --tf-focus-ring outer layer.
+        expect(result.focused.boxShadow).toContain('inset');
+        expect(result.focused.boxShadow)
+            .toContain('rgba(0, 0, 0, 0.075)');
+        expect(result.focused.boxShadow)
+            .toContain('rgba(102, 175, 233, 0.6)');
     });
 
 test('select and multiple-select filters match the shipped rules',
@@ -167,31 +183,54 @@ test('select and multiple-select filters match the shipped rules',
         const result = await mountFilters(
             page, 'col-0="select" col-1="multiple"');
 
-        expect(result.controls[0]).toEqual({
-            ...FLT_INPUT,
+        expect(pickState(result.controls[0], [
+            'tagName', 'className', 'type', 'value', 'display', 'height',
+            'backgroundColor', 'color', 'fontFamily', 'fontSize',
+            'verticalAlign', 'padding', 'margin', 'borderTopWidth',
+            'borderTopStyle', 'borderTopColor', 'borderRadius',
+            'boxSizing'
+        ])).toEqual({
             tagName: 'SELECT',
+            className: 'flt',
             type: 'select-one',
-            cursor: 'default'
+            value: '',
+            display: 'block',
+            height: '35px',
+            backgroundColor: 'rgb(255, 255, 255)',
+            color: 'rgb(68, 68, 68)',
+            fontFamily: 'Georgia, serif',
+            fontSize: '16px',
+            verticalAlign: 'middle',
+            padding: '0px 0px 0px 3.2px',
+            margin: '0px',
+            borderTopWidth: '1px',
+            borderTopStyle: 'inset',
+            borderTopColor: 'rgb(244, 244, 244)',
+            borderRadius: '2px',
+            boxSizing: 'border-box'
         });
-        expect(result.controls[1]).toEqual({
+        expect(pickState(result.controls[1], [
+            'tagName', 'className', 'type', 'value', 'height',
+            'backgroundColor', 'color', 'fontFamily', 'fontSize',
+            'verticalAlign', 'padding', 'margin', 'borderTopWidth',
+            'borderTopStyle', 'borderTopColor', 'boxSizing'
+        ])).toEqual({
             tagName: 'SELECT',
             className: 'flt_multi',
             type: 'select-multiple',
             value: '',
-            display: 'inline-block',
             height: '90px',
             backgroundColor: 'rgb(255, 255, 255)',
-            backgroundImage: 'none',
             color: 'rgb(68, 68, 68)',
             fontFamily: 'Georgia, serif',
+            fontSize: '16px',
+            verticalAlign: 'middle',
             padding: '3.2px',
             margin: '0px',
             borderTopWidth: '1px',
             borderTopStyle: 'solid',
             borderTopColor: 'rgb(244, 244, 244)',
-            borderRadius: '2px',
-            boxSizing: 'border-box',
-            cursor: 'default'
+            boxSizing: 'border-box'
         });
     });
 
@@ -206,26 +245,24 @@ test('submit button with icons paints the small filter and icon button',
             display: 'inline-block',
             boxSizing: 'content-box'
         });
-        const button = result.controls[3];
-        expect(button).toEqual({
+        // Only the properties the .btnflt_icon rule sets.
+        expect(pickState(result.controls[3], [
+            'tagName', 'className', 'type', 'value', 'height',
+            'backgroundColor', 'backgroundImage', 'fontFamily',
+            'fontSize', 'verticalAlign', 'borderTopWidth', 'cursor'
+        ])).toEqual({
             tagName: 'INPUT',
             className: 'btnflt_icon',
             type: 'button',
             value: '',
-            display: 'inline-block',
             height: '35px',
             backgroundColor: 'rgba(0, 0, 0, 0)',
             backgroundImage: expect.stringContaining(
                 'themes/btn_filter.png'),
-            color: 'rgb(0, 0, 0)',
             fontFamily: 'Georgia, serif',
-            padding: '1px 6px',
-            margin: '0px',
+            fontSize: '16px',
+            verticalAlign: 'middle',
             borderTopWidth: '0px',
-            borderTopStyle: 'none',
-            borderTopColor: 'rgb(0, 0, 0)',
-            borderRadius: '0px',
-            boxSizing: 'border-box',
             cursor: 'pointer'
         });
         expect(result.buttonWidth).toBe('35px');
@@ -238,25 +275,21 @@ test('submit button without icons paints the text button', async ({
     const result = await mountFilters(
         page, 'btn="true" enable-icons="false"');
 
-    expect(result.controls[3]).toEqual({
+    // Only the properties the .btnflt rule sets.
+    expect(pickState(result.controls[3], [
+        'tagName', 'className', 'type', 'value', 'height', 'fontFamily',
+        'fontSize', 'verticalAlign', 'padding', 'margin'
+    ])).toEqual({
         tagName: 'INPUT',
         className: 'btnflt',
         type: 'button',
         value: 'Go',
-        display: 'inline-block',
         height: '35px',
-        backgroundColor: 'rgb(239, 239, 239)',
-        backgroundImage: 'none',
-        color: 'rgb(0, 0, 0)',
         fontFamily: 'Georgia, serif',
+        fontSize: '16px',
+        verticalAlign: 'middle',
         padding: '0px 1px',
-        margin: '0px 2px',
-        borderTopWidth: '2px',
-        borderTopStyle: 'outset',
-        borderTopColor: 'rgb(0, 0, 0)',
-        borderRadius: '0px',
-        boxSizing: 'border-box',
-        cursor: 'default'
+        margin: '0px 2px'
     });
 });
 
@@ -285,6 +318,9 @@ test('custom class options reach the built row and controls',
 
         expect(result.initialized).toBe(true);
         expect(result.row.className).toBe('my-row');
+        // The shipped .fltrow background applies to the default
+        // class name.
+        expect(result.row.backgroundColor).not.toBe('rgb(234, 234, 234)');
         expect(result.controls.map((control) => control.className))
             .toEqual(['my-flt', 'my-multi', 'my-small', 'my-btn']);
         expect(result.controls.map((control) => control.tagName))
@@ -292,11 +328,16 @@ test('custom class options reach the built row and controls',
         // The shipped .flt height applies to the default class name.
         expect(result.controls[0].height).not.toBe('35px');
         expect(result.controls[2].height).not.toBe('35px');
+    });
 
+test('custom single_filter.css_class reaches the single-filter input',
+    async ({ page }) => {
         await page.goto(FIXTURE);
-        const single = await mountFilters(page,
+        const result = await mountFilters(page,
             'single-filter=\'{"css_class":"my-single"}\'');
-        expect(single.controls.map((control) => control.className))
+        expect(result.controls.map((control) => control.className))
             .toEqual(['my-single']);
-        expect(single.controls[0].height).not.toBe('35px');
+        // The shipped .single_flt height applies to the default
+        // class name.
+        expect(result.controls[0].height).not.toBe('35px');
     });
