@@ -134,6 +134,39 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                     input: controlState(inputStyle)
                 };
             })(),
+            // Visual parity (#1189): the shipped stylesheet paints
+            // the engine-built toolbar container and sections
+            // inside <table-filter>.
+            toolbarState: (() => {
+                const toolbar = tf.feature('toolbar');
+                const contStyle = getComputedStyle(toolbar.cont);
+                const sectionState = (node) => {
+                    const style = getComputedStyle(node);
+                    return {
+                        className: node.className,
+                        float: style.float,
+                        width: style.width,
+                        position: style.position,
+                        textAlign: style.textAlign,
+                        filler: getComputedStyle(node, '::after').content
+                    };
+                };
+                return {
+                    className: toolbar.cont.className,
+                    clear: contStyle.clear,
+                    height: contStyle.height,
+                    minWidth: contStyle.minWidth,
+                    width: contStyle.width,
+                    backgroundColor: contStyle.backgroundColor,
+                    borderTop: contStyle.borderTop,
+                    overflow: contStyle.overflow,
+                    borderTopLeftRadius: contStyle.borderTopLeftRadius,
+                    borderTopRightRadius: contStyle.borderTopRightRadius,
+                    left: sectionState(toolbar.lCont),
+                    middle: sectionState(toolbar.cCont),
+                    right: sectionState(toolbar.rCont)
+                };
+            })(),
             hasSortExt: !!tf.extension('sort'),
             isoTag,
             loaderTag: tf.feature('loader') &&
@@ -272,6 +305,42 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             padding: '0px 0px 0px 3.2px',
             borderTopStyle: 'inset',
             borderTopColor: 'rgb(244, 244, 244)'
+        }
+    });
+    expect(result.toolbarState).toEqual({
+        className: 'inf',
+        clear: 'both',
+        height: '35px',
+        minWidth: '400px',
+        width: '878px',
+        backgroundColor: 'rgb(255, 255, 255)',
+        borderTop: '1px solid rgb(204, 204, 204)',
+        overflow: 'hidden',
+        borderTopLeftRadius: '3px',
+        borderTopRightRadius: '3px',
+        left: {
+            className: 'ldiv',
+            float: 'left',
+            width: '263.391px',
+            position: 'static',
+            textAlign: 'left',
+            filler: 'none'
+        },
+        middle: {
+            className: 'mdiv',
+            float: 'left',
+            width: '333.625px',
+            position: 'static',
+            textAlign: 'center',
+            filler: '"\u00A0"'
+        },
+        right: {
+            className: 'rdiv',
+            float: 'right',
+            width: '263.391px',
+            position: 'static',
+            textAlign: 'right',
+            filler: 'none'
         }
     });
     expect(result.hasSortExt).toBe(true);
