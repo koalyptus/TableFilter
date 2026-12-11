@@ -109,3 +109,103 @@ div.popUpFilter
 // pop-up container
 .popUpPlaceholder
     position                    relative
+
+/**
+ * <tf-popup-filter> shadow parts (src/components/tf-popup-filter.js)
+ *
+ * The `popup` part carries the `div.popUpFilter` declarations. The
+ * `arrow-outer` and `arrow-inner` parts carry the legacy arrow
+ * triangles. The projected container keeps the `popUpFilter` class
+ * from the bridge and renders inside the popup box without a second
+ * box. The trigger parts carry no button chrome.
+ */
+
+tf-popup-filter
+    position                    relative
+
+    [slot="trigger"]
+        appearance              none
+        margin                  0
+        padding                 0
+        border                  0
+        background              transparent
+        color                   inherit
+        font-family             inherit
+        font-size               inherit
+        vertical-align          middle
+        cursor                  pointer
+
+    &::part(trigger)
+        appearance              none
+        margin                  0
+        padding                 0
+        border                  0
+        background              transparent
+        color                   inherit
+        font-family             inherit
+        font-size               inherit
+        vertical-align          middle
+        cursor                  pointer
+
+    &::part(trigger-text)
+        color                   inherit
+        font-family             inherit
+        font-size             inherit
+        font-weight             inherit
+        line-height             inherit
+
+    &::part(popup)
+        box-shadow(3px 3px 2px var(--tf-shadow, #888))
+        margin                  12px auto 0 0
+        position                absolute
+        top                     100%
+        width                   100px
+        background-color        $th-bg-color
+        border                  1px solid $filter-row-bg-color
+        padding                 0
+        color                   inherit
+        font-family             inherit
+        font-size               inherit
+        line-height             inherit
+
+    &::part(arrow-outer)
+        position                absolute
+        bottom                  100%
+        left                    50%
+        width                   0
+        height                  0
+        border-style            solid
+        border-color            rgba(255, 255, 255, 0)
+        border-width            12px
+        border-bottom-color     $th-bg-color
+        margin-left             -12px
+        pointer-events          none
+
+    &::part(arrow-inner)
+        position                absolute
+        bottom                  100%
+        left                    50%
+        width                   0
+        height                  0
+        border-style            solid
+        border-color            rgba(255, 255, 255, 0)
+        border-width            10px
+        border-bottom-color     var(--tf-bg, #fff)
+        margin-left             -10px
+        pointer-events          none
+
+    &::part(content-slot)
+        display                 block
+
+    > div.popUpFilter
+        position                static
+        display                 block
+        width                   auto
+        margin                  0
+        padding                 0
+        border                  0
+        background              transparent
+        box-shadow              none
+
+        &:before, &:after
+            display             none
