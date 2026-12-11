@@ -144,11 +144,18 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
                 countries: Array.from(countries)
             };
 
-            // The host carries the legacy container class
-            // (v1-webcomponents-investigation.md:247-289), so exclude it:
-            // no legacy checklist was rendered beside it.
-            const legacyLeftovers = host.parentElement.querySelectorAll(
-                '.div_checklist:not(tf-checklist), ul.flt_checklist'
+            // The bridge stamps the configured container class on the
+            // element host (src/modules/checkList.js, initCE), so the
+            // check follows div_checklist_css_class instead of assuming
+            // its default. The legacy path renders a <div> container and
+            // a light-DOM <ul> list beside the host; the element path
+            // renders the listbox in its shadow root.
+            const containerClasses = Array.from(host.classList);
+            const legacyLeftovers = Array.from(
+                host.parentElement.querySelectorAll('div, ul')
+            ).filter((node) =>
+                node.tagName === 'UL' ||
+                containerClasses.some((cls) => node.classList.contains(cls))
             ).length;
 
             return {

@@ -1907,8 +1907,12 @@ test('checklist bridge uses tf-checklist with the legacy config',
                 parts: ['listbox'].map((name) =>
                     Boolean(sr.querySelector(`[part="${name}"]`))),
                 options: window.checklistOptions(host),
-                legacy: host.parentElement.querySelectorAll(
-                    'div.div_checklist, ul.flt_checklist').length
+                legacy: Array.from(
+                    host.parentElement.querySelectorAll('div, ul')
+                ).filter((node) =>
+                    node.tagName === 'UL' ||
+                    node.classList.contains(checkList.containerCssClass)
+                ).length
             };
 
             tf.destroy();
