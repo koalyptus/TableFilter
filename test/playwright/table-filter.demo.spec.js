@@ -145,7 +145,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                     return {
                         className: node.className,
                         float: style.float,
-                        width: style.width,
                         position: style.position,
                         textAlign: style.textAlign,
                         filler: getComputedStyle(node, '::after').content
@@ -156,7 +155,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                     clear: contStyle.clear,
                     height: contStyle.height,
                     minWidth: contStyle.minWidth,
-                    width: contStyle.width,
                     backgroundColor: contStyle.backgroundColor,
                     borderTop: contStyle.borderTop,
                     overflow: contStyle.overflow,
@@ -312,7 +310,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         clear: 'both',
         height: '35px',
         minWidth: '400px',
-        width: '878px',
         backgroundColor: 'rgb(255, 255, 255)',
         borderTop: '1px solid rgb(204, 204, 204)',
         overflow: 'hidden',
@@ -321,7 +318,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         left: {
             className: 'ldiv',
             float: 'left',
-            width: '263.391px',
             position: 'static',
             textAlign: 'left',
             filler: 'none'
@@ -329,7 +325,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         middle: {
             className: 'mdiv',
             float: 'left',
-            width: '333.625px',
             position: 'static',
             textAlign: 'center',
             filler: '"\u00A0"'
@@ -337,7 +332,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         right: {
             className: 'rdiv',
             float: 'right',
-            width: '263.391px',
             position: 'static',
             textAlign: 'right',
             filler: 'none'

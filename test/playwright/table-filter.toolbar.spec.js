@@ -81,7 +81,7 @@ async function mountToolbar(page, attributes) {
                     className: anchor.className,
                     textContent: anchor.textContent,
                     color: anchorStyle.color,
-                    textDecoration: anchorStyle.textDecoration,
+                    textDecorationLine: anchorStyle.textDecorationLine,
                     fontWeight: anchorStyle.fontWeight,
                     boxSizing: anchorStyle.boxSizing
                 } : null
@@ -167,7 +167,7 @@ test('shipped stylesheet paints the toolbar container and sections',
             className: 'reset',
             textContent: 'Clear',
             color: 'rgb(51, 51, 51)',
-            textDecoration: 'none',
+            textDecorationLine: 'none',
             fontWeight: '400',
             boxSizing: 'content-box'
         });
@@ -178,12 +178,12 @@ test('shipped stylesheet paints the toolbar container and sections',
                 document.querySelector('.inf a.reset'));
             return {
                 color: style.color,
-                textDecoration: style.textDecoration
+                textDecorationLine: style.textDecorationLine
             };
         });
         expect(hovered).toEqual({
             color: 'rgb(51, 51, 51)',
-            textDecoration: 'underline'
+            textDecorationLine: 'underline'
         });
     });
 
