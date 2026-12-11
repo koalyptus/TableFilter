@@ -96,8 +96,14 @@ look. The toolbar class options `container_css_class`,
 container and sections. A custom class name replaces the default
 name on the built node, and the shipped rules for the default
 names no longer apply to that node.
-Theme loading into the element and the per-theme release
-evidence are tracked by #1190.
+The engine loader resolves the stylesheet and theme paths from
+`base_path` and imports the main stylesheet and each configured theme
+stylesheet (`themes`, `enable_default_theme`) as `<link>` elements
+(#1190). Each shipped theme (`default`, `mytheme`, `skyblue`,
+`transparent`) styles the light-DOM table, filter row and toolbar
+through its legacy selectors. The `style_path`, `stylesheet` and
+`themes_path` overrides are inert (#822, tracked by #993). Per-theme
+screenshots are recorded under `ROADMAP/evidence/1190/`.
 
 `<tf-clear-button>` carries rules in `static/style/reset-button.styl`
 (#1079) for the `button` part, reproducing `input.reset` without text and
