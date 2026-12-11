@@ -10,7 +10,8 @@ const COMPONENT = '/src/components/table-filter.js';
 const STYLESHEET = '/dist/tablefilter/style/tablefilter.css';
 
 const TABLE =
-    '<table><thead><tr><th>City</th><th>Code</th></tr></thead>' +
+    '<table><thead><tr><th>City<span class="sort-arrow"></span></th>' +
+    '<th>Code</th></tr></thead>' +
     '<tbody><tr><td>Sydney</td><td>SYD</td></tr>' +
     '<tr><td>Adelaide</td><td>ADL</td></tr></tbody></table>';
 
@@ -30,6 +31,7 @@ async function mountShell(page, attributes) {
 
             await import(component);
             const host = document.createElement('div');
+            host.style.fontFamily = 'Georgia, serif';
             host.innerHTML = '<table-filter ' + attributes + '>' + table +
             '</table-filter>';
             document.body.appendChild(host);
@@ -44,6 +46,9 @@ async function mountShell(page, attributes) {
                 initialized: Boolean(el.tf && el.tf.isInitialized()),
                 hasShadow: Boolean(el.shadowRoot),
                 className: tableEl.className,
+                fontFamily: tableStyle.fontFamily,
+                sortArrowPosition: getComputedStyle(
+                    tableEl.querySelector('.sort-arrow')).position,
                 borderSpacing: tableStyle.borderSpacing,
                 borderTopWidth: tableStyle.borderTopWidth,
                 display: tableStyle.display,
@@ -58,8 +63,11 @@ async function mountShell(page, attributes) {
                     borderTopColor: headStyle.borderTopColor,
                     borderTopWidth: headStyle.borderTopWidth,
                     borderBottomColor: headStyle.borderBottomColor,
+                    borderBottomWidth: headStyle.borderBottomWidth,
                     borderLeftColor: headStyle.borderLeftColor,
+                    borderLeftWidth: headStyle.borderLeftWidth,
                     borderRightColor: headStyle.borderRightColor,
+                    borderRightWidth: headStyle.borderRightWidth,
                     borderRightLastColor:
                     getComputedStyle(head[1]).borderRightColor,
                     position: headStyle.position,
@@ -84,6 +92,8 @@ test('shipped stylesheet paints the table shell', async ({ page }) => {
     expect(result.initialized).toBe(true);
     expect(result.hasShadow).toBe(false);
     expect(result.className).toBe('TF');
+    expect(result.fontFamily).toBe('Georgia, serif');
+    expect(result.sortArrowPosition).toBe('absolute');
     expect(result.borderSpacing).toBe('0px');
     expect(result.borderTopWidth).toBe('0px');
     expect(result.head).toEqual({
@@ -95,8 +105,11 @@ test('shipped stylesheet paints the table shell', async ({ page }) => {
         borderTopColor: 'rgb(244, 244, 244)',
         borderTopWidth: '1px',
         borderBottomColor: 'rgb(204, 204, 204)',
+        borderBottomWidth: '1px',
         borderLeftColor: 'rgb(204, 204, 204)',
+        borderLeftWidth: '1px',
         borderRightColor: 'rgb(244, 244, 244)',
+        borderRightWidth: '1px',
         borderRightLastColor: 'rgb(204, 204, 204)',
         position: 'static',
         top: 'auto'
@@ -119,6 +132,9 @@ test('responsive mode applies the resp table rules', async ({ page }) => {
     expect(result.display).toBe('block');
     expect(result.overflowX).toBe('auto');
     expect(result.overflowY).toBe('hidden');
+    // The resp reset declares position: initial on .sort-arrow; the
+    // computed value of initial for position is static.
+    expect(result.sortArrowPosition).toBe('static');
 });
 
 test('sticky headers mode sticks the header cells', async ({ page }) => {

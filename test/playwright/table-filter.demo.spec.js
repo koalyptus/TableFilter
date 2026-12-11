@@ -86,6 +86,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                 const cellStyle = getComputedStyle(cell);
                 return {
                     className: tableEl.className,
+                    fontFamily: getComputedStyle(tableEl).fontFamily,
                     borderSpacing:
                         getComputedStyle(tableEl).borderSpacing,
                     headHeight: headStyle.height,
@@ -202,6 +203,8 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     expect(result.initialized).toBe(true);
     expect(result.shellState).toEqual({
         className: 'TF',
+        fontFamily: 'Helvetica, arial, nimbussansl, liberationsans, ' +
+            'freesans, clean, sans-serif',
         borderSpacing: '0px',
         headHeight: '35px',
         headBackground: 'rgb(234, 234, 234)',
