@@ -76,6 +76,30 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
 
         return {
             initialized: tf.isInitialized(),
+            // Visual parity (#1187): the shipped stylesheet paints
+            // the light-DOM table shell inside <table-filter>.
+            shellState: (() => {
+                const tableEl = el.table;
+                const head = tableEl.querySelectorAll('thead th');
+                const cell = tableEl.querySelector('tbody td');
+                const headStyle = getComputedStyle(head[0]);
+                const cellStyle = getComputedStyle(cell);
+                return {
+                    className: tableEl.className,
+                    borderSpacing:
+                        getComputedStyle(tableEl).borderSpacing,
+                    headHeight: headStyle.height,
+                    headBackground: headStyle.backgroundColor,
+                    headColor: headStyle.color,
+                    headPadding: headStyle.padding,
+                    headBorderRight: headStyle.borderRightColor,
+                    headBorderRightLast: getComputedStyle(
+                        head[head.length - 1]).borderRightColor,
+                    cellPadding: cellStyle.padding,
+                    cellBorderBottom: cellStyle.borderBottomColor,
+                    cellTextOverflow: cellStyle.textOverflow
+                };
+            })(),
             hasSortExt: !!tf.extension('sort'),
             isoTag,
             loaderTag: tf.feature('loader') &&
@@ -176,6 +200,19 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     });
 
     expect(result.initialized).toBe(true);
+    expect(result.shellState).toEqual({
+        className: 'TF',
+        borderSpacing: '0px',
+        headHeight: '35px',
+        headBackground: 'rgb(234, 234, 234)',
+        headColor: 'rgb(51, 51, 51)',
+        headPadding: '1.6px 11.2px',
+        headBorderRight: 'rgb(244, 244, 244)',
+        headBorderRightLast: 'rgb(204, 204, 204)',
+        cellPadding: '8px 11.2px',
+        cellBorderBottom: 'rgb(198, 198, 198)',
+        cellTextOverflow: 'ellipsis'
+    });
     expect(result.hasSortExt).toBe(true);
     expect(result.isoTag).toBe('SELECT');
     expect(result.loaderTag).toBe('TF-LOADER');
