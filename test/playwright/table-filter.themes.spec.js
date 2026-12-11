@@ -129,6 +129,35 @@ test('base-path resolves the stylesheet paths and loads the main stylesheet',
             .toBe('rgb(255, 255, 255)');
     });
 
+// The default-theme look: the theme stylesheet overrides the header,
+// filter row and toolbar of the un-themed shipped stylesheet.
+const DEFAULT_THEME_LINKS = [{
+    id: expect.stringMatching(/_style$/),
+    href: '/dist/tablefilter/style/tablefilter.css'
+}, {
+    id: 'TFdefault',
+    href: '/dist/tablefilter/style/themes/default/default.css'
+}];
+
+function expectDefaultThemeLook(result) {
+    expect(result.initialized).toBe(true);
+    expect(result.enableDefaultTheme).toBe(true);
+    expect(result.hasThemes).toBe(true);
+    expect(result.themes).toContainEqual({ name: 'default' });
+    expect(result.links).toEqual(DEFAULT_THEME_LINKS);
+    expect(result.th).toEqual({
+        backgroundColor: 'rgb(235, 236, 238)',
+        backgroundImage: expect.stringContaining(
+            '/themes/default/images/bg_th.jpg'),
+        color: 'rgb(51, 51, 51)',
+        borderBottomColor: 'rgb(208, 208, 208)',
+        borderBottomStyle: 'solid'
+    });
+    expect(result.fltrow.backgroundColor).toBe('rgb(235, 236, 238)');
+    expect(result.inf.backgroundImage).toContain(
+        '/themes/default/images/bg_infDiv.jpg');
+}
+
 test('enable-default-theme attribute loads the default theme',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -136,28 +165,19 @@ test('enable-default-theme attribute loads the default theme',
             page, BASE_ATTRIBUTES + ' enable-default-theme="true"',
             'default');
 
-        expect(result.initialized).toBe(true);
-        expect(result.enableDefaultTheme).toBe(true);
-        expect(result.hasThemes).toBe(true);
-        expect(result.themes).toContainEqual({ name: 'default' });
-        expect(result.links).toEqual([{
-            id: expect.stringMatching(/_style$/),
-            href: '/dist/tablefilter/style/tablefilter.css'
-        }, {
-            id: 'TFdefault',
-            href: '/dist/tablefilter/style/themes/default/default.css'
-        }]);
-        expect(result.th).toEqual({
-            backgroundColor: 'rgb(235, 236, 238)',
-            backgroundImage: expect.stringContaining(
-                '/themes/default/images/bg_th.jpg'),
-            color: 'rgb(51, 51, 51)',
-            borderBottomColor: 'rgb(208, 208, 208)',
-            borderBottomStyle: 'solid'
-        });
-        expect(result.fltrow.backgroundColor).toBe('rgb(235, 236, 238)');
-        expect(result.inf.backgroundImage).toContain(
-            '/themes/default/images/bg_infDiv.jpg');
+        expectDefaultThemeLook(result);
+    });
+
+test('enable_default_theme in the config JSON loads the default theme',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        const result = await mountTheme(
+            page,
+            BASE_ATTRIBUTES +
+                ' config=\'{"enable_default_theme":true}\'',
+            'default');
+
+        expectDefaultThemeLook(result);
     });
 
 test('themes config loads and applies each shipped theme', async ({
