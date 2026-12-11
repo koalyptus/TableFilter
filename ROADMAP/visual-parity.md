@@ -70,6 +70,15 @@ box without a second box. The slotted trigger and the `trigger`
 fallback button carry no button chrome, reproducing the legacy icon
 span. The host is `position: relative` in the shipped rules.
 
+`<table-filter>` carries no shadow root and no `::part()` surface
+(#1187). The wrapped table stays in the light DOM with the engine
+classes `TF`, `resp` and `sticky`, and the shipped `table.TF` rules
+in `static/style/table.styl` apply to the table, header cells and
+body cells directly. Responsive mode paints the `resp` block layout
+with horizontal scrolling; sticky headers mode sticks the header
+cells. Theme loading into the element and the per-theme release
+evidence are tracked by #1190.
+
 `<tf-clear-button>` carries rules in `static/style/reset-button.styl`
 (#1079) for the `button` part, reproducing `input.reset` without text and
 `a.reset` with it. The bridge routes the clear button through the element
