@@ -3,8 +3,9 @@
 // loader resolves the stylesheet and theme paths from base_path and
 // imports the shipped stylesheets, so the theme rules reach the
 // light-DOM table, filter row and toolbar directly. The
-// style_path, stylesheet and themes_path overrides are inert in the
-// engine (#822, #993).
+// style_path, stylesheet and themes_path options do not take effect:
+// the loader reads them from the config() method instead of the
+// configuration object (#822, tracked by #993).
 const { test, expect } = require('./coverage');
 
 const FIXTURE = '/test/test-emitter.html';
@@ -139,10 +140,13 @@ test('enable-default-theme attribute loads the default theme',
         expect(result.enableDefaultTheme).toBe(true);
         expect(result.hasThemes).toBe(true);
         expect(result.themes).toContainEqual({ name: 'default' });
-        expect(result.links).toContainEqual({
+        expect(result.links).toEqual([{
+            id: expect.stringMatching(/_style$/),
+            href: '/dist/tablefilter/style/tablefilter.css'
+        }, {
             id: 'TFdefault',
             href: '/dist/tablefilter/style/themes/default/default.css'
-        });
+        }]);
         expect(result.th).toEqual({
             backgroundColor: 'rgb(235, 236, 238)',
             backgroundImage: expect.stringContaining(
@@ -278,10 +282,13 @@ test('themes config loads and applies each shipped theme', async ({
         expect(result.initialized, name).toBe(true);
         expect(result.hasThemes, name).toBe(true);
         expect(result.themes, name).toContainEqual({ name });
-        expect(result.links, name).toContainEqual({
+        expect(result.links, name).toEqual([{
+            id: expect.stringMatching(/_style$/),
+            href: '/dist/tablefilter/style/tablefilter.css'
+        }, {
             id: 'TF' + name,
             href: `/dist/tablefilter/style/themes/${name}/${name}.css`
-        });
+        }]);
         expect(result.th, name).toEqual(expected.th);
         expect(result.td, name).toEqual(expected.td);
         expect(result.fltrow.backgroundColor, name)

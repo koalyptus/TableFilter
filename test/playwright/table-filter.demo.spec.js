@@ -400,6 +400,7 @@ test(`demo page has no component presentation CSS: ${DEMO_PAGE}`,
             inlineSelectors: Array.from(document.styleSheets)
                 .filter((sheet) => sheet.ownerNode.tagName === 'STYLE')
                 .flatMap((sheet) => Array.from(sheet.cssRules)
+                    .filter((rule) => rule.selectorText)
                     .map((rule) => rule.selectorText)),
             stylesheetHrefs: Array.from(document.querySelectorAll(
                 'link[rel="stylesheet"]'))
@@ -408,6 +409,7 @@ test(`demo page has no component presentation CSS: ${DEMO_PAGE}`,
 
         expect(result.inlineSelectors)
             .toEqual(['body', 'pre', '.panel']);
-        expect(result.stylesheetHrefs.join('\n')).toContain(
-            '/dist/tablefilter/style/tablefilter.css');
+        expect(result.stylesheetHrefs).toEqual([
+            'http://localhost:8080/dist/tablefilter/style/tablefilter.css'
+        ]);
     });
