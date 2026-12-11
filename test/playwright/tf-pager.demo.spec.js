@@ -237,10 +237,18 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         const legacyResultsLeftovers = document.querySelectorAll(
             'select.rspg, span.rspgSpan'
         ).length;
-        const legacyLeftovers = host.parentElement.querySelectorAll(
-            '.pgSlc:not(tf-pager), .pgNb:not(tf-pager), ' +
-            '.pgInp:not(tf-pager)'
-        ).length;
+        // Legacy initLegacy() appends its spans, selector and buttons to
+        // the pager container (src/modules/paging.js). The element renders
+        // those controls in its shadow root and leaves only the host in
+        // the container.
+        const legacyCount = () => Array.from(host.parentElement.children)
+            .filter((node) => node.nodeName !== 'TF-PAGER').length;
+        const legacyLeftovers = legacyCount();
+        // A selector added beside the host is counted.
+        const injected = document.createElement('select');
+        host.parentElement.appendChild(injected);
+        const legacyLeftoversAfterInjection = legacyCount();
+        injected.remove();
 
         // Records loader visibility from attribute changes during paging.
         await new Promise((resolve) => {
@@ -267,6 +275,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             afterLength,
             legacyResultsLeftovers,
             legacyLeftovers,
+            legacyLeftoversAfterInjection,
             loaderShown,
             loaderOverTable,
             pagerStyles,
@@ -301,6 +310,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     });
     expect(result.legacyResultsLeftovers).toBe(0);
     expect(result.legacyLeftovers).toBe(0);
+    expect(result.legacyLeftoversAfterInjection).toBe(1);
     expect(result.pagerStyles).toEqual({
         navDisplay: 'inline-flex',
         nextHeight: '35px',
