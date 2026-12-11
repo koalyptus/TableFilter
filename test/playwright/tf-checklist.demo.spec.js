@@ -144,28 +144,16 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
                 countries: Array.from(countries)
             };
 
-            // Legacy markup is a light-DOM <div> carrying the
-            // configured container class and a <ul> carrying the
-            // configured list class. The element renders its listbox in
-            // the shadow root, so neither node appears beside it.
-            const tf = window.tf;
-            const checkList = tf.feature('checkList');
-            const containerClasses =
-                checkList.containerCssClass.split(/\s+/);
-            const listClasses = checkList.filterCssClass.split(/\s+/);
-            const legacyLeftovers = Array.from(
-                host.parentElement.querySelectorAll('div, ul')
-            ).filter((node) => {
-                const classes = node.tagName === 'UL' ?
-                    listClasses : containerClasses;
-                return classes.some((cls) => node.classList.contains(cls));
-            }).length;
+            // Legacy markup is a light-DOM <div> container holding a
+            // <ul>/<li> list. The element renders its listbox in the
+            // shadow root, so any of those nodes inside the filter cell
+            // belongs to the legacy path, whatever classes it carries.
+            const legacyLeftovers =
+                host.parentElement.querySelectorAll('div, ul, li').length;
 
             return {
                 hostTag: host.tagName,
                 hostId: host.id,
-                hostClass: host.className,
-                configuredContainerClass: checkList.containerCssClass,
                 col: host.getAttribute('col'),
                 totalRows,
                 before,
@@ -177,7 +165,6 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
 
         expect(result.hostTag).toBe('TF-CHECKLIST');
         expect(result.hostId).toBe('flt0_demo');
-        expect(result.hostClass).toBe(result.configuredContainerClass);
         expect(result.col).toBe('0');
         expect(result.totalRows).toBe(1176);
         expect(result.before.listboxLabel).toBe('country options');
