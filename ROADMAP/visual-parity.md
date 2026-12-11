@@ -86,6 +86,16 @@ options `flts_row_css_class`, `flt_css_class`, `flt_multi_css_class`,
 stamp the configured class on the built row and controls. A custom
 class name replaces the default name on the built node, and the
 shipped rule for the default name no longer applies to that node.
+The engine-built toolbar container stays in the light DOM (#1189).
+The shipped `toolbar.styl` rules apply to the `.inf` container and
+its `.ldiv`, `.mdiv` and `.rdiv` sections, including the
+empty-section filler from `empty-content()` and the `.inf a` link
+look. The toolbar class options `container_css_class`,
+`left_cont_css_class`, `center_cont_css_class` and
+`right_cont_css_class` stamp the configured class on the built
+container and sections. A custom class name replaces the default
+name on the built node, and the shipped rules for the default
+names no longer apply to that node.
 Theme loading into the element and the per-theme release
 evidence are tracked by #1190.
 
