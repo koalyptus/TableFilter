@@ -76,7 +76,17 @@ classes `TF`, `resp` and `sticky`, and the shipped `table.TF` rules
 in `static/style/table.styl` apply to the table, header cells and
 body cells directly. Responsive mode paints the `resp` block layout
 with horizontal scrolling; sticky headers mode sticks the header
-cells. Theme loading into the element and the per-theme release
+cells. The engine-built filter row and controls stay in the light
+DOM (#1188). The shipped `filters.styl` rules apply to the
+`.fltrow` row and cells and to the `.flt`, `select.flt_multi`,
+`.flt_s`, `.single_flt`, `.btnflt` and `.btnflt_icon` controls,
+including the `:focus` ring from `--tf-focus-ring`. The core class
+options `flts_row_css_class`, `flt_css_class`, `flt_multi_css_class`,
+`flt_small_css_class`, `single_filter.css_class` and `btn_css_class`
+stamp the configured class on the built row and controls. A custom
+class name replaces the default name on the built node, and the
+shipped rule for the default name no longer applies to that node.
+Theme loading into the element and the per-theme release
 evidence are tracked by #1190.
 
 `<tf-clear-button>` carries rules in `static/style/reset-button.styl`
