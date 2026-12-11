@@ -387,3 +387,27 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     expect(result.filtered).toBeLessThan(result.before);
     expect(result.restored).toBe(result.before);
 });
+
+// Visual parity (#1190): the demo page carries no component
+// presentation CSS. The shipped stylesheet is linked from
+// partials/style.html; its inline rules style page chrome only
+// (body, pre, .panel).
+test(`demo page has no component presentation CSS: ${DEMO_PAGE}`,
+    async ({ page }) => {
+        await page.goto(`/${DEMO_PAGE}`);
+
+        const result = await page.evaluate(() => ({
+            inlineSelectors: Array.from(document.styleSheets)
+                .filter((sheet) => sheet.ownerNode.tagName === 'STYLE')
+                .flatMap((sheet) => Array.from(sheet.cssRules)
+                    .map((rule) => rule.selectorText)),
+            stylesheetHrefs: Array.from(document.querySelectorAll(
+                'link[rel="stylesheet"]'))
+                .map((link) => link.href)
+        }));
+
+        expect(result.inlineSelectors)
+            .toEqual(['body', 'pre', '.panel']);
+        expect(result.stylesheetHrefs.join('\n')).toContain(
+            '/dist/tablefilter/style/tablefilter.css');
+    });
