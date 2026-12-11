@@ -1907,8 +1907,15 @@ test('checklist bridge uses tf-checklist with the legacy config',
                 parts: ['listbox'].map((name) =>
                     Boolean(sr.querySelector(`[part="${name}"]`))),
                 options: window.checklistOptions(host),
-                legacy: host.parentElement.querySelectorAll(
-                    'div.div_checklist, ul.flt_checklist').length
+                legacy: Array.from(
+                    host.parentElement.querySelectorAll('div, ul')
+                ).filter((node) => {
+                    const classes = node.tagName === 'UL' ?
+                        checkList.filterCssClass.split(/\s+/) :
+                        checkList.containerCssClass.split(/\s+/);
+                    return classes.some((cls) =>
+                        node.classList.contains(cls));
+                }).length
             };
 
             tf.destroy();
@@ -1938,6 +1945,63 @@ test('checklist bridge uses tf-checklist with the legacy config',
         expect(result.legacy).toBe(0);
         expect(result.removed).toBe(true);
         expect(result.initialized).toBe(false);
+    });
+
+// The leftover check resolves the container and list classes from the
+// feature, so it counts legacy markup that carries a configured class.
+test('checklist leftover check follows the configured classes',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountChecklist('ce-checklist-classes', {
+                col_0: 'checklist',
+                div_checklist_css_class: 'my_checklist extra',
+                checklist_css_class: 'my_list'
+            }, html);
+            const checkList = tf.feature('checkList');
+            const host = window.checklistHost(tf, 0);
+
+            const leftoverCount = () => {
+                const containerClasses =
+                    checkList.containerCssClass.split(/\s+/);
+                const listClasses = checkList.filterCssClass.split(/\s+/);
+                return Array.from(
+                    host.parentElement.querySelectorAll('div, ul')
+                ).filter((node) => {
+                    const classes = node.tagName === 'UL' ?
+                        listClasses : containerClasses;
+                    return classes.some((cls) =>
+                        node.classList.contains(cls));
+                }).length;
+            };
+
+            const before = leftoverCount();
+
+            const legacy = document.createElement('div');
+            legacy.className = 'my_checklist extra';
+            const list = document.createElement('ul');
+            list.className = 'my_list';
+            legacy.appendChild(list);
+            host.parentElement.appendChild(legacy);
+            const after = leftoverCount();
+
+            tf.destroy();
+            return {
+                hostClass: host.className,
+                containerCssClass: checkList.containerCssClass,
+                filterCssClass: checkList.filterCssClass,
+                before,
+                after
+            };
+        }, CHECKLIST_TABLE_HTML);
+
+        expect(result.containerCssClass).toBe('my_checklist extra');
+        expect(result.filterCssClass).toBe('my_list');
+        expect(result.hostClass).toBe('my_checklist extra');
+        expect(result.before).toBe(0);
+        expect(result.after).toBe(2);
     });
 
 test('checklist bridge filters the table from an option click',

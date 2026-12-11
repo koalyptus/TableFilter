@@ -144,12 +144,12 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
                 countries: Array.from(countries)
             };
 
-            // The host carries the legacy container class
-            // (v1-webcomponents-investigation.md:247-289), so exclude it:
-            // no legacy checklist was rendered beside it.
-            const legacyLeftovers = host.parentElement.querySelectorAll(
-                '.div_checklist:not(tf-checklist), ul.flt_checklist'
-            ).length;
+            // Legacy markup is a light-DOM <div> container holding a
+            // <ul>/<li> list. The element renders its listbox in the
+            // shadow root, so any of those nodes inside the filter cell
+            // belongs to the legacy path, whatever classes it carries.
+            const legacyLeftovers =
+                host.parentElement.querySelectorAll('div, ul, li').length;
 
             return {
                 hostTag: host.tagName,
