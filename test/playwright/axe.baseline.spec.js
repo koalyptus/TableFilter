@@ -5,6 +5,7 @@
 const { test, expect } = require('@playwright/test');
 const { scanAccessibility } = require('./axeScan');
 const { filterRowSelector } = require('./filterRow');
+const { statusBarScope } = require('./statusBar');
 
 const DEMO_PAGE = 'demos/demo.html';
 
@@ -16,26 +17,31 @@ test(`Axe baseline (report-only): ${DEMO_PAGE}`, async (
 ) => {
     await page.goto(`/${DEMO_PAGE}`);
     await page.waitForSelector('#demo');
-    // state: attached — the status bar is empty (zero height) until a
-    // message arrives, so a visibility wait would only resolve when
-    // the stylesheet happens to give the empty container height.
+    // Ready means the filter row or the status bar container is in
+    // the page (#1094): the row matches its configured
+    // `flts_row_css_class` selector, or the filter element sits in
+    // its row when that class carries no token. Attachment only —
+    // the status bar is empty (zero height) until a message
+    // arrives, so a visibility wait would only resolve when the
+    // stylesheet happens to give the empty container height.
     await page.waitForFunction(
         () => Boolean(window.tf && window.tf.isInitialized()),
         null, { timeout: 15000 });
     const fltRowSelector = filterRowSelector(
         await page.evaluate(() => window.tf.fltsRowCssClass));
-    if (fltRowSelector) {
-        await page.waitForSelector(
-            '#demo ' + fltRowSelector + ', #demo .status', {
-                state: 'attached',
-                timeout: 15000
-            });
-    } else {
-        await page.waitForFunction(() => {
-            const filter = window.tf.getFilterElement(0);
-            return Boolean(filter && filter.closest('tr'));
-        }, null, { timeout: 15000 });
-    }
+    const statusScope = await statusBarScope(page);
+    await page.waitForFunction(({ rowSelector, statusSelector }) => {
+        const filter = window.tf.getFilterElement(0);
+        const filterReady = rowSelector ?
+            Boolean(document.querySelector('#demo ' + rowSelector)) :
+            Boolean(filter && filter.closest('tr'));
+        const statusReady = statusSelector ?
+            Boolean(document.querySelector(statusSelector)) : false;
+        return filterReady || statusReady;
+    }, {
+        rowSelector: fltRowSelector,
+        statusSelector: statusScope.selector
+    }, { timeout: 15000 });
 
     const violations =
         await scanAccessibility(page, testInfo, DEMO_PAGE);
