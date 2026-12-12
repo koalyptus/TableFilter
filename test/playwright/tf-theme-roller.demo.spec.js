@@ -137,9 +137,12 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.loaderMessageWeight).toBe(state.loaderWeight);
         expect(state.loaderMessageColor).toBe(state.loaderColor);
         expect(state.loaderMessageShadow).toBe(state.loaderShadow);
-        // The loader sits directly before the table where the legacy div
-        // would be.
+        // The loader sits directly before the table and the no-results
+        // message directly after it, where the legacy divs would be.
         expect(await legacyOverlayProbe(page, 'tf-loader', '#books', 'before'))
+            .toEqual({ displaced: false, displacedAfterInjection: true });
+        expect(await legacyOverlayProbe(
+            page, 'tf-no-results', '#books', 'after'))
             .toEqual({ displaced: false, displacedAfterInjection: true });
         expect(state.pagerTotalPages).toBe('2');
         expect(state.visibleRows).toBe(10);

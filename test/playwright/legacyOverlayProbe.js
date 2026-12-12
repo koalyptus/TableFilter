@@ -19,8 +19,8 @@ async function legacyOverlayProbe(page, hostSelector, tableSelector,
             return { displaced: null, displacedAfterInjection: null };
         }
         const displaced = () => where === 'before' ?
-            table.previousElementSibling !== host :
-            table.nextElementSibling !== host;
+            table.previousSibling !== host :
+            table.nextSibling !== host;
         const reading = displaced();
         const injected = document.createElement('div');
         table.parentNode.insertBefore(injected,
