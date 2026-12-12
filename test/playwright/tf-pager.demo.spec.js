@@ -232,14 +232,16 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         };
 
         // Legacy setResultsPerPageLegacy() renders the label as a <span>
-        // followed by the <select> (src/modules/paging.js); sibling
-        // <span> nodes belong to the clear button and help fallbacks.
+        // immediately followed by the <select> (src/modules/paging.js).
         // The hosts render their controls in shadow roots, so `children`
         // reads only light-DOM siblings.
-        const isLegacyResults = (node) => node.nodeName === 'SELECT' ||
+        const isLegacyResults = (node) =>
             (node.nodeName === 'SPAN' &&
                 node.nextElementSibling &&
-                node.nextElementSibling.nodeName === 'SELECT');
+                node.nextElementSibling.nodeName === 'SELECT') ||
+            (node.nodeName === 'SELECT' &&
+                node.previousElementSibling &&
+                node.previousElementSibling.nodeName === 'SPAN');
         const legacyResultsCount = () => Array.from(
             resultsHost.parentElement.children
         ).filter(isLegacyResults).length;

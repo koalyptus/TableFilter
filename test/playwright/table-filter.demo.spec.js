@@ -90,26 +90,35 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         await tf.clearFilters();
         const noResultsRestored = host && host.style.display;
 
-        // Legacy initLegacy() renders each readout as a <div> beside the
-        // elements in the toolbar container (src/modules/rowsCounter.js,
-        // statusBar.js).
-        const legacyToolbarDivs = (feature) => {
+        // Legacy initLegacy() renders each readout as a <div> holding two
+        // <span> nodes beside the elements (src/modules/rowsCounter.js,
+        // src/modules/statusBar.js).
+        const isLegacyReadout = (node) =>
+            node.nodeName === 'DIV' &&
+            node.children.length === 2 &&
+            Array.from(node.children)
+                .every((child) => child.nodeName === 'SPAN');
+        const legacyToolbarReadouts = (feature) => {
             const container = tf.feature(feature).container;
             return Array.from(container.parentElement.children)
-                .filter((node) => node.nodeName === 'DIV').length;
+                .filter(isLegacyReadout).length;
         };
         const legacyToolbarLeftovers = {
-            rowsCounter: legacyToolbarDivs('rowsCounter'),
-            statusBar: legacyToolbarDivs('statusBar')
+            rowsCounter: legacyToolbarReadouts('rowsCounter'),
+            statusBar: legacyToolbarReadouts('statusBar')
         };
-        // A readout added to each container is counted.
+        // A readout added beside each container is counted.
         const injectedReadout = document.createElement('div');
+        injectedReadout.append(
+            document.createElement('span'),
+            document.createElement('span')
+        );
         const legacyToolbarAfterInjection = {};
         ['rowsCounter', 'statusBar'].forEach((feature) => {
             tf.feature(feature).container.parentElement
                 .appendChild(injectedReadout);
             legacyToolbarAfterInjection[feature] =
-                legacyToolbarDivs(feature);
+                legacyToolbarReadouts(feature);
             injectedReadout.remove();
         });
 
