@@ -6,6 +6,7 @@
 // repo root compiles the element module it imports. Fails CI on
 // regression.
 const { test, expect } = require('./coverage');
+const { legacyOverlayPosition } = require('./legacyOverlayPosition');
 const { filterRowSelector } = require('./filterRow');
 
 const DEMO_PAGE = 'demos/table-filter.html';
@@ -242,9 +243,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                     textShadow: hostStyle.textShadow,
                     messageWeight: messageStyle.fontWeight,
                     messageColor: messageStyle.color,
-                    messageShadow: messageStyle.textShadow,
-                    legacyDivs:
-                        document.querySelectorAll('div.loader').length
+                    messageShadow: messageStyle.textShadow
                 };
             })(),
             noResultsTag: host && host.nodeName,
@@ -255,8 +254,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             noResultsShown,
             noResultsShownState,
             noResultsRestored,
-            legacyDivs: document.querySelectorAll(
-                'table-filter div.no-results').length,
             rowsCounterTag: tf.feature('rowsCounter') &&
                 tf.feature('rowsCounter').container.nodeName,
             rowsCounterInHost: Boolean(
@@ -397,9 +394,14 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         textShadow: 'rgb(51, 51, 51) 1px 1px 0px',
         messageWeight: '600',
         messageColor: 'rgb(255, 255, 255)',
-        messageShadow: 'rgb(51, 51, 51) 1px 1px 0px',
-        legacyDivs: 0
+        messageShadow: 'rgb(51, 51, 51) 1px 1px 0px'
     });
+    // The loader sits directly before the table and the no-results
+    // message directly after it, where the legacy divs would be.
+    expect(await legacyOverlayPosition(page, 'tf-loader', 'before'))
+        .toEqual({ leftover: false, leftoverAfterInjection: true });
+    expect(await legacyOverlayPosition(page, 'tf-no-results', 'after'))
+        .toEqual({ leftover: false, leftoverAfterInjection: true });
     expect(result.noResultsTag).toBe('TF-NO-RESULTS');
     expect(result.noResultsInHost).toBe(true);
     expect(result.noResultsText).toContain('No results');
@@ -414,7 +416,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         slotColor: 'rgb(51, 51, 51)'
     });
     expect(result.noResultsRestored).toBe('none');
-    expect(result.legacyDivs).toBe(0);
     expect(result.rowsCounterTag).toBe('TF-ROWS-COUNTER');
     expect(result.rowsCounterInHost).toBe(true);
     expect(result.rowsCounterLabel).toContain('Rows');
