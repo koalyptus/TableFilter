@@ -6,6 +6,7 @@
 // repo root compiles the element module it imports. Fails CI on
 // regression.
 const { test, expect } = require('./coverage');
+const { filterRowSelector } = require('./filterRow');
 
 const DEMO_PAGE = 'demos/table-filter.html';
 
@@ -21,20 +22,24 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
 
     // The engine initialised on connect, so it inserted its filter
     // row into the wrapped table (#demo, from the countries-table
-    // partial). Resolve the configured filter-row class from the
-    // engine instead of assuming the default.
-    const fltRowHandle = await page.waitForFunction(() => {
+    // partial).
+    await page.waitForFunction(() => {
         const el = document.querySelector('table-filter');
-        return el && el.tf && el.tf.isInitialized() ?
-            el.tf.fltsRowCssClass : null;
+        return Boolean(el && el.tf && el.tf.isInitialized());
     }, null, { timeout: 15000 });
-    const fltRowClass = await fltRowHandle.jsonValue();
-    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
-    const fltRowSelector = 'table-filter #demo .' +
-        fltRowClasses.join('.');
-    await page.waitForSelector(fltRowSelector, {
-        timeout: 15000
-    });
+    const fltRowSelector = filterRowSelector(await page.evaluate(() =>
+        document.querySelector('table-filter').tf.fltsRowCssClass));
+    if (fltRowSelector) {
+        await page.waitForSelector('table-filter #demo ' + fltRowSelector, {
+            timeout: 15000
+        });
+    } else {
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const filter = el.tf.getFilterElement(0);
+            return Boolean(filter && filter.closest('tr'));
+        }, null, { timeout: 15000 });
+    }
 
     const result = await page.evaluate(async () => {
         const el = document.querySelector('table-filter');
@@ -116,10 +121,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             // the engine-built filter row and controls inside
             // <table-filter>.
             filtersState: (() => {
-                const fltRowClasses = tf.fltsRowCssClass.split(/\s+/)
-                    .filter(Boolean);
-                const fltRowSelector = '.' + fltRowClasses.join('.');
-                const row = el.table.querySelector(fltRowSelector);
+                const row = tf.getFilterElement(0).closest('tr');
                 const cells = row.querySelectorAll('td');
                 const cellStyle = getComputedStyle(cells[0]);
                 const selectStyle = getComputedStyle(
@@ -295,7 +297,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         cellTextOverflow: 'ellipsis'
     });
     expect(result.filtersState).toEqual({
-        rowClass: fltRowClass,
+        rowClass: 'fltrow',
         rowBackground: 'rgb(234, 234, 234)',
         cellPadding: '3.2px',
         cellBorderTop: 'rgb(244, 244, 244)',

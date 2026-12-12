@@ -11,6 +11,7 @@
 // generated filter controls, so it can gate at zero violations.
 const { test, expect } = require('@playwright/test');
 const { scanAccessibility } = require('./axeScan');
+const { filterRowSelector } = require('./filterRow');
 
 const DEMO_PAGE = 'demos/vite.html';
 const VITE_BUNDLE = 'tablefilter.vite.js';
@@ -26,14 +27,21 @@ test(`Axe zero-violations: Vite UMD demo ${DEMO_PAGE}`, async (
     await page.goto(`/${DEMO_PAGE}`);
 
     // The engine initialised: filter row and status bar are attached.
-    // Resolve the configured filter-row class from the demo's global
-    // TableFilter instance instead of assuming the default.
-    const fltRowClass = await page.evaluate(() => {
-        return window.tf ? window.tf.fltsRowCssClass : 'fltrow';
-    });
-    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
-    const fltRowSelector = '#demo .' + fltRowClasses.join('.');
-    await page.waitForSelector(fltRowSelector, { timeout: 15000 });
+    await page.waitForFunction(
+        () => Boolean(window.tf && window.tf.isInitialized()),
+        null, { timeout: 15000 });
+    const fltRowSelector = filterRowSelector(
+        await page.evaluate(() => window.tf.fltsRowCssClass));
+    if (fltRowSelector) {
+        await page.waitForSelector('#demo ' + fltRowSelector, {
+            timeout: 15000
+        });
+    } else {
+        await page.waitForFunction(() => {
+            const filter = window.tf.getFilterElement(0);
+            return Boolean(filter && filter.closest('tr'));
+        }, null, { timeout: 15000 });
+    }
     await expect(page.locator('#demo .status'))
         .toBeAttached({ timeout: 15000 });
 

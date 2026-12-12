@@ -4,6 +4,7 @@
 // #948; per-component enforcement lives in axe.statusbar.spec.js.
 const { test, expect } = require('@playwright/test');
 const { scanAccessibility } = require('./axeScan');
+const { filterRowSelector } = require('./filterRow');
 
 const DEMO_PAGE = 'demos/demo.html';
 
@@ -15,20 +16,26 @@ test(`Axe baseline (report-only): ${DEMO_PAGE}`, async (
 ) => {
     await page.goto(`/${DEMO_PAGE}`);
     await page.waitForSelector('#demo');
-    // Resolve the configured filter-row class from the demo's global
-    // TableFilter instance instead of assuming the default.
     // state: attached — the status bar is empty (zero height) until a
     // message arrives, so a visibility wait would only resolve when
     // the stylesheet happens to give the empty container height.
-    const fltRowClass = await page.evaluate(() => {
-        return window.tf ? window.tf.fltsRowCssClass : 'fltrow';
-    });
-    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
-    const fltRowSelector = '#demo .' + fltRowClasses.join('.');
-    await page.waitForSelector(fltRowSelector + ', #demo .status', {
-        state: 'attached',
-        timeout: 15000
-    });
+    await page.waitForFunction(
+        () => Boolean(window.tf && window.tf.isInitialized()),
+        null, { timeout: 15000 });
+    const fltRowSelector = filterRowSelector(
+        await page.evaluate(() => window.tf.fltsRowCssClass));
+    if (fltRowSelector) {
+        await page.waitForSelector(
+            '#demo ' + fltRowSelector + ', #demo .status', {
+                state: 'attached',
+                timeout: 15000
+            });
+    } else {
+        await page.waitForFunction(() => {
+            const filter = window.tf.getFilterElement(0);
+            return Boolean(filter && filter.closest('tr'));
+        }, null, { timeout: 15000 });
+    }
 
     const violations =
         await scanAccessibility(page, testInfo, DEMO_PAGE);

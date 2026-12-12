@@ -7,6 +7,7 @@
 // the loader reads them from the config() method instead of the
 // configuration object (#822, tracked by #993).
 const { test, expect } = require('./coverage');
+const { filterRowSelector } = require('./filterRow');
 
 const FIXTURE = '/test/test-emitter.html';
 const COMPONENT = '/src/components/table-filter.js';
@@ -38,15 +39,21 @@ async function mountTheme(page, attributes, themeName) {
             '</table-filter>';
             document.body.appendChild(host);
         }, { attributes, component: COMPONENT, table: TABLE });
-    const fltRowHandle = await page.waitForFunction(() => {
+    await page.waitForFunction(() => {
         const el = document.querySelector('table-filter');
-        return el && el.tf && el.tf.isInitialized() ?
-            el.tf.fltsRowCssClass : null;
+        return Boolean(el && el.tf && el.tf.isInitialized());
     }, null, { timeout: 15000 });
-    const fltRowClass = await fltRowHandle.jsonValue();
-    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
-    const fltRowSelector = 'table-filter .' + fltRowClasses.join('.');
-    await page.waitForSelector(fltRowSelector);
+    const fltRowSelector = filterRowSelector(await page.evaluate(() =>
+        document.querySelector('table-filter').tf.fltsRowCssClass));
+    if (fltRowSelector) {
+        await page.waitForSelector('table-filter ' + fltRowSelector);
+    } else {
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const filter = el.tf.getFilterElement(0);
+            return Boolean(filter && filter.closest('tr'));
+        }, null, { timeout: 15000 });
+    }
     // The loader imports the main stylesheet and then the theme
     // stylesheet; wait for both sheets to carry rules.
     await page.waitForFunction(() => {
@@ -66,8 +73,7 @@ async function mountTheme(page, attributes, themeName) {
         const el = document.querySelector('table-filter');
         const tableEl = el.table;
         const tf = el.tf;
-        const fltRowClasses = tf.fltsRowCssClass.split(/\s+/).filter(Boolean);
-        const fltRowSelector = '.' + fltRowClasses.join('.');
+        const fltRow = tf.getFilterElement(0).closest('tr');
         const pick = (node, props) => {
             const style = getComputedStyle(node);
             return props.reduce((state, prop) => {
@@ -98,7 +104,7 @@ async function mountTheme(page, attributes, themeName) {
                 'borderBottomColor', 'borderBottomStyle']),
             td: pick(tableEl.querySelector('tbody td'), [
                 'padding', 'borderBottomColor', 'borderBottomStyle']),
-            fltrow: pick(tableEl.querySelector(fltRowSelector), [
+            fltrow: pick(fltRow, [
                 'backgroundColor']),
             flt: pick(tableEl.querySelector('.flt'), [
                 'borderTopColor', 'borderTopStyle']),
@@ -137,6 +143,17 @@ test('base-path resolves the stylesheet paths and loads the main stylesheet',
         expect(result.flt.borderTopStyle, 'flt').toBe('inset');
         expect(result.inf.backgroundColor, 'inf')
             .toBe('rgb(255, 255, 255)');
+    });
+
+test('a configured filters-row class is waited on by its own selector',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        const result = await mountTheme(page,
+            BASE_ATTRIBUTES + ' flts-row-css-class="my-fltrow"', null);
+
+        expect(result.initialized).toBe(true);
+        // The shipped background applies to the default class name.
+        expect(result.fltrow.backgroundColor).not.toBe('rgb(234, 234, 234)');
     });
 
 // The default-theme look: the theme stylesheet overrides the header,

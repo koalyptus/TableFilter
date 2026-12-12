@@ -122,11 +122,10 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
         document.body.appendChild(host);
         const el = host.querySelector('table-filter');
         const first = el.tf;
-        const fltRowClasses = el.tf.fltsRowCssClass.split(/\s+/)
-            .filter(Boolean);
-        const fltRowSelector = '.' + fltRowClasses.join('.');
-        const filterRowBefore =
-            el.table.querySelectorAll(fltRowSelector).length;
+        const countFilterRows = () => Array.from(
+            el.table.querySelectorAll('tr'))
+            .filter((row) => row.querySelector('input, select')).length;
+        const filterRowBefore = countFilterRows();
 
         host.remove();
 
@@ -134,7 +133,7 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
             wasInitialized: first.isInitialized(),
             tfNulled: el.tf === null,
             filterRowBefore,
-            filterRowsAfter: el.table.querySelectorAll(fltRowSelector).length
+            filterRowsAfter: countFilterRows()
         };
     }, { component: COMPONENT });
 
@@ -196,14 +195,14 @@ test('reconnect after teardown starts a fresh engine', async ({
         host.remove();
         document.body.appendChild(host);
 
-        const fltRowClasses = el.tf.fltsRowCssClass.split(/\s+/)
-            .filter(Boolean);
-        const fltRowSelector = '.' + fltRowClasses.join('.');
+        const countFilterRows = () => Array.from(
+            el.table.querySelectorAll('tr'))
+            .filter((row) => row.querySelector('input, select')).length;
 
         return {
             freshInstance: el.tf !== first,
             initialized: el.tf.isInitialized(),
-            filterRows: el.table.querySelectorAll(fltRowSelector).length
+            filterRows: countFilterRows()
         };
     }, { component: COMPONENT });
 
