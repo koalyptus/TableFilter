@@ -11,7 +11,7 @@ const WCAG_TAGS = [
 ];
 
 // `include` narrows the audit to a CSS scope (per-component gates,
-// e.g. .status in #897); omit it to scan the whole page.
+// e.g. `#tf-status-scope` in #1094); omit it to scan the whole page.
 async function scanAccessibility(page, testInfo, label, { include } = {}) {
     const builder = new AxeBuilder({ page }).withTags(WCAG_TAGS);
     if (include) {

@@ -16,26 +16,28 @@ test(`Axe baseline (report-only): ${DEMO_PAGE}`, async (
 ) => {
     await page.goto(`/${DEMO_PAGE}`);
     await page.waitForSelector('#demo');
-    // state: attached — the status bar is empty (zero height) until a
-    // message arrives, so a visibility wait would only resolve when
-    // the stylesheet happens to give the empty container height.
+    // Ready means the filter row or the status bar container is in
+    // the page (#1094): the row matches its configured
+    // `flts_row_css_class` selector, or the filter element sits in
+    // its row when that class carries no token. Attachment only —
+    // the status bar is empty (zero height) until a message
+    // arrives, so a visibility wait would only resolve when the
+    // stylesheet happens to give the empty container height.
     await page.waitForFunction(
         () => Boolean(window.tf && window.tf.isInitialized()),
         null, { timeout: 15000 });
     const fltRowSelector = filterRowSelector(
         await page.evaluate(() => window.tf.fltsRowCssClass));
-    if (fltRowSelector) {
-        await page.waitForSelector(
-            '#demo ' + fltRowSelector + ', #demo .status', {
-                state: 'attached',
-                timeout: 15000
-            });
-    } else {
-        await page.waitForFunction(() => {
-            const filter = window.tf.getFilterElement(0);
-            return Boolean(filter && filter.closest('tr'));
-        }, null, { timeout: 15000 });
-    }
+    await page.waitForFunction((rowSelector) => {
+        const filter = window.tf.getFilterElement(0);
+        const filterReady = rowSelector ?
+            Boolean(document.querySelector('#demo ' + rowSelector)) :
+            Boolean(filter && filter.closest('tr'));
+        const statusBar = window.tf.feature('statusBar');
+        const statusReady = Boolean(statusBar && statusBar.container &&
+            statusBar.container.isConnected && statusBar.msgContainer);
+        return filterReady || statusReady;
+    }, fltRowSelector, { timeout: 15000 });
 
     const violations =
         await scanAccessibility(page, testInfo, DEMO_PAGE);
