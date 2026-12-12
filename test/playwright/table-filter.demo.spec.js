@@ -90,6 +90,23 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         await tf.clearFilters();
         const noResultsRestored = host && host.style.display;
 
+        // Legacy rowsCounter and statusBar render their readouts as <div>
+        // nodes beside the elements in the toolbar container
+        // (src/modules/rowsCounter.js, statusBar.js), whatever classes
+        // they carry.
+        const legacyToolbarDivs = () => {
+            const container = tf.feature('rowsCounter').container;
+            return Array.from(container.parentElement.children)
+                .filter((node) => node.nodeName === 'DIV').length;
+        };
+        const legacyToolbarLeftovers = legacyToolbarDivs();
+        // A readout added to the container is counted.
+        const injectedReadout = document.createElement('div');
+        tf.feature('rowsCounter').container.parentElement
+            .appendChild(injectedReadout);
+        const legacyToolbarAfterInjection = legacyToolbarDivs();
+        injectedReadout.remove();
+
         return {
             initialized: tf.isInitialized(),
             // Visual parity (#1187): the shipped stylesheet paints
@@ -250,8 +267,8 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                         getComputedStyle(trigger).display : null
                 };
             })(),
-            legacyRowsCounters: document.querySelectorAll(
-                'table-filter div.tot').length,
+            legacyToolbarLeftovers,
+            legacyToolbarAfterInjection,
             statusTag: tf.feature('statusBar') &&
                 tf.feature('statusBar').container.nodeName,
             statusInHost: Boolean(
@@ -272,8 +289,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                         sr.querySelector('[part="message"]'))
                 };
             })(),
-            legacyStatuses: document.querySelectorAll(
-                'table-filter div.status').length,
             before,
             filtered,
             restored
@@ -393,12 +408,12 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         display: 'inline-flex'
     });
     expect(Number(result.rowsCounterCount)).toBeGreaterThan(0);
-    expect(result.legacyRowsCounters).toBe(0);
+    expect(result.legacyToolbarLeftovers).toBe(0);
+    expect(result.legacyToolbarAfterInjection).toBe(1);
     expect(result.statusTag).toBe('TF-STATUS');
     expect(result.statusInHost).toBe(true);
     expect(result.statusClass).toBe('status');
     expect(result.statusParts).toEqual({ label: true, message: true });
-    expect(result.legacyStatuses).toBe(0);
     expect(result.filtered).toBeGreaterThan(0);
     expect(result.filtered).toBeLessThan(result.before);
     expect(result.restored).toBe(result.before);

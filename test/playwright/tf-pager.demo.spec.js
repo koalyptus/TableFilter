@@ -231,12 +231,23 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             ).filter((row) => row.offsetParent !== null).length
         };
 
-        // The hosts carry the legacy classes
-        // (ROADMAP/v1-webcomponents-investigation.md), so exclude them: no
-        // legacy paging or results control was rendered beside them.
-        const legacyResultsLeftovers = document.querySelectorAll(
-            'select.rspg, span.rspgSpan'
+        // Legacy initLegacy() renders the results label as a <span> and
+        // the selector as a <select> beside the elements
+        // (src/modules/paging.js), whatever classes they carry. The hosts
+        // hold the same nodes in their shadow roots, so only the
+        // container's children are counted.
+        const legacyResultsCount = () => Array.from(
+            resultsHost.parentElement.children
+        ).filter((node) =>
+            node.nodeName === 'SELECT' || node.nodeName === 'SPAN'
         ).length;
+        const legacyResultsLeftovers = legacyResultsCount();
+        // A selector added beside the host is counted.
+        const injectedResults = document.createElement('select');
+        resultsHost.parentElement.appendChild(injectedResults);
+        const legacyResultsAfterInjection = legacyResultsCount();
+        injectedResults.remove();
+
         // Legacy initLegacy() appends its spans, selector and buttons to
         // the pager container (src/modules/paging.js). The element renders
         // those controls in its shadow root and leaves only the host in
@@ -274,6 +285,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             resultsBefore,
             afterLength,
             legacyResultsLeftovers,
+            legacyResultsAfterInjection,
             legacyLeftovers,
             legacyLeftoversAfterInjection,
             loaderShown,
@@ -309,6 +321,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         attr: '25', totalPages: '48', page: '5', visible: 25
     });
     expect(result.legacyResultsLeftovers).toBe(0);
+    expect(result.legacyResultsAfterInjection).toBe(1);
     expect(result.legacyLeftovers).toBe(0);
     expect(result.legacyLeftoversAfterInjection).toBe(1);
     expect(result.pagerStyles).toEqual({
