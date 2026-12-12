@@ -13,7 +13,7 @@
 // uses the element when no `btn_*_page_html` is configured
 // (src/modules/paging.js, TODO #965). Fails CI on regression.
 const { test, expect } = require('./coverage');
-const { legacyOverlayPosition } = require('./legacyOverlayPosition');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 
 const DEMO_PAGE = 'demos/tf-pager.html';
 
@@ -70,7 +70,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         hasContent: true,
         text: 'No results'
     });
-    expect(await legacyOverlayPosition(page, 'tf-no-results', 'after'))
+    expect(await legacyOverlayProbe(page, 'tf-no-results', '#demo', 'after'))
         .toEqual({ leftover: false, leftoverAfterInjection: true });
 
     // Loader mounts hidden (init calls show(NONE) after closeDelay) and
@@ -382,7 +382,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     });
     // The loader sits directly before the table where the legacy div
     // would be.
-    expect(await legacyOverlayPosition(page, 'tf-loader', 'before'))
+    expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
         .toEqual({ leftover: false, leftoverAfterInjection: true });
     expect(pageErrors).toEqual([]);
 });

@@ -11,7 +11,7 @@
 // after init, so the gate waits for the hidden state instead of
 // reading it directly. Fails CI on regression.
 const { test, expect } = require('./coverage');
-const { legacyOverlayPosition } = require('./legacyOverlayPosition');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 
 const DEMO_PAGE = 'demos/tf-theme-roller.html';
 
@@ -139,7 +139,7 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.loaderMessageShadow).toBe(state.loaderShadow);
         // The loader sits directly before the table where the legacy div
         // would be.
-        expect(await legacyOverlayPosition(page, 'tf-loader', 'before'))
+        expect(await legacyOverlayProbe(page, 'tf-loader', '#books', 'before'))
             .toEqual({ leftover: false, leftoverAfterInjection: true });
         expect(state.pagerTotalPages).toBe('2');
         expect(state.visibleRows).toBe(10);

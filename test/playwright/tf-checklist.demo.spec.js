@@ -12,7 +12,7 @@
 // registration and falls back to legacy markup
 // (src/modules/checkList.js, TODO #965). Fails CI on regression.
 const { test, expect } = require('./coverage');
-const { legacyOverlayPosition } = require('./legacyOverlayPosition');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 
 const DEMO_PAGE = 'demos/tf-checklist.html';
 
@@ -68,8 +68,8 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             hasContent: true,
             text: 'No results'
         });
-        const noResultsPosition = await legacyOverlayPosition(
-            page, 'tf-no-results', 'after');
+        const noResultsPosition = await legacyOverlayProbe(
+            page, 'tf-no-results', '#demo', 'after');
         expect(noResultsPosition).toEqual({
             leftover: false,
             leftoverAfterInjection: true
@@ -92,8 +92,8 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             className: 'loader',
             hasMessage: true
         });
-        const loaderPosition = await legacyOverlayPosition(
-            page, 'tf-loader', 'before');
+        const loaderPosition = await legacyOverlayProbe(
+            page, 'tf-loader', '#demo', 'before');
         expect(loaderPosition).toEqual({
             leftover: false,
             leftoverAfterInjection: true

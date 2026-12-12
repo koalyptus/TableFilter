@@ -10,7 +10,7 @@
 // script is deferred, so a bare tf.init() races the registration and falls
 // back to legacy markup. Fails CI on regression.
 const { test, expect } = require('./coverage');
-const { legacyOverlayPosition } = require('./legacyOverlayPosition');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 
 const DEMO_PAGE = 'demos/tf-popup-filters.html';
 
@@ -60,7 +60,8 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             hasContent: true,
             text: 'No results'
         });
-        expect(await legacyOverlayPosition(page, 'tf-no-results', 'after'))
+        expect(await legacyOverlayProbe(
+            page, 'tf-no-results', '#demo', 'after'))
             .toEqual({ leftover: false, leftoverAfterInjection: true });
 
         // The activity indicator routes through the element as well
@@ -80,7 +81,7 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             className: 'loader',
             hasMessage: true
         });
-        expect(await legacyOverlayPosition(page, 'tf-loader', 'before'))
+        expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
             .toEqual({ leftover: false, leftoverAfterInjection: true });
 
         const initial = await page.evaluate(() => {

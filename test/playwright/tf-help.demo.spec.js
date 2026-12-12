@@ -6,7 +6,7 @@
 // serves the repo root compiles the element module it imports. Fails
 // CI on regression.
 const { test, expect } = require('./coverage');
-const { legacyOverlayPosition } = require('./legacyOverlayPosition');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 
 const DEMO_PAGE = 'demos/tf-help.html';
 
@@ -49,7 +49,7 @@ test(`help mounts through the bridge: ${DEMO_PAGE}`, async ({ page }) => {
         hasContent: true,
         text: 'No results'
     });
-    expect(await legacyOverlayPosition(page, 'tf-no-results', 'after'))
+    expect(await legacyOverlayProbe(page, 'tf-no-results', '#demo', 'after'))
         .toEqual({ leftover: false, leftoverAfterInjection: true });
 
     // The activity indicator routes through the element as well
@@ -69,7 +69,7 @@ test(`help mounts through the bridge: ${DEMO_PAGE}`, async ({ page }) => {
         className: 'loader',
         hasMessage: true
     });
-    expect(await legacyOverlayPosition(page, 'tf-loader', 'before'))
+    expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
         .toEqual({ leftover: false, leftoverAfterInjection: true });
 
     const result = await page.evaluate(() => {

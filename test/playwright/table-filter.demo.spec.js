@@ -6,7 +6,7 @@
 // repo root compiles the element module it imports. Fails CI on
 // regression.
 const { test, expect } = require('./coverage');
-const { legacyOverlayPosition } = require('./legacyOverlayPosition');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 const { filterRowSelector } = require('./filterRow');
 
 const DEMO_PAGE = 'demos/table-filter.html';
@@ -398,9 +398,9 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     });
     // The loader sits directly before the table and the no-results
     // message directly after it, where the legacy divs would be.
-    expect(await legacyOverlayPosition(page, 'tf-loader', 'before'))
+    expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
         .toEqual({ leftover: false, leftoverAfterInjection: true });
-    expect(await legacyOverlayPosition(page, 'tf-no-results', 'after'))
+    expect(await legacyOverlayProbe(page, 'tf-no-results', '#demo', 'after'))
         .toEqual({ leftover: false, leftoverAfterInjection: true });
     expect(result.noResultsTag).toBe('TF-NO-RESULTS');
     expect(result.noResultsInHost).toBe(true);
