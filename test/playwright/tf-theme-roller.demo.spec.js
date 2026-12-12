@@ -11,6 +11,7 @@
 // after init, so the gate waits for the hidden state instead of
 // reading it directly. Fails CI on regression.
 const { test, expect } = require('./coverage');
+const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 
 const DEMO_PAGE = 'demos/tf-theme-roller.html';
 
@@ -107,7 +108,6 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 loaderMessageShadow: getComputedStyle(
                     q('tf-loader').shadowRoot
                         .querySelector('[part="message"]')).textShadow,
-                loaderLegacyDivs: qa('div.loader').length,
                 pagerTotalPages: q('tf-pager')
                     .getAttribute('total-pages'),
                 visibleRows: rows,
@@ -137,7 +137,13 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.loaderMessageWeight).toBe(state.loaderWeight);
         expect(state.loaderMessageColor).toBe(state.loaderColor);
         expect(state.loaderMessageShadow).toBe(state.loaderShadow);
-        expect(state.loaderLegacyDivs).toBe(0);
+        // The loader sits directly before the table and the no-results
+        // message directly after it, where the legacy divs would be.
+        expect(await legacyOverlayProbe(page, 'tf-loader', '#books', 'before'))
+            .toEqual({ displaced: false, displacedAfterInjection: true });
+        expect(await legacyOverlayProbe(
+            page, 'tf-no-results', '#books', 'after'))
+            .toEqual({ displaced: false, displacedAfterInjection: true });
         expect(state.pagerTotalPages).toBe('2');
         expect(state.visibleRows).toBe(10);
         expect(state.themeHref).toContain('default/default.css');
