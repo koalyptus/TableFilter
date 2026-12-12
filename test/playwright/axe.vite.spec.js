@@ -12,6 +12,7 @@
 const { test, expect } = require('@playwright/test');
 const { scanAccessibility } = require('./axeScan');
 const { filterRowSelector } = require('./filterRow');
+const { statusBarScope } = require('./statusBar');
 
 const DEMO_PAGE = 'demos/vite.html';
 const VITE_BUNDLE = 'tablefilter.vite.js';
@@ -42,8 +43,14 @@ test(`Axe zero-violations: Vite UMD demo ${DEMO_PAGE}`, async (
             return Boolean(filter && filter.closest('tr'));
         }, null, { timeout: 15000 });
     }
-    await expect(page.locator('#demo .status'))
+    const statusScope = await statusBarScope(page);
+    expect(statusScope.selector, 'status bar container is not attached')
+        .toBeTruthy();
+    await expect(page.locator(statusScope.selector),
+        'status bar container is not attached')
         .toBeAttached({ timeout: 15000 });
+    expect(statusScope.hasMessageNode,
+        'status bar scope contains no message node').toBe(true);
 
     // Guard the point of the page: it must exercise the Vite artifact,
     // not silently fall back to the webpack bundle at the legacy path.
