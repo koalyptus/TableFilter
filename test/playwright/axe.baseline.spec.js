@@ -5,6 +5,7 @@
 const { test, expect } = require('@playwright/test');
 const { scanAccessibility } = require('./axeScan');
 const { filterRowSelector } = require('./filterRow');
+const { statusBarScope } = require('./statusBar');
 
 const DEMO_PAGE = 'demos/demo.html';
 
@@ -28,16 +29,19 @@ test(`Axe baseline (report-only): ${DEMO_PAGE}`, async (
         null, { timeout: 15000 });
     const fltRowSelector = filterRowSelector(
         await page.evaluate(() => window.tf.fltsRowCssClass));
-    await page.waitForFunction((rowSelector) => {
+    const statusScope = await statusBarScope(page);
+    await page.waitForFunction(({ rowSelector, statusSelector }) => {
         const filter = window.tf.getFilterElement(0);
         const filterReady = rowSelector ?
             Boolean(document.querySelector('#demo ' + rowSelector)) :
             Boolean(filter && filter.closest('tr'));
-        const statusBar = window.tf.feature('statusBar');
-        const statusReady = Boolean(statusBar && statusBar.container &&
-            statusBar.container.isConnected && statusBar.msgContainer);
+        const statusReady = statusSelector ?
+            Boolean(document.querySelector(statusSelector)) : false;
         return filterReady || statusReady;
-    }, fltRowSelector, { timeout: 15000 });
+    }, {
+        rowSelector: fltRowSelector,
+        statusSelector: statusScope.selector
+    }, { timeout: 15000 });
 
     const violations =
         await scanAccessibility(page, testInfo, DEMO_PAGE);
