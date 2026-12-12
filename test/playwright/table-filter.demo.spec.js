@@ -6,6 +6,7 @@
 // repo root compiles the element module it imports. Fails CI on
 // regression.
 const { test, expect } = require('./coverage');
+const { filterRowSelector } = require('./filterRow');
 
 const DEMO_PAGE = 'demos/table-filter.html';
 
@@ -19,11 +20,26 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         () => Boolean(customElements.get('table-filter'))
     );
 
-    // The engine initialised on connect, so it inserted its filter row
-    // into the wrapped table (#demo, from the countries-table partial).
-    await page.waitForSelector('table-filter #demo .fltrow', {
-        timeout: 15000
-    });
+    // The engine initialised on connect, so it inserted its filter
+    // row into the wrapped table (#demo, from the countries-table
+    // partial).
+    await page.waitForFunction(() => {
+        const el = document.querySelector('table-filter');
+        return Boolean(el && el.tf && el.tf.isInitialized());
+    }, null, { timeout: 15000 });
+    const fltRowSelector = filterRowSelector(await page.evaluate(() =>
+        document.querySelector('table-filter').tf.fltsRowCssClass));
+    if (fltRowSelector) {
+        await page.waitForSelector('table-filter #demo ' + fltRowSelector, {
+            timeout: 15000
+        });
+    } else {
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const filter = el.tf.getFilterElement(0);
+            return Boolean(filter && filter.closest('tr'));
+        }, null, { timeout: 15000 });
+    }
 
     const result = await page.evaluate(async () => {
         const el = document.querySelector('table-filter');
@@ -105,7 +121,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             // the engine-built filter row and controls inside
             // <table-filter>.
             filtersState: (() => {
-                const row = el.table.querySelector('.fltrow');
+                const row = tf.getFilterElement(0).closest('tr');
                 const cells = row.querySelectorAll('td');
                 const cellStyle = getComputedStyle(cells[0]);
                 const selectStyle = getComputedStyle(
