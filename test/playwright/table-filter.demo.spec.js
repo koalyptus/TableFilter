@@ -90,6 +90,38 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         await tf.clearFilters();
         const noResultsRestored = host && host.style.display;
 
+        // Legacy initLegacy() renders each readout as a <div> holding two
+        // <span> nodes beside the elements (src/modules/rowsCounter.js,
+        // src/modules/statusBar.js).
+        const isLegacyReadout = (node) =>
+            node.nodeName === 'DIV' &&
+            node.children.length === 2 &&
+            Array.from(node.children)
+                .every((child) => child.nodeName === 'SPAN');
+        const legacyToolbarReadouts = (feature) => {
+            const container = tf.feature(feature).container;
+            return Array.from(container.parentElement.children)
+                .filter(isLegacyReadout).length;
+        };
+        const legacyToolbarLeftovers = {
+            rowsCounter: legacyToolbarReadouts('rowsCounter'),
+            statusBar: legacyToolbarReadouts('statusBar')
+        };
+        // A readout added beside each container is counted.
+        const injectedReadout = document.createElement('div');
+        injectedReadout.append(
+            document.createElement('span'),
+            document.createElement('span')
+        );
+        const legacyToolbarAfterInjection = {};
+        ['rowsCounter', 'statusBar'].forEach((feature) => {
+            tf.feature(feature).container.parentElement
+                .appendChild(injectedReadout);
+            legacyToolbarAfterInjection[feature] =
+                legacyToolbarReadouts(feature);
+            injectedReadout.remove();
+        });
+
         return {
             initialized: tf.isInitialized(),
             // Visual parity (#1187): the shipped stylesheet paints
@@ -250,8 +282,8 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                         getComputedStyle(trigger).display : null
                 };
             })(),
-            legacyRowsCounters: document.querySelectorAll(
-                'table-filter div.tot').length,
+            legacyToolbarLeftovers,
+            legacyToolbarAfterInjection,
             statusTag: tf.feature('statusBar') &&
                 tf.feature('statusBar').container.nodeName,
             statusInHost: Boolean(
@@ -272,8 +304,6 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                         sr.querySelector('[part="message"]'))
                 };
             })(),
-            legacyStatuses: document.querySelectorAll(
-                'table-filter div.status').length,
             before,
             filtered,
             restored
@@ -393,12 +423,16 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         display: 'inline-flex'
     });
     expect(Number(result.rowsCounterCount)).toBeGreaterThan(0);
-    expect(result.legacyRowsCounters).toBe(0);
+    expect(result.legacyToolbarLeftovers).toEqual({
+        rowsCounter: 0, statusBar: 0
+    });
+    expect(result.legacyToolbarAfterInjection).toEqual({
+        rowsCounter: 1, statusBar: 1
+    });
     expect(result.statusTag).toBe('TF-STATUS');
     expect(result.statusInHost).toBe(true);
     expect(result.statusClass).toBe('status');
     expect(result.statusParts).toEqual({ label: true, message: true });
-    expect(result.legacyStatuses).toBe(0);
     expect(result.filtered).toBeGreaterThan(0);
     expect(result.filtered).toBeLessThan(result.before);
     expect(result.restored).toBe(result.before);

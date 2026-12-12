@@ -231,12 +231,29 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             ).filter((row) => row.offsetParent !== null).length
         };
 
-        // The hosts carry the legacy classes
-        // (ROADMAP/v1-webcomponents-investigation.md), so exclude them: no
-        // legacy paging or results control was rendered beside them.
-        const legacyResultsLeftovers = document.querySelectorAll(
-            'select.rspg, span.rspgSpan'
-        ).length;
+        // Legacy setResultsPerPageLegacy() renders the label as a <span>
+        // immediately followed by the <select> (src/modules/paging.js).
+        // The hosts render their controls in shadow roots, so `children`
+        // reads only light-DOM siblings.
+        const isLegacyResults = (node) =>
+            (node.nodeName === 'SPAN' &&
+                node.nextElementSibling &&
+                node.nextElementSibling.nodeName === 'SELECT') ||
+            (node.nodeName === 'SELECT' &&
+                node.previousElementSibling &&
+                node.previousElementSibling.nodeName === 'SPAN');
+        const legacyResultsCount = () => Array.from(
+            resultsHost.parentElement.children
+        ).filter(isLegacyResults).length;
+        const legacyResultsLeftovers = legacyResultsCount();
+        // A label and selector added beside the host are counted.
+        const injectedLabel = document.createElement('span');
+        const injectedResults = document.createElement('select');
+        resultsHost.parentElement.append(injectedLabel, injectedResults);
+        const legacyResultsAfterInjection = legacyResultsCount();
+        injectedLabel.remove();
+        injectedResults.remove();
+
         // Legacy initLegacy() appends its spans, selector and buttons to
         // the pager container (src/modules/paging.js). The element renders
         // those controls in its shadow root and leaves only the host in
@@ -274,6 +291,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
             resultsBefore,
             afterLength,
             legacyResultsLeftovers,
+            legacyResultsAfterInjection,
             legacyLeftovers,
             legacyLeftoversAfterInjection,
             loaderShown,
@@ -309,6 +327,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         attr: '25', totalPages: '48', page: '5', visible: 25
     });
     expect(result.legacyResultsLeftovers).toBe(0);
+    expect(result.legacyResultsAfterInjection).toBe(2);
     expect(result.legacyLeftovers).toBe(0);
     expect(result.legacyLeftoversAfterInjection).toBe(1);
     expect(result.pagerStyles).toEqual({
