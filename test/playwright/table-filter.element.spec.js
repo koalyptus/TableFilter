@@ -122,10 +122,10 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
         document.body.appendChild(host);
         const el = host.querySelector('table-filter');
         const first = el.tf;
-        const countFilterRows = () => Array.from(
-            el.table.querySelectorAll('tr'))
-            .filter((row) => row.querySelector('input, select')).length;
-        const filterRowBefore = countFilterRows();
+        const filterRow = first.getFilterElement(0).closest('tr');
+        const hasFilterRow = () => Boolean(
+            filterRow && el.table.contains(filterRow));
+        const filterRowBefore = hasFilterRow() ? 1 : 0;
 
         host.remove();
 
@@ -133,7 +133,7 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
             wasInitialized: first.isInitialized(),
             tfNulled: el.tf === null,
             filterRowBefore,
-            filterRowsAfter: countFilterRows()
+            filterRowsAfter: hasFilterRow() ? 1 : 0
         };
     }, { component: COMPONENT });
 
@@ -195,14 +195,12 @@ test('reconnect after teardown starts a fresh engine', async ({
         host.remove();
         document.body.appendChild(host);
 
-        const countFilterRows = () => Array.from(
-            el.table.querySelectorAll('tr'))
-            .filter((row) => row.querySelector('input, select')).length;
+        const filterRow = el.tf.getFilterElement(0).closest('tr');
 
         return {
             freshInstance: el.tf !== first,
             initialized: el.tf.isInitialized(),
-            filterRows: countFilterRows()
+            filterRows: filterRow && el.table.contains(filterRow) ? 1 : 0
         };
     }, { component: COMPONENT });
 

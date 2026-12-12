@@ -149,7 +149,8 @@ test('a configured filters-row class is waited on by its own selector',
     async ({ page }) => {
         await page.goto(FIXTURE);
         const result = await mountTheme(page,
-            BASE_ATTRIBUTES + ' flts-row-css-class="my-fltrow"', null);
+            BASE_ATTRIBUTES +
+            ' flts-row-css-class="123-row filters:row foo.bar"', null);
 
         expect(result.initialized).toBe(true);
         // The shipped background applies to the default class name.
