@@ -122,8 +122,11 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
         document.body.appendChild(host);
         const el = host.querySelector('table-filter');
         const first = el.tf;
+        const fltRowClasses = el.tf.fltsRowCssClass.split(/\s+/)
+            .filter(Boolean);
+        const fltRowSelector = '.' + fltRowClasses.join('.');
         const filterRowBefore =
-            el.table.querySelectorAll('.fltrow').length;
+            el.table.querySelectorAll(fltRowSelector).length;
 
         host.remove();
 
@@ -131,7 +134,7 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
             wasInitialized: first.isInitialized(),
             tfNulled: el.tf === null,
             filterRowBefore,
-            filterRowsAfter: el.table.querySelectorAll('.fltrow').length
+            filterRowsAfter: el.table.querySelectorAll(fltRowSelector).length
         };
     }, { component: COMPONENT });
 
@@ -193,10 +196,14 @@ test('reconnect after teardown starts a fresh engine', async ({
         host.remove();
         document.body.appendChild(host);
 
+        const fltRowClasses = el.tf.fltsRowCssClass.split(/\s+/)
+            .filter(Boolean);
+        const fltRowSelector = '.' + fltRowClasses.join('.');
+
         return {
             freshInstance: el.tf !== first,
             initialized: el.tf.isInitialized(),
-            filterRows: el.table.querySelectorAll('.fltrow').length
+            filterRows: el.table.querySelectorAll(fltRowSelector).length
         };
     }, { component: COMPONENT });
 

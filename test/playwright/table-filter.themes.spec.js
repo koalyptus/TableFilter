@@ -38,7 +38,15 @@ async function mountTheme(page, attributes, themeName) {
             '</table-filter>';
             document.body.appendChild(host);
         }, { attributes, component: COMPONENT, table: TABLE });
-    await page.waitForSelector('table-filter .fltrow');
+    const fltRowHandle = await page.waitForFunction(() => {
+        const el = document.querySelector('table-filter');
+        return el && el.tf && el.tf.isInitialized() ?
+            el.tf.fltsRowCssClass : null;
+    }, null, { timeout: 15000 });
+    const fltRowClass = await fltRowHandle.jsonValue();
+    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
+    const fltRowSelector = 'table-filter .' + fltRowClasses.join('.');
+    await page.waitForSelector(fltRowSelector);
     // The loader imports the main stylesheet and then the theme
     // stylesheet; wait for both sheets to carry rules.
     await page.waitForFunction(() => {
@@ -58,6 +66,8 @@ async function mountTheme(page, attributes, themeName) {
         const el = document.querySelector('table-filter');
         const tableEl = el.table;
         const tf = el.tf;
+        const fltRowClasses = tf.fltsRowCssClass.split(/\s+/).filter(Boolean);
+        const fltRowSelector = '.' + fltRowClasses.join('.');
         const pick = (node, props) => {
             const style = getComputedStyle(node);
             return props.reduce((state, prop) => {
@@ -88,7 +98,7 @@ async function mountTheme(page, attributes, themeName) {
                 'borderBottomColor', 'borderBottomStyle']),
             td: pick(tableEl.querySelector('tbody td'), [
                 'padding', 'borderBottomColor', 'borderBottomStyle']),
-            fltrow: pick(tableEl.querySelector('.fltrow'), [
+            fltrow: pick(tableEl.querySelector(fltRowSelector), [
                 'backgroundColor']),
             flt: pick(tableEl.querySelector('.flt'), [
                 'borderTopColor', 'borderTopStyle']),

@@ -19,9 +19,20 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         () => Boolean(customElements.get('table-filter'))
     );
 
-    // The engine initialised on connect, so it inserted its filter row
-    // into the wrapped table (#demo, from the countries-table partial).
-    await page.waitForSelector('table-filter #demo .fltrow', {
+    // The engine initialised on connect, so it inserted its filter
+    // row into the wrapped table (#demo, from the countries-table
+    // partial). Resolve the configured filter-row class from the
+    // engine instead of assuming the default.
+    const fltRowHandle = await page.waitForFunction(() => {
+        const el = document.querySelector('table-filter');
+        return el && el.tf && el.tf.isInitialized() ?
+            el.tf.fltsRowCssClass : null;
+    }, null, { timeout: 15000 });
+    const fltRowClass = await fltRowHandle.jsonValue();
+    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
+    const fltRowSelector = 'table-filter #demo .' +
+        fltRowClasses.join('.');
+    await page.waitForSelector(fltRowSelector, {
         timeout: 15000
     });
 
@@ -105,7 +116,10 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             // the engine-built filter row and controls inside
             // <table-filter>.
             filtersState: (() => {
-                const row = el.table.querySelector('.fltrow');
+                const fltRowClasses = tf.fltsRowCssClass.split(/\s+/)
+                    .filter(Boolean);
+                const fltRowSelector = '.' + fltRowClasses.join('.');
+                const row = el.table.querySelector(fltRowSelector);
                 const cells = row.querySelectorAll('td');
                 const cellStyle = getComputedStyle(cells[0]);
                 const selectStyle = getComputedStyle(
@@ -281,7 +295,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         cellTextOverflow: 'ellipsis'
     });
     expect(result.filtersState).toEqual({
-        rowClass: 'fltrow',
+        rowClass: fltRowClass,
         rowBackground: 'rgb(234, 234, 234)',
         cellPadding: '3.2px',
         cellBorderTop: 'rgb(244, 244, 244)',

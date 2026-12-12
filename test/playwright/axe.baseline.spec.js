@@ -15,11 +15,17 @@ test(`Axe baseline (report-only): ${DEMO_PAGE}`, async (
 ) => {
     await page.goto(`/${DEMO_PAGE}`);
     await page.waitForSelector('#demo');
-    // fltrow: default flts_row_css_class (src/tablefilter.js)
+    // Resolve the configured filter-row class from the demo's global
+    // TableFilter instance instead of assuming the default.
     // state: attached — the status bar is empty (zero height) until a
     // message arrives, so a visibility wait would only resolve when
     // the stylesheet happens to give the empty container height.
-    await page.waitForSelector('#demo .fltrow, #demo .status', {
+    const fltRowClass = await page.evaluate(() => {
+        return window.tf ? window.tf.fltsRowCssClass : 'fltrow';
+    });
+    const fltRowClasses = fltRowClass.split(/\s+/).filter(Boolean);
+    const fltRowSelector = '#demo .' + fltRowClasses.join('.');
+    await page.waitForSelector(fltRowSelector + ', #demo .status', {
         state: 'attached',
         timeout: 15000
     });
