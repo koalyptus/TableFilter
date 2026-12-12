@@ -71,7 +71,7 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
         text: 'No results'
     });
     expect(await legacyOverlayProbe(page, 'tf-no-results', '#demo', 'after'))
-        .toEqual({ leftover: false, leftoverAfterInjection: true });
+        .toEqual({ displaced: false, displacedAfterInjection: true });
 
     // Loader mounts hidden (init calls show(NONE) after closeDelay) and
     // carries the configured text in the element's message part.
@@ -383,6 +383,6 @@ test(`paging mounts on <tf-pager>: ${DEMO_PAGE}`, async ({ page }) => {
     // The loader sits directly before the table where the legacy div
     // would be.
     expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
-        .toEqual({ leftover: false, leftoverAfterInjection: true });
+        .toEqual({ displaced: false, displacedAfterInjection: true });
     expect(pageErrors).toEqual([]);
 });

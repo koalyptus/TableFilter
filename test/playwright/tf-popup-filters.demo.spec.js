@@ -62,7 +62,7 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
         });
         expect(await legacyOverlayProbe(
             page, 'tf-no-results', '#demo', 'after'))
-            .toEqual({ leftover: false, leftoverAfterInjection: true });
+            .toEqual({ displaced: false, displacedAfterInjection: true });
 
         // The activity indicator routes through the element as well
         // (#1102): the host carries the legacy class and its message
@@ -82,7 +82,7 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             hasMessage: true
         });
         expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
-            .toEqual({ leftover: false, leftoverAfterInjection: true });
+            .toEqual({ displaced: false, displacedAfterInjection: true });
 
         const initial = await page.evaluate(() => {
             const hosts = Array.from(

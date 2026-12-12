@@ -50,7 +50,7 @@ test(`help mounts through the bridge: ${DEMO_PAGE}`, async ({ page }) => {
         text: 'No results'
     });
     expect(await legacyOverlayProbe(page, 'tf-no-results', '#demo', 'after'))
-        .toEqual({ leftover: false, leftoverAfterInjection: true });
+        .toEqual({ displaced: false, displacedAfterInjection: true });
 
     // The activity indicator routes through the element as well
     // (#1102): the host carries the legacy class and its message
@@ -70,7 +70,7 @@ test(`help mounts through the bridge: ${DEMO_PAGE}`, async ({ page }) => {
         hasMessage: true
     });
     expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
-        .toEqual({ leftover: false, leftoverAfterInjection: true });
+        .toEqual({ displaced: false, displacedAfterInjection: true });
 
     const result = await page.evaluate(() => {
         const host = document.querySelector('tf-help');

@@ -71,8 +71,8 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
         const noResultsPosition = await legacyOverlayProbe(
             page, 'tf-no-results', '#demo', 'after');
         expect(noResultsPosition).toEqual({
-            leftover: false,
-            leftoverAfterInjection: true
+            displaced: false,
+            displacedAfterInjection: true
         });
 
         // The activity indicator routes through the element as well
@@ -95,8 +95,8 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
         const loaderPosition = await legacyOverlayProbe(
             page, 'tf-loader', '#demo', 'before');
         expect(loaderPosition).toEqual({
-            leftover: false,
-            leftoverAfterInjection: true
+            displaced: false,
+            displacedAfterInjection: true
         });
 
         const result = await page.evaluate(() => {

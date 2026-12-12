@@ -140,7 +140,7 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         // The loader sits directly before the table where the legacy div
         // would be.
         expect(await legacyOverlayProbe(page, 'tf-loader', '#books', 'before'))
-            .toEqual({ leftover: false, leftoverAfterInjection: true });
+            .toEqual({ displaced: false, displacedAfterInjection: true });
         expect(state.pagerTotalPages).toBe('2');
         expect(state.visibleRows).toBe(10);
         expect(state.themeHref).toContain('default/default.css');

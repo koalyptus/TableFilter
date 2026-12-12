@@ -399,9 +399,9 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
     // The loader sits directly before the table and the no-results
     // message directly after it, where the legacy divs would be.
     expect(await legacyOverlayProbe(page, 'tf-loader', '#demo', 'before'))
-        .toEqual({ leftover: false, leftoverAfterInjection: true });
+        .toEqual({ displaced: false, displacedAfterInjection: true });
     expect(await legacyOverlayProbe(page, 'tf-no-results', '#demo', 'after'))
-        .toEqual({ leftover: false, leftoverAfterInjection: true });
+        .toEqual({ displaced: false, displacedAfterInjection: true });
     expect(result.noResultsTag).toBe('TF-NO-RESULTS');
     expect(result.noResultsInHost).toBe(true);
     expect(result.noResultsText).toContain('No results');
