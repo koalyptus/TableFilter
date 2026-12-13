@@ -1957,6 +1957,34 @@ test('checklist bridge uses tf-checklist with the legacy config',
         expect(result.initialized).toBe(false);
     });
 
+test('checklist bridge leaves the listbox unnamed for an empty header',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+
+        const html =
+            '<thead><tr><th></th></tr></thead>' +
+            '<tbody><tr><td>Sydney</td></tr></tbody>';
+
+        const result = await page.evaluate(async (rawHtml) => {
+            const tf = await window.mountChecklist('ce-checklist-noname',
+                { col_0: 'checklist' }, rawHtml);
+            const host = window.checklistHost(tf, 0);
+            const listbox = host.shadowRoot.querySelector(
+                '[part="listbox"]');
+            const state = {
+                listboxLabel: host.getAttribute(
+                    'accessible-listbox-label'),
+                ariaLabel: listbox.getAttribute('aria-label')
+            };
+            tf.destroy();
+            return state;
+        }, html);
+
+        expect(result.listboxLabel).toBe('');
+        expect(result.ariaLabel).toBeNull();
+    });
+
 // The leftover check resolves the container and list classes from the
 // feature, so it counts legacy markup that carries a configured class.
 test('checklist leftover check follows the configured classes',
@@ -3293,6 +3321,44 @@ test('dropdown bridge falls back to the legacy markup without the element',
         expect(result.className).toBe('flt');
         expect(result.options).toBe(5);
         expect(result.values).toEqual(['']);
+        expect(result.visible).toBe(1);
+    });
+
+test('dropdown bridge falls back when tf-dropdown lacks the bridge methods',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            class Foreign extends HTMLElement {}
+            customElements.define('tf-dropdown', Foreign);
+
+            const tf = await window.mountDropdown('ce-dropdown-foreign',
+                { col_0: 'select' }, html);
+            const slc = tf.getFilterElement(0);
+            const state = {
+                foreign: customElements.get('tf-dropdown') === Foreign,
+                hosts: document.querySelectorAll('tf-dropdown').length,
+                tag: slc ? slc.nodeName : null,
+                className: slc ? slc.className : null,
+                options: slc ? slc.querySelectorAll('option').length : 0
+            };
+
+            slc.value = 'Paris';
+            slc.dispatchEvent(new Event('change', { bubbles: true }));
+            state.visible = Array.from(document.querySelectorAll(
+                '#ce-dropdown-foreign tbody tr'))
+                .filter((row) => row.style.display !== 'none').length;
+
+            tf.destroy();
+            return state;
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.foreign).toBe(true);
+        expect(result.hosts).toBe(0);
+        expect(result.tag).toBe('SELECT');
+        expect(result.className).toBe('flt');
+        expect(result.options).toBe(5);
         expect(result.visible).toBe(1);
     });
 

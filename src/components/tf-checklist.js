@@ -47,6 +47,8 @@
  * legacy webpack bundle; consumers load it as a module.
  */
 
+import {normalizeOption} from './options.js';
+
 const LISTBOX_ID = 'listbox';
 
 const OPTION_SELECTOR = '[part~="option"]';
@@ -59,25 +61,6 @@ TEMPLATE.innerHTML = `
     <div part="listbox" id="${LISTBOX_ID}" role="listbox"
         aria-multiselectable="true" tabindex="0" hidden></div>
 `;
-
-/**
- * Normalize an option entry into `{value, text, disabled, selected}`.
- * @param {*} entry Primitive value or `{value, text, disabled, selected}`
- * @returns {Object} Normalized option
- */
-function normalizeOption(entry) {
-    const isObject = entry !== null && typeof entry === 'object';
-    const raw = isObject ? entry.value : entry;
-    const value = raw == null ? '' : String(raw);
-    const text = isObject && entry.text != null ?
-        String(entry.text) : value;
-    return {
-        value,
-        text,
-        disabled: Boolean(isObject && entry.disabled),
-        selected: Boolean(isObject && entry.selected)
-    };
-}
 
 /**
  * Multi-select checklist filter with an always-visible listbox.

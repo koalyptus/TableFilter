@@ -40,32 +40,12 @@
  * legacy webpack bundle; consumers load it as a module.
  */
 
+import {normalizeOption} from './options.js';
+
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `
     <select part="select"></select>
 `;
-
-/**
- * Normalize an option entry into
- * `{value, text, disabled, selected, hidden}`.
- * @param {*} entry Primitive value or
- *   `{value, text, disabled, selected, hidden}`
- * @returns {Object} Normalized option
- */
-function normalizeOption(entry) {
-    const isObject = entry !== null && typeof entry === 'object';
-    const raw = isObject ? entry.value : entry;
-    const value = raw == null ? '' : String(raw);
-    const text = isObject && entry.text != null ?
-        String(entry.text) : value;
-    return {
-        value,
-        text,
-        disabled: Boolean(isObject && entry.disabled),
-        selected: Boolean(isObject && entry.selected),
-        hidden: Boolean(isObject && entry.hidden)
-    };
-}
 
 /**
  * Drop-down filter with a native select in an open shadow root.

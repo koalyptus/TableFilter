@@ -43,27 +43,6 @@ export class Dropdown extends BaseDropdown {
          */
         this.multipleSlcTooltip = defaultsStr(f.multiple_slc_tooltip,
             'Use Ctrl/Cmd key for multiple selections');
-
-        /**
-         * `<tf-dropdown>` hosts, when the bridge is active
-         * @type {Array}
-         * @private
-         */
-        this.ceElms = [];
-
-        /**
-         * Handlers bound to each `<tf-dropdown>` host
-         * @type {Array}
-         * @private
-         */
-        this.ceEvt = [];
-
-        /**
-         * Column names cached per column for `<tf-dropdown>` hosts
-         * @type {Array}
-         * @private
-         */
-        this.ceNames = [];
     }
 
 
@@ -113,28 +92,12 @@ export class Dropdown extends BaseDropdown {
      * @param {Number} colIndex Column index
      * @private
      */
-    syncCEName(colIndex) {
+    syncCELabel(colIndex) {
         let host = this.ceElms[colIndex];
         if (!host) {
             return;
         }
         host.setAttribute('accessible-label', this.getCEName(colIndex));
-    }
-
-    /**
-     * Return the column name: its header text, or an empty string
-     * when the header is empty
-     * @param {Number} colIndex Column index
-     * @returns {String} Column name
-     * @private
-     */
-    getCEName(colIndex) {
-        let name = this.ceNames[colIndex];
-        if (!name) {
-            name = this.tf.getHeadersText()[colIndex] || '';
-            this.ceNames[colIndex] = name;
-        }
-        return name;
     }
 
     /**
@@ -145,6 +108,38 @@ export class Dropdown extends BaseDropdown {
         let multipleFlts = this.tf.getFiltersByType(MULTIPLE, true);
         let colIdxs = selectFlts.concat(multipleFlts);
         this.refreshFilters(colIdxs);
+    }
+
+    // TODO(#965): drop this fork once <tf-dropdown> is part of the
+    // published bundle so the element path is the only path.
+    /**
+     * Whether the feature renders through `<tf-dropdown>`.
+     * A definition is accepted when it exposes the bridge methods and
+     * the shadow select the bridge renders into.
+     * @returns {Boolean} True when the bridge renders through the element
+     * @private
+     */
+    canUseCE() {
+        const DropdownElement = typeof customElements === 'undefined' ?
+            null : customElements.get('tf-dropdown');
+        if (!DropdownElement ||
+            typeof DropdownElement.prototype.setOptions !== 'function' ||
+            typeof DropdownElement.prototype.getSelectedValues !==
+                'function' ||
+            typeof DropdownElement.prototype.setSelectedValues !==
+                'function') {
+            return false;
+        }
+
+        let probe;
+        try {
+            probe = document.createElement('tf-dropdown');
+        } catch (e) {
+            return false;
+        }
+        const shadow = probe.shadowRoot;
+        return Boolean(shadow &&
+            shadow.querySelector('[part="select"]'));
     }
 
     /**
@@ -176,12 +171,7 @@ export class Dropdown extends BaseDropdown {
             this.initialized = true;
         }
 
-        // <tf-dropdown> hosts render when the element is defined; the
-        // legacy select renders otherwise.
-        // TODO(#965): drop this fork once <tf-dropdown> is part of the
-        // published bundle so the element path is the only path.
-        if (typeof customElements !== 'undefined' &&
-            customElements.get('tf-dropdown')) {
+        if (this.canUseCE()) {
             this.initCE(colIndex, isExternal, container);
         } else {
             this.initLegacy(colIndex, isExternal, container);
@@ -231,7 +221,7 @@ export class Dropdown extends BaseDropdown {
         addEvt(host, 'focusin', evt.focusin);
         addEvt(host, 'selection-change', evt.selectionChange);
 
-        this.syncCEName(colIndex);
+        this.syncCELabel(colIndex);
 
         if (!tf.loadFltOnDemand) {
             this.build(colIndex);
@@ -402,14 +392,14 @@ export class Dropdown extends BaseDropdown {
         host.setOptions(this.getOptionEntries(colIndex, isLinked,
             excludedOpts));
         host.setAttribute('filled', '1');
-        this.syncCEName(colIndex);
+        this.syncCELabel(colIndex);
     }
 
     /**
      * Return the drop-down entries in render order: the reset option,
      * the optional empty and non-empty options, then the column values.
-     * A value matching the host's current value is preselected on the
-     * load-on-demand path, as in `addOptions()`.
+     * A value matching the filter element's current value is
+     * preselected on the load-on-demand path.
      * @param {Number} colIndex     Column index
      * @param {Boolean} isLinked    Enable linked refresh behaviour
      * @param {Array} excludedOpts  Array of excluded options
@@ -418,8 +408,8 @@ export class Dropdown extends BaseDropdown {
      */
     getOptionEntries(colIndex, isLinked, excludedOpts) {
         let tf = this.tf;
-        let host = this.ceElms[colIndex];
-        let slcValue = host ? host.value : '';
+        let flt = tf.getFilterElement(colIndex);
+        let slcValue = flt ? flt.value : '';
 
         let entries = [{
             value: '',
@@ -463,64 +453,22 @@ export class Dropdown extends BaseDropdown {
      * @param {Array} excludedOpts  Array of excluded options
      */
     addOptions(colIndex, slc, isLinked, excludedOpts) {
-        let tf = this.tf,
-            slcValue = slc.value;
-
         slc.innerHTML = '';
-        slc = this.addFirstOption(slc);
 
-        for (let y = 0; y < this.opts.length; y++) {
-            if (this.opts[y] === '') {
-                continue;
-            }
-            let val = this.opts[y]; //option value
-            let lbl = this.isCustom ? this.optsTxt[y] : val; //option text
-            let isDisabled = false;
-            if (isLinked && tf.disableExcludedOptions &&
-                has(excludedOpts, matchCase(val, tf.caseSensitive),
-                    tf.caseSensitive)) {
-                isDisabled = true;
-            }
-
-            let opt;
-            //fill select on demand
-            if (tf.loadFltOnDemand && slcValue === this.opts[y] &&
-                tf.getFilterType(colIndex) === SELECT) {
-                opt = createOpt(lbl, val, true);
-            } else {
-                opt = createOpt(lbl, val, false);
-            }
-            if (isDisabled) {
-                opt.disabled = true;
-            }
-            slc.appendChild(opt);
-        }// for y
+        this.getOptionEntries(colIndex, isLinked, excludedOpts)
+            .forEach((entry) => {
+                let opt = createOpt(entry.text, entry.value,
+                    entry.selected);
+                if (entry.disabled) {
+                    opt.disabled = true;
+                }
+                if (entry.hidden) {
+                    opt.style.display = NONE;
+                }
+                slc.appendChild(opt);
+            });
 
         slc.setAttribute('filled', '1');
-    }
-
-    /**
-     * Add drop-down header option
-     * @param {Object} slc Select DOM element
-     */
-    addFirstOption(slc) {
-        let tf = this.tf;
-        let colIdx = tf.getColumnIndexFromFilterId(slc.id);
-        let opt0 = createOpt((!this.enableSlcResetFilter ?
-            '' : tf.getClearFilterText(colIdx)), '');
-        if (!this.enableSlcResetFilter) {
-            opt0.style.display = NONE;
-        }
-        slc.appendChild(opt0);
-        if (tf.enableEmptyOption) {
-            let opt1 = createOpt(tf.emptyText, tf.emOperator);
-            slc.appendChild(opt1);
-        }
-        if (tf.enableNonEmptyOption) {
-            let opt2 = createOpt(tf.nonEmptyText, tf.nmOperator);
-            slc.appendChild(opt2);
-        }
-        return slc;
     }
 
     /**
