@@ -10,6 +10,10 @@
 <p>
     This demo shows how to implement a theme roller.
 </p>
+<p>
+    The drop-down filters of the fourth and fifth columns are rendered
+    through the <code>&lt;tf-dropdown&gt;</code> custom element.
+</p>
 
 <!-- @import partials/pre.html -->
 
@@ -25,6 +29,11 @@
 <!-- @import partials/books.html -->
 
 <!-- @import partials/tablefilter-script.html -->
+<!-- TODO(#965): <tf-dropdown> is absent from both published bundles, so
+     the page imports it from source; `type="module"` is deferred, so
+     init waits for the registration. Both go away once the bundle
+     registers <tf-dropdown>. -->
+<script type="module" src="../src/components/tf-dropdown.js"></script>
 <script data-config>
 var tfConfig = {
     base_path: '../dist/tablefilter/',
@@ -84,21 +93,25 @@ var tfConfig = {
     extensions: [{ name: 'sort' }]
 };
 
-var tf = new TableFilter('books', tfConfig, 2);
-tf.init();
+Promise.all([
+    customElements.whenDefined('tf-dropdown')
+]).then(function () {
+    var tf = new TableFilter('books', tfConfig, 2);
+    tf.init();
 
-// TableFilter themes
-var THEMES = {
-    'default': tf.themesPath + 'default/default.css',
-    'mytheme': tf.themesPath + 'mytheme/mytheme.css',
-    'skyblue': tf.themesPath + 'skyblue/skyblue.css',
-    'transparent': tf.themesPath + 'transparent/transparent.css'
-};
+    // TableFilter themes
+    window.THEMES = {
+        'default': tf.themesPath + 'default/default.css',
+        'mytheme': tf.themesPath + 'mytheme/mytheme.css',
+        'skyblue': tf.themesPath + 'skyblue/skyblue.css',
+        'transparent': tf.themesPath + 'transparent/transparent.css'
+    };
 
-function changeTheme(name){
-    var stylesheet = tf.getStylesheet('default');
-    stylesheet.href = THEMES[name];
-}
+    window.changeTheme = function (name) {
+        var stylesheet = tf.getStylesheet('default');
+        stylesheet.href = THEMES[name];
+    };
+});
 </script>
 
 <!-- @import partials/pre-inline-script.html -->
