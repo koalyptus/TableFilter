@@ -64,6 +64,13 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
             return el && getComputedStyle(el).display === 'none';
         }, null, { timeout: 15000 });
 
+        // The theme link loads asynchronously after init.
+        await page.waitForFunction(() => {
+            const link = document.getElementById('TFdefault');
+            return Boolean(link && link.sheet &&
+                link.sheet.cssRules.length > 0);
+        }, null, { timeout: 10000 });
+
         const state = await page.evaluate(() => {
             const q = (s) => document.querySelector(s);
             const qa = (s) => Array.from(document.querySelectorAll(s));
@@ -310,12 +317,6 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 getComputedStyle(select).borderTopColor ===
                     'rgb(153, 153, 153)';
         }, null, { timeout: 8000 });
-
-        const restoredSelect = await page.evaluate(() => getComputedStyle(
-            document.querySelector('tf-dropdown').shadowRoot
-                .querySelector('[part="select"]')
-        ).borderTopColor);
-        expect(restoredSelect).toBe('rgb(153, 153, 153)');
 
         expect(pageErrors).toEqual([]);
     });
