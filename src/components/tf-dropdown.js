@@ -18,6 +18,7 @@
  * primitive value or an object with `value`, `text`, `disabled`,
  * `selected` and `hidden`; `text` defaults to the value and option
  * text renders as `textContent` (markup shown literally, XSS-safe).
+ * Each rendered option carries `part="option"`.
  * `setOptions()`
  * clears the previous selection. `setSelectedValues()` selects the
  * options matching the given values and `getSelectedValues()` returns
@@ -216,6 +217,7 @@ export class TfDropdownElement extends HTMLElement {
             option.disabled = entry.disabled;
             option.selected = entry.selected;
             option.hidden = entry.hidden;
+            option.setAttribute('part', 'option');
             this._select.appendChild(option);
         });
     }

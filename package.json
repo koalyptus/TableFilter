@@ -97,6 +97,6 @@
   },
   "homepage": "https://www.tablefilter.com",
   "dependencies": {
-    "dompurify": "^3.5.0"
+    "dompurify": "^3.5.1"
   }
 }

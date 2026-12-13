@@ -665,7 +665,7 @@ test('shipped stylesheet styles the select part like select.flt_multi',
             document.body.appendChild(legacy);
 
             const el = document.createElement('tf-dropdown');
-            el.className = 'flt_multi';
+            el.className = 'my_multi';
             el.setAttribute('multiple', '');
             el.setOptions(['a']);
             document.body.appendChild(el);
@@ -685,15 +685,24 @@ test('shipped stylesheet styles the select part like select.flt_multi',
                 'verticalAlign', 'borderTopLeftRadius', 'boxSizing',
                 'fontSize'];
             const sr = el.shadowRoot;
+            const elementOption = sr.querySelector('[part="option"]');
             return {
                 element: style(sr.querySelector('[part="select"]'), PROPS),
                 legacy: style(legacy, PROPS),
-                hostBorderWidth: getComputedStyle(el).borderTopWidth
+                hostBorderWidth: getComputedStyle(el).borderTopWidth,
+                optionPart: elementOption &&
+                    elementOption.getAttribute('part'),
+                elementOption: style(elementOption,
+                    ['paddingTop', 'paddingBottom']),
+                legacyOption: style(legacy.querySelector('option'),
+                    ['paddingTop', 'paddingBottom'])
             };
         }, COMPONENT);
 
         expect(result.element).toEqual(result.legacy);
         expect(result.hostBorderWidth).toBe('0px');
+        expect(result.optionPart).toBe('option');
+        expect(result.elementOption).toEqual(result.legacyOption);
     });
 
 // Each shipped theme recolours the part border with its `.flt`
@@ -731,7 +740,7 @@ test('shipped themes keep the select part on the legacy colours',
                 document.body.appendChild(single);
 
                 const multi = document.createElement('tf-dropdown');
-                multi.className = 'flt_multi';
+                multi.className = 'my_multi';
                 multi.setAttribute('multiple', '');
                 multi.setOptions(['a']);
                 document.body.appendChild(multi);

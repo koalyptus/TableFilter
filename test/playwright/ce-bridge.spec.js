@@ -2710,7 +2710,6 @@ window.mountDropdown = async function (id, config, html) {
         base_path: '/dist/tablefilter/'
     }, config));
     tf.init();
-    window.tf = tf;
     return tf;
 };
 `;
@@ -2736,7 +2735,6 @@ test('dropdown bridge uses tf-dropdown with the legacy config',
                 isCE: Boolean(host) && host.nodeName === 'TF-DROPDOWN',
                 id: host.id,
                 col: host.getAttribute('col'),
-                ct: host.getAttribute('ct'),
                 className: host.className,
                 filled: host.getAttribute('filled'),
                 filterId: tf.getFilterId(0),
@@ -2764,7 +2762,6 @@ test('dropdown bridge uses tf-dropdown with the legacy config',
         expect(result.isCE).toBe(true);
         expect(result.id).toBe('flt0_ce-dropdown');
         expect(result.col).toBe('0');
-        expect(result.ct).toBe('0');
         expect(result.className).toBe('flt');
         expect(result.filled).toBe('1');
         expect(result.filterId).toBe(result.id);
@@ -2792,6 +2789,32 @@ test('dropdown bridge uses tf-dropdown with the legacy config',
         expect(result.active).toEqual(['flt0_ce-dropdown']);
         expect(result.removed).toBe(true);
         expect(result.initialized).toBe(false);
+    });
+
+test('dropdown bridge leaves the select unnamed for an empty header',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const html =
+            '<thead><tr><th></th></tr></thead>' +
+            '<tbody><tr><td>Sydney</td></tr></tbody>';
+
+        const result = await page.evaluate(async (rawHtml) => {
+            const tf = await window.mountDropdown('ce-dropdown-noname',
+                { col_0: 'select' }, rawHtml);
+            const host = window.dropdownHost(tf, 0);
+            const select = window.dropdownSelect(host);
+            const state = {
+                accessibleLabel: host.getAttribute('accessible-label'),
+                selectLabel: select.getAttribute('aria-label')
+            };
+            tf.destroy();
+            return state;
+        }, html);
+
+        expect(result.accessibleLabel).toBe('');
+        expect(result.selectLabel).toBeNull();
     });
 
 test('dropdown bridge filters the table from a select pick',
@@ -2914,7 +2937,7 @@ test('dropdown bridge maps selectOptions and setFilterValue (multiple)',
             const selected = dropdown.getValues(0);
 
             tf.setFilterValue(0, 'Sydney');
-            const single = dropdown.getValues(0);
+            const added = dropdown.getValues(0);
 
             tf.setFilterValue(0, 'Sydney || Perth');
             const orString = dropdown.getValues(0);
@@ -2936,12 +2959,14 @@ test('dropdown bridge maps selectOptions and setFilterValue (multiple)',
             };
 
             tf.destroy();
-            return { selected, single, orString, emptied, noop, reset,
+            return { selected, added, orString, emptied, noop, reset,
                 cleared };
         }, DROPDOWN_TABLE_HTML);
 
         expect(result.selected).toEqual(['Perth', 'Sydney']);
-        expect(result.single).toEqual(['Sydney']);
+        // Legacy `selectOptions()` adds to the selection: a later
+        // `setFilterValue()` keeps the previously selected values.
+        expect(result.added).toEqual(['Perth', 'Sydney']);
         expect(result.orString).toEqual(['Perth', 'Sydney']);
         expect(result.emptied).toEqual([]);
         expect(result.noop).toEqual([]);

@@ -41,7 +41,7 @@
     background                  transparent url(themes/btn_filter.png) center center no-repeat !important
 
 // input and select filter type
-.flt
+flt-style()
     font-family                 inherit
     font-size                   inherit
     display                     block
@@ -61,6 +61,9 @@
         outline                 0 none
         box-shadow              0 1px 1px rgba(0, 0, 0, 0.075) inset,
                                 0 0 8px rgba(102, 175, 233, 0.6)
+
+.flt
+    flt-style()
 
 // multiple select type filter
 select.flt_multi
@@ -214,8 +217,9 @@ tf-popup-filter
  * <tf-dropdown> shadow part (src/components/tf-dropdown.js, #1163)
  *
  * The bridge applies the configured filter class to the host. The
- * `select` part carries the `.flt` declarations and the `flt_multi`
- * host variant carries the `select.flt_multi` box. The host clears the
+ * `select` part carries the `.flt` declarations; the `multiple`
+ * attribute variant carries the `select.flt_multi` box and the
+ * `option` part carries its option spacing. The host clears the
  * border width and height the `.flt` class sets on it; each theme
  * sheet recolours the part border.
  */
@@ -229,29 +233,14 @@ tf-dropdown
         border-width            0 !important
 
     &::part(select)
-        font-family             inherit
-        font-size               inherit
-        display                 block
-        color                   $filter-font-color
-        background-color        $filter-bg-color
-        border                  1px inset $filter-border-color
-        margin                  0
-        padding                 0 0 0 0.2em
-        width                   100%
-        height                  $filter-height
-        vertical-align          middle
-        border-radius           2px
-        box-sizing              border-box
+        flt-style()
 
-        &:focus
-            border-color        var(--tf-focus-ring, #66AFE9)
-            outline             0 none
-            box-shadow          0 1px 1px rgba(0, 0, 0, 0.075) inset,
-                                0 0 8px rgba(102, 175, 233, 0.6)
+    &[multiple]::part(select)
+        display                 inline-block
+        border                  1px solid $filter-border-color
+        padding                 0.2em
+        height                  90px
 
-    &.flt_multi
-        &::part(select)
-            display             inline-block
-            border              1px solid $filter-border-color
-            padding             0.2em
-            height              90px
+    &[multiple]::part(option)
+        padding-top             5px
+        padding-bottom          5px

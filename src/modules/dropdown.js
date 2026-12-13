@@ -122,8 +122,8 @@ export class Dropdown extends BaseDropdown {
     }
 
     /**
-     * Return the column name: its header text, or a position-based
-     * fallback when the header is empty
+     * Return the column name: its header text, or an empty string
+     * when the header is empty
      * @param {Number} colIndex Column index
      * @returns {String} Column name
      * @private
@@ -131,8 +131,7 @@ export class Dropdown extends BaseDropdown {
     getCEName(colIndex) {
         let name = this.ceNames[colIndex];
         if (!name) {
-            let header = this.tf.getHeadersText()[colIndex];
-            name = header || `Column ${colIndex + 1}`;
+            name = this.tf.getHeadersText()[colIndex] || '';
             this.ceNames[colIndex] = name;
         }
         return name;
@@ -155,13 +154,9 @@ export class Dropdown extends BaseDropdown {
      * @param  {DOMElement} container  Dom element containing the filter
      */
     init(colIndex, isExternal, container) {
-        // `init()` runs per select column (tablefilter.js), but the
-        // feature instance is shared and its emitter handlers are only
-        // registered on the first call; structural per-column setup
-        // (initCE/initLegacy) still runs every call.
+        // Emitter handlers are registered once on the first call.
+        // Per-column setup runs on every call.
         if (!this.initialized) {
-            // Store stable handler refs so `destroy()` removes the right
-            // listeners (the emitter keys on function identity).
             this.onBuildSelectFilter =
                 (tf, colIndex, isLinked, isExternal) =>
                     this.build(colIndex, isLinked, isExternal);
@@ -181,9 +176,8 @@ export class Dropdown extends BaseDropdown {
             this.initialized = true;
         }
 
-        // Bridge to <tf-dropdown> (#1163). The element is used when the
-        // source registers it (Vite / module load); otherwise the legacy
-        // select structure is rendered.
+        // <tf-dropdown> hosts render when the element is defined; the
+        // legacy select renders otherwise.
         // TODO(#965): drop this fork once <tf-dropdown> is part of the
         // published bundle so the element path is the only path.
         if (typeof customElements !== 'undefined' &&
@@ -212,7 +206,6 @@ export class Dropdown extends BaseDropdown {
         // `getFilterId()` and `getColumnIndexFromFilterId()` resolve it.
         host.id = tf.buildFilterId(colIndex);
         host.setAttribute('col', String(colIndex));
-        host.setAttribute('ct', String(colIndex));
         host.setAttribute('filled', '0');
         if (col === MULTIPLE) {
             host.setAttribute('multiple', '');
@@ -560,10 +553,10 @@ export class Dropdown extends BaseDropdown {
     }
 
     /**
-     * Select options on a <tf-dropdown> host. Values are matched against
-     * the rendered option values the way the legacy `selectOptions()`
-     * matches them, and the empty value clears the selection instead of
-     * being selected.
+     * Select options on a <tf-dropdown> host with the legacy
+     * `selectOptions()` matching: an empty first value clears the
+     * selection, other values add to it, and the empty option is
+     * never selected.
      * @param  {Number} colIndex Column index
      * @param  {Array}  values   Array of option values to select
      * @private
@@ -574,14 +567,14 @@ export class Dropdown extends BaseDropdown {
             return;
         }
 
-        let requested = values.filter((value) => String(value) !== '');
-        let selected = [];
         [].forEach.call(host.options, (option) => {
-            if (option.value !== '' && has(requested, option.value, true)) {
-                selected.push(option.value);
+            if (values[0] === '' || option.value === '') {
+                option.selected = false;
+            }
+            if (option.value !== '' && has(values, option.value, true)) {
+                option.selected = true;
             }
         });
-        host.setSelectedValues(selected);
     }
 
     /**
@@ -636,6 +629,7 @@ export class Dropdown extends BaseDropdown {
 
         this.ceElms = [];
         this.ceEvt = [];
+        this.ceNames = [];
     }
 
     /**
