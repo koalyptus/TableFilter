@@ -18,6 +18,7 @@ const DEMO_PAGE = 'demos/tf-theme-roller.html';
 const COMPONENTS = [
     'tf-checklist',
     'tf-clear-button',
+    'tf-dropdown',
     'tf-help',
     'tf-loader',
     'tf-no-results',
@@ -46,12 +47,14 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         // Singleton features render exactly one host each; the pop-up
         // filter element stays out of this demo (inline filters).
         for (const tag of COMPONENTS) {
-            if (tag === 'tf-checklist' || tag === 'tf-sort-header') {
+            if (tag === 'tf-checklist' || tag === 'tf-dropdown' ||
+                tag === 'tf-sort-header') {
                 continue;
             }
             await expect(page.locator(tag)).toHaveCount(1);
         }
         await expect(page.locator('tf-checklist')).toHaveCount(1);
+        await expect(page.locator('tf-dropdown')).toHaveCount(2);
         await expect(page.locator('tf-popup-filter')).toHaveCount(0);
         await expect(page.locator('tf-sort-header')).toHaveCount(6);
 
@@ -73,6 +76,11 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 checklistCol: checklist.closest('td').cellIndex,
                 checklistOptions: checklist.shadowRoot
                     .querySelectorAll('[part~="option"]').length,
+                dropdownCols: qa('tf-dropdown')
+                    .map((host) => host.closest('td').cellIndex),
+                dropdownOptions: qa('tf-dropdown').map((host) =>
+                    host.shadowRoot.querySelector('[part="select"]')
+                        .options.length),
                 rowsLabel: q('tf-rows-counter').shadowRoot
                     .querySelector('[part="label"]').textContent,
                 rowsCount: q('tf-rows-counter').shadowRoot
@@ -120,6 +128,8 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.sortHeaderCols).toEqual([0, 1, 2, 3, 4, 5]);
         expect(state.checklistCol).toBe(1);
         expect(state.checklistOptions).toBeGreaterThan(0);
+        expect(state.dropdownCols).toEqual([3, 4]);
+        expect(state.dropdownOptions.every((count) => count > 0)).toBe(true);
         expect(state.rowsLabel).toBe('Books: ');
         expect(state.rowsCount).toBe('1-10 / 18');
         expect(state.statusLabel).toBe('');

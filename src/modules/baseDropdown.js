@@ -62,6 +62,20 @@ export class BaseDropdown extends Feature {
          * @private
          */
         this.excludedOpts = [];
+
+        /**
+         * Custom-element hosts, when a bridge is active
+         * @type {Array}
+         * @private
+         */
+        this.ceElms = [];
+
+        /**
+         * Handlers bound to each custom-element host
+         * @type {Array}
+         * @private
+         */
+        this.ceEvt = [];
     }
 
     /**

@@ -1,6 +1,6 @@
 {
   "name": "tablefilter",
-  "version": "0.7.21",
+  "version": "0.7.22",
   "description": "A Javascript library making HTML tables filterable and a bit more",
   "license": "MIT",
   "author": {
@@ -97,6 +97,6 @@
   },
   "homepage": "https://www.tablefilter.com",
   "dependencies": {
-    "dompurify": "^3.5.0"
+    "dompurify": "^3.5.1"
   }
 }

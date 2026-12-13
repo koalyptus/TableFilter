@@ -34,32 +34,11 @@ export class CheckList extends BaseDropdown {
         this.containers = [];
 
         /**
-         * `<tf-checklist>` hosts, when the bridge is active
-         * @type {Array}
-         * @private
-         */
-        this.ceElms = [];
-
-        /**
-         * Handlers bound to each `<tf-checklist>` host
-         * @type {Array}
-         * @private
-         */
-        this.ceEvt = [];
-
-        /**
          * Selected values reported by each `<tf-checklist>` host
          * @type {Array}
          * @private
          */
         this.ceValues = [];
-
-        /**
-         * Column names cached per column for `<tf-checklist>` hosts
-         * @type {Array}
-         * @private
-         */
-        this.ceNames = [];
 
         /**
          * Css class for the container of the checklist filter (div)
@@ -226,25 +205,9 @@ export class CheckList extends BaseDropdown {
             return;
         }
 
-        let name = this.getCEName(colIndex);
-        host.setAttribute('accessible-listbox-label', `${name} options`);
-    }
-
-    /**
-     * Return the column name: its header text, or a position-based
-     * fallback when the header is empty
-     * @param {Number} colIndex Column index
-     * @returns {String} Column name
-     * @private
-     */
-    getCEName(colIndex) {
-        let name = this.ceNames[colIndex];
-        if (!name) {
-            let header = this.tf.getHeadersText()[colIndex];
-            name = header || `Column ${colIndex + 1}`;
-            this.ceNames[colIndex] = name;
-        }
-        return name;
+        let name = this.tf.getHeadersText()[colIndex] || '';
+        host.setAttribute('accessible-listbox-label',
+            name ? `${name} options` : '');
     }
 
     /**
@@ -262,13 +225,9 @@ export class CheckList extends BaseDropdown {
      * @param  {DOMElement} container  Dom element containing the filter
      */
     init(colIndex, isExternal, container) {
-        // `init()` runs per checklist column (tablefilter.js:1009-1010),
-        // but the feature instance is shared and its emitter handlers are
-        // only registered on the first call; structural per-column setup
-        // (initCE/initLegacy) still runs every call.
+        // Emitter handlers are registered once on the first call.
+        // Per-column setup runs on every call.
         if (!this.initialized) {
-            // Store stable handler refs so `destroy()` removes the right
-            // listeners (the emitter keys on function identity).
             this.onBuildChecklistFilter =
                 (tf, colIndex, isLinked) =>
                     this.build(colIndex, isLinked);
@@ -289,9 +248,8 @@ export class CheckList extends BaseDropdown {
             this.initialized = true;
         }
 
-        // Bridge to <tf-checklist> (#930). The element is used when the
-        // source registers it (Vite / module load); otherwise the legacy
-        // div/ul/li structure is rendered.
+        // <tf-checklist> hosts render when the element is defined; the
+        // legacy div/ul/li structure renders otherwise.
         // TODO(#965): drop this fork once <tf-checklist> is part of the
         // published bundle so the element path is the only path.
         if (typeof customElements !== 'undefined' &&

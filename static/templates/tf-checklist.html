@@ -9,8 +9,9 @@
 <h2>Web components checklist demo</h2>
 <p>
     The checklist filter of the first column is rendered through the
-    <code>&lt;tf-checklist&gt;</code> custom element, the rows counter
-    through <code>&lt;tf-rows-counter&gt;</code>, the status bar through
+    <code>&lt;tf-checklist&gt;</code> custom element, the drop-down filter
+    of the second column through <code>&lt;tf-dropdown&gt;</code>, the rows
+    counter through <code>&lt;tf-rows-counter&gt;</code>, the status bar through
     <code>&lt;tf-status&gt;</code>, the help trigger through
     <code>&lt;tf-help&gt;</code>, the activity indicator through
     <code>&lt;tf-loader&gt;</code>, and the no-results message through
@@ -27,6 +28,7 @@
      registers <tf-checklist>. -->
 <script type="module" src="../src/components/tf-clear-button.js"></script>
 <script type="module" src="../src/components/tf-checklist.js"></script>
+<script type="module" src="../src/components/tf-dropdown.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-loader.js"></script>
 <script type="module" src="../src/components/tf-no-results.js"></script>
@@ -51,6 +53,7 @@
     Promise.all([
         customElements.whenDefined('tf-clear-button'),
         customElements.whenDefined('tf-checklist'),
+        customElements.whenDefined('tf-dropdown'),
         customElements.whenDefined('tf-help'),
         customElements.whenDefined('tf-loader'),
         customElements.whenDefined('tf-no-results'),

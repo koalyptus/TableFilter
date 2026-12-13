@@ -34,6 +34,13 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             timeout: 15000
         });
 
+        // The drop-down filter of the second column routes through
+        // <tf-dropdown> as well (#1163).
+        await page.waitForSelector('tf-dropdown [part="select"]', {
+            timeout: 15000
+        });
+        await expect(page.locator('tf-dropdown')).toHaveCount(1);
+
         // The rows counter routes through the element as well.
         await expect(page.locator('tf-rows-counter')).toHaveCount(1);
 
@@ -100,6 +107,22 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
         });
 
         const result = await page.evaluate(() => {
+            const dropdown = document.querySelector('tf-dropdown');
+            const dropdownSelect = dropdown.shadowRoot.querySelector(
+                '[part="select"]');
+            const dropdownState = {
+                id: dropdown.id,
+                col: dropdown.getAttribute('col'),
+                className: dropdown.className,
+                accessibleLabel:
+                    dropdown.getAttribute('accessible-label'),
+                filled: dropdown.getAttribute('filled'),
+                firstValue: dropdownSelect.options[0].value,
+                options: dropdownSelect.options.length,
+                legacySelects:
+                    dropdown.parentElement.querySelectorAll('select').length
+            };
+
             const host = document.querySelector('tf-checklist');
             const sr = host.shadowRoot;
             const listbox = sr.querySelector('[part="listbox"]');
@@ -169,7 +192,8 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
                 before,
                 after,
                 checklistStyles,
-                legacyLeftovers
+                legacyLeftovers,
+                dropdownState
             };
         });
 
@@ -194,5 +218,13 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             checkboxWidth: '13px'
         });
         expect(result.legacyLeftovers).toBe(0);
+        expect(result.dropdownState.id).toBe('flt1_demo');
+        expect(result.dropdownState.col).toBe('1');
+        expect(result.dropdownState.className).toBe('flt');
+        expect(result.dropdownState.accessibleLabel).toBe('iso');
+        expect(result.dropdownState.filled).toBe('1');
+        expect(result.dropdownState.firstValue).toBe('');
+        expect(result.dropdownState.options).toBeGreaterThan(1);
+        expect(result.dropdownState.legacySelects).toBe(0);
         expect(pageErrors).toEqual([]);
     });

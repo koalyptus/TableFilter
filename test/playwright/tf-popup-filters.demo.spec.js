@@ -26,6 +26,14 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
         await page.waitForSelector('tf-popup-filter button[slot="trigger"]',
             { timeout: 15000 });
 
+        // The select filter routes through <tf-dropdown> as well (#1163);
+        // it starts inside the closed popup, so it is only attached.
+        await page.waitForSelector('tf-dropdown [part="select"]', {
+            timeout: 15000,
+            state: 'attached'
+        });
+        await expect(page.locator('tf-dropdown')).toHaveCount(1);
+
         // The rows counter routes through the element as well.
         await expect(page.locator('tf-rows-counter')).toHaveCount(1);
 
@@ -102,7 +110,13 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
                     Boolean(hosts[2].querySelector('tf-checklist')),
                 checklistOptions: hosts[2].querySelector('tf-checklist')
                     .shadowRoot.querySelectorAll('[part~="option"]').length,
-                selectTag: hosts[1].querySelector('select').tagName,
+                dropdownElement:
+                    Boolean(hosts[1].querySelector('tf-dropdown')),
+                dropdownOptions: hosts[1].querySelector('tf-dropdown')
+                    .shadowRoot.querySelector('[part="select"]')
+                    .options.length,
+                legacySelects:
+                    hosts[1].querySelectorAll('select').length,
                 legacyPlaceholders:
                     document.querySelectorAll('div.popUpPlaceholder').length,
                 legacyPlaceholderColumn:
@@ -167,7 +181,8 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
                 display: container.style.display
             };
 
-            const select = hosts[1].querySelector('select');
+            const select = hosts[1].querySelector('tf-dropdown')
+                .shadowRoot.querySelector('[part="select"]');
             select.value = 'RUS';
             select.dispatchEvent(new Event('change', { bubbles: true }));
 
@@ -189,7 +204,9 @@ test(`popup filters mount on <tf-popup-filter>: ${DEMO_PAGE}`,
             popupLabels: Array(8).fill('Column filter'),
             checklistElement: true,
             checklistOptions: 8,
-            selectTag: 'SELECT',
+            dropdownElement: true,
+            dropdownOptions: 10,
+            legacySelects: 0,
             // col_8 has no filter, so it keeps the legacy container and no
             // trigger.
             legacyPlaceholders: 1,

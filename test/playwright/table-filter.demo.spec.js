@@ -158,7 +158,8 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
                 const cells = row.querySelectorAll('td');
                 const cellStyle = getComputedStyle(cells[0]);
                 const selectStyle = getComputedStyle(
-                    row.querySelector('select.flt'));
+                    row.querySelector('tf-dropdown')
+                        .shadowRoot.querySelector('[part="select"]'));
                 const inputStyle = getComputedStyle(
                     row.querySelector('input.flt'));
                 const controlState = (style) => ({
@@ -216,6 +217,7 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
             })(),
             hasSortExt: !!tf.extension('sort'),
             isoTag,
+            dropdownCount: el.querySelectorAll('tf-dropdown').length,
             loaderTag: tf.feature('loader') &&
                 tf.feature('loader').cont.nodeName,
             loaderInHost: Boolean(
@@ -381,7 +383,8 @@ test(`declarative <table-filter> mounts and filters: ${DEMO_PAGE}`, async ({
         }
     });
     expect(result.hasSortExt).toBe(true);
-    expect(result.isoTag).toBe('SELECT');
+    expect(result.isoTag).toBe('TF-DROPDOWN');
+    expect(result.dropdownCount).toBe(2);
     expect(result.loaderTag).toBe('TF-LOADER');
     expect(result.loaderInHost).toBe(true);
     expect(result.loaderState).toEqual({
