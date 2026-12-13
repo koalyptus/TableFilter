@@ -76,13 +76,6 @@ export class BaseDropdown extends Feature {
          * @private
          */
         this.ceEvt = [];
-
-        /**
-         * Column names cached per column for custom-element hosts
-         * @type {Array}
-         * @private
-         */
-        this.ceNames = [];
     }
 
     /**
@@ -165,22 +158,6 @@ export class BaseDropdown extends Feature {
         }
 
         return false;
-    }
-
-    /**
-     * Return the column name: its header text, or an empty string
-     * when the header is empty
-     * @param {Number} colIndex Column index
-     * @returns {String} Column name
-     * @private
-     */
-    getCEName(colIndex) {
-        let name = this.ceNames[colIndex];
-        if (!name) {
-            name = this.tf.getHeadersText()[colIndex] || '';
-            this.ceNames[colIndex] = name;
-        }
-        return name;
     }
 
     /**

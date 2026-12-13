@@ -97,7 +97,8 @@ export class Dropdown extends BaseDropdown {
         if (!host) {
             return;
         }
-        host.setAttribute('accessible-label', this.getCEName(colIndex));
+        host.setAttribute('accessible-label',
+            this.tf.getHeadersText()[colIndex] || '');
     }
 
     /**
@@ -577,7 +578,6 @@ export class Dropdown extends BaseDropdown {
 
         this.ceElms = [];
         this.ceEvt = [];
-        this.ceNames = [];
     }
 
     /**

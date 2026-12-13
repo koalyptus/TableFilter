@@ -205,7 +205,7 @@ export class CheckList extends BaseDropdown {
             return;
         }
 
-        let name = this.getCEName(colIndex);
+        let name = this.tf.getHeadersText()[colIndex] || '';
         host.setAttribute('accessible-listbox-label',
             name ? `${name} options` : '');
     }
@@ -761,7 +761,6 @@ export class CheckList extends BaseDropdown {
         this.ceElms = [];
         this.ceEvt = [];
         this.ceValues = [];
-        this.ceNames = [];
     }
 
     /**
