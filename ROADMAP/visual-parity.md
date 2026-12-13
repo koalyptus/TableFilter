@@ -69,6 +69,16 @@ triangles. The projected container keeps the
 box without a second box. The slotted trigger and the `trigger`
 fallback button carry no button chrome, reproducing the legacy icon
 span. The host is `position: relative` in the shipped rules.
+`<tf-dropdown>` carries rules in `static/style/filters.styl` (#1204)
+for the `select` part. The bridge applies the configured
+`flt_css_class` / `flt_multi_css_class` to the host (#1163); the host
+clears the border width and height those classes set on it, and the
+part carries the `.flt` declarations (inset border, 35px height, focus
+ring) plus the `select.flt_multi` box (solid border, 90px height,
+padding) under the `flt_multi` host variant. Each shipped theme
+recolours the part border with its `.flt` border colour. The native
+select popup list is rendered by the platform, with no legacy
+stylesheet equivalent.
 
 `<table-filter>` carries no shadow root and no `::part()` surface
 (#1187). The wrapped table stays in the light DOM with the engine
@@ -150,6 +160,7 @@ milestone tracks only post-v1.0.0 work (#943, #944, #945, #969), not parity.
 | `<tf-loader>` | `static/style/loader.styl` | [#1102](https://github.com/koalyptus/TableFilter/issues/1102) | 3 — Accessible overlays & instructions |
 | `<tf-no-results>` | `static/style/noresults.styl` | [#1111](https://github.com/koalyptus/TableFilter/issues/1111) | 3 — Accessible overlays & instructions |
 | `<tf-popup-filter>` | `static/style/filters.styl:98-111` (`.popUpFilter`, `.popUpPlaceholder`) | [#1120](https://github.com/koalyptus/TableFilter/issues/1120) | 3 — Accessible overlays & instructions |
+| `<tf-dropdown>` | `static/style/filters.styl` (`.flt`, `select.flt_multi`) | [#1204](https://github.com/koalyptus/TableFilter/issues/1204) | 2 — Accessibility pass & feature bridges |
 
 The epic [#1049](https://github.com/koalyptus/TableFilter/issues/1049) holds
 only the cross-cutting work (`::part` naming, host-class to part mapping,

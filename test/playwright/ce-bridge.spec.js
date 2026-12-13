@@ -2650,6 +2650,831 @@ test('checklist destroy safe on uninitialized', async ({ page }) => {
     expect(result.removed).toBe(true);
 });
 
+// Dropdown bridge (#1163): the feature routes through <tf-dropdown>
+// when the source registers it, so the options and selection state
+// live in the element while the feature keeps the filtering,
+// linked-filter and load-on-demand behaviour. Each test asserts the
+// host and that interaction still reaches TableFilter.
+const DROPDOWN_TABLE_HTML =
+    '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Sydney</td><td>Australia</td></tr>' +
+    '<tr><td>Perth</td><td>Australia</td></tr>' +
+    '<tr><td>Paris</td><td>France</td></tr>' +
+    '<tr><td>Lyon</td><td>France</td></tr>' +
+    '</tbody>';
+
+const DROPDOWN_MOUNT = `
+window.dropdownHost = function (tf, col) {
+    return tf.feature('dropdown').ceElms[col];
+};
+window.dropdownSelect = function (host) {
+    return host.shadowRoot.querySelector('[part="select"]');
+};
+window.dropdownOptions = function (host) {
+    return Array.from(window.dropdownSelect(host).options).map(
+        function (option) {
+            return {
+                value: option.value,
+                text: option.textContent,
+                selected: option.selected,
+                disabled: option.disabled,
+                hidden: option.hidden
+            };
+        });
+};
+window.dropdownPick = function (host, value) {
+    const select = window.dropdownSelect(host);
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+};
+window.dropdownPickMultiple = function (host, values) {
+    const select = window.dropdownSelect(host);
+    Array.from(select.options).forEach(function (option) {
+        option.selected = values.indexOf(option.value) !== -1;
+    });
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+};
+window.dropdownVisibleRows = function (tableId) {
+    return Array.from(document.querySelectorAll('#' + tableId + ' tbody tr'))
+        .filter(function (row) { return row.style.display !== 'none'; })
+        .length;
+};
+window.mountDropdown = async function (id, config, html) {
+    await import('/src/components/tf-dropdown.js');
+    const table = document.createElement('table');
+    table.id = id;
+    table.innerHTML = html;
+    document.body.appendChild(table);
+    const tf = new TableFilter(id, Object.assign({
+        base_path: '/dist/tablefilter/'
+    }, config));
+    tf.init();
+    window.tf = tf;
+    return tf;
+};
+`;
+
+test('dropdown bridge uses tf-dropdown with the legacy config',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown',
+                { col_0: 'select' }, html);
+            const dropdown = tf.feature('dropdown');
+            const host = window.dropdownHost(tf, 0);
+            const select = window.dropdownSelect(host);
+            const active = [];
+            tf.emitter.on(['filter-focus'],
+                (inst, filter) => active.push(filter.id));
+
+            select.focus();
+
+            const state = {
+                isCE: Boolean(host) && host.nodeName === 'TF-DROPDOWN',
+                id: host.id,
+                col: host.getAttribute('col'),
+                ct: host.getAttribute('ct'),
+                className: host.className,
+                filled: host.getAttribute('filled'),
+                filterId: tf.getFilterId(0),
+                byType: tf.getFiltersByType('select'),
+                byTypeIdx: tf.getFiltersByType('select', true),
+                filterElement: tf.getFilterElement(0) === host,
+                accessibleLabel: host.getAttribute('accessible-label'),
+                selectLabel: select.getAttribute('aria-label'),
+                multiple: select.multiple,
+                options: window.dropdownOptions(host),
+                values: dropdown.getValues(0),
+                filterValue: tf.getFilterValue(0),
+                legacySelects:
+                    host.parentElement.querySelectorAll('select').length,
+                active: active.slice()
+            };
+
+            tf.destroy();
+            return Object.assign(state, {
+                removed: !host.isConnected,
+                initialized: dropdown.initialized
+            });
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.isCE).toBe(true);
+        expect(result.id).toBe('flt0_ce-dropdown');
+        expect(result.col).toBe('0');
+        expect(result.ct).toBe('0');
+        expect(result.className).toBe('flt');
+        expect(result.filled).toBe('1');
+        expect(result.filterId).toBe(result.id);
+        expect(result.byType).toEqual([result.id]);
+        expect(result.byTypeIdx).toEqual([0]);
+        expect(result.filterElement).toBe(true);
+        expect(result.accessibleLabel).toBe('City');
+        expect(result.selectLabel).toBe('City');
+        expect(result.multiple).toBe(false);
+        expect(result.options).toEqual([
+            { value: '', text: 'Clear', selected: true,
+                disabled: false, hidden: false },
+            { value: 'Lyon', text: 'Lyon', selected: false,
+                disabled: false, hidden: false },
+            { value: 'Paris', text: 'Paris', selected: false,
+                disabled: false, hidden: false },
+            { value: 'Perth', text: 'Perth', selected: false,
+                disabled: false, hidden: false },
+            { value: 'Sydney', text: 'Sydney', selected: false,
+                disabled: false, hidden: false }
+        ]);
+        expect(result.values).toEqual(['']);
+        expect(result.filterValue).toBe('');
+        expect(result.legacySelects).toBe(0);
+        expect(result.active).toEqual(['flt0_ce-dropdown']);
+        expect(result.removed).toBe(true);
+        expect(result.initialized).toBe(false);
+    });
+
+test('dropdown bridge filters the table from a select pick',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-pick',
+                { col_0: 'select' }, html);
+            const dropdown = tf.feature('dropdown');
+            const host = window.dropdownHost(tf, 0);
+
+            window.dropdownPick(host, 'Paris');
+            const picked = {
+                values: dropdown.getValues(0),
+                filterValue: tf.getFilterValue(0),
+                hostValue: host.value,
+                visible: window.dropdownVisibleRows('ce-dropdown-pick')
+            };
+
+            tf.setFilterValue(0, 'Lyon');
+            const set = {
+                hostValue: host.value,
+                filterValue: tf.getFilterValue(0)
+            };
+            tf.filter();
+            set.visible = window.dropdownVisibleRows('ce-dropdown-pick');
+
+            tf.setFilterValue(0, '');
+            const cleared = { hostValue: host.value };
+
+            tf.destroy();
+            return { picked, set, cleared };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.picked).toEqual({
+            values: ['Paris'],
+            filterValue: 'Paris',
+            hostValue: 'Paris',
+            visible: 1
+        });
+        expect(result.set).toEqual({
+            hostValue: 'Lyon',
+            filterValue: 'Lyon',
+            visible: 1
+        });
+        expect(result.cleared).toEqual({ hostValue: '' });
+    });
+
+test('dropdown bridge maps multiple selections and the tooltip',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-multi', {
+                col_0: 'multiple',
+                multiple_slc_tooltip: 'Ctrl+click to pick several'
+            }, html);
+            const dropdown = tf.feature('dropdown');
+            const host = window.dropdownHost(tf, 0);
+            const select = window.dropdownSelect(host);
+
+            const state = {
+                className: host.className,
+                hostMultiple: host.hasAttribute('multiple'),
+                selectMultiple: select.multiple,
+                hostTooltip: host.getAttribute('tooltip'),
+                selectTitle: select.title
+            };
+
+            window.dropdownPickMultiple(host, ['Perth']);
+            state.first = {
+                values: dropdown.getValues(0),
+                filterValue: tf.getFilterValue(0),
+                visible: window.dropdownVisibleRows('ce-dropdown-multi')
+            };
+
+            window.dropdownPickMultiple(host, ['Paris', 'Perth']);
+            state.second = {
+                values: dropdown.getValues(0),
+                filterValue: tf.getFilterValue(0),
+                visible: window.dropdownVisibleRows('ce-dropdown-multi')
+            };
+
+            tf.destroy();
+            return state;
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.className).toBe('flt_multi');
+        expect(result.hostMultiple).toBe(true);
+        expect(result.selectMultiple).toBe(true);
+        expect(result.hostTooltip).toBe('Ctrl+click to pick several');
+        expect(result.selectTitle).toBe('Ctrl+click to pick several');
+        expect(result.first).toEqual({
+            values: ['Perth'],
+            filterValue: ['Perth'],
+            visible: 1
+        });
+        expect(result.second).toEqual({
+            values: ['Paris', 'Perth'],
+            filterValue: ['Paris', 'Perth'],
+            visible: 2
+        });
+    });
+
+test('dropdown bridge maps selectOptions and setFilterValue (multiple)',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-api',
+                { col_0: 'multiple' }, html);
+            const dropdown = tf.feature('dropdown');
+            const host = window.dropdownHost(tf, 0);
+
+            dropdown.selectOptions(0, ['Perth', 'Sydney']);
+            const selected = dropdown.getValues(0);
+
+            tf.setFilterValue(0, 'Sydney');
+            const single = dropdown.getValues(0);
+
+            tf.setFilterValue(0, 'Sydney || Perth');
+            const orString = dropdown.getValues(0);
+
+            dropdown.selectOptions(0, ['']);
+            const emptied = dropdown.getValues(0);
+
+            dropdown.selectOptions(0, []);
+            const noop = dropdown.getValues(0);
+
+            tf.setFilterValue(0, 'Paris');
+            const reset = dropdown.getValues(0);
+
+            tf.clearFilters();
+            const cleared = {
+                values: dropdown.getValues(0),
+                filterValue: tf.getFilterValue(0),
+                hostValue: host.value
+            };
+
+            tf.destroy();
+            return { selected, single, orString, emptied, noop, reset,
+                cleared };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.selected).toEqual(['Perth', 'Sydney']);
+        expect(result.single).toEqual(['Sydney']);
+        expect(result.orString).toEqual(['Perth', 'Sydney']);
+        expect(result.emptied).toEqual([]);
+        expect(result.noop).toEqual([]);
+        expect(result.reset).toEqual(['Paris']);
+        expect(result.cleared).toEqual({
+            values: [],
+            filterValue: '',
+            hostValue: ''
+        });
+    });
+
+test('dropdown bridge maps empty, non-empty and reset text options',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const tableHtml =
+            '<thead><tr><th>City</th></tr></thead>' +
+            '<tbody>' +
+            '<tr><td>Sydney</td></tr>' +
+            '<tr><td></td></tr>' +
+            '</tbody>';
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-empty', {
+                col_0: 'select',
+                enable_empty_option: true,
+                enable_non_empty_option: true,
+                clear_filter_text: 'Reset city'
+            }, html);
+            const dropdown = tf.feature('dropdown');
+            const host = window.dropdownHost(tf, 0);
+
+            const options = window.dropdownOptions(host);
+
+            dropdown.selectOptions(0, [tf.emOperator]);
+            const emptied = dropdown.getValues(0);
+            tf.filter();
+            const emptyVisible =
+                window.dropdownVisibleRows('ce-dropdown-empty');
+
+            tf.setFilterValue(0, tf.nmOperator);
+            const nonEmpty = tf.getFilterValue(0);
+
+            tf.destroy();
+            return { options, emptied, emptyVisible, nonEmpty };
+        }, tableHtml);
+
+        expect(result.options.map((option) => option.value)).toEqual([
+            '', '[empty]', '[nonempty]', 'Sydney'
+        ]);
+        expect(result.options.map((option) => option.text)).toEqual([
+            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+        ]);
+        expect(result.emptied).toEqual(['[empty]']);
+        expect(result.emptyVisible).toBe(1);
+        expect(result.nonEmpty).toBe('[nonempty]');
+    });
+
+test('dropdown bridge hides the reset option when reset is disabled',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-noreset', {
+                col_0: 'select',
+                enable_slc_reset_filter: false
+            }, html);
+            const host = window.dropdownHost(tf, 0);
+            const options = window.dropdownOptions(host);
+
+            window.dropdownPick(host, 'Sydney');
+            const picked = {
+                value: host.value,
+                visible: window.dropdownVisibleRows('ce-dropdown-noreset')
+            };
+
+            tf.destroy();
+            return { options, picked };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.options[0]).toEqual({
+            value: '', text: '', selected: true,
+            disabled: false, hidden: true
+        });
+        expect(result.options.slice(1).every((o) => !o.hidden)).toBe(true);
+        expect(result.picked).toEqual({ value: 'Sydney', visible: 1 });
+    });
+
+test('dropdown bridge renders custom options and sorted values',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-custom', {
+                col_0: 'select',
+                custom_options: {
+                    cols: [0],
+                    values: [['syd', 'per', 'par']],
+                    texts: [['Sydney', 'Perth', 'Paris']],
+                    sorts: [true]
+                }
+            }, html);
+            const custom = window.dropdownOptions(
+                window.dropdownHost(tf, 0));
+
+            tf.destroy();
+            const tf2 = await window.mountDropdown('ce-dropdown-sorted', {
+                col_0: 'select',
+                sort_filter_options_desc: [0]
+            }, html);
+            const sorted = window.dropdownOptions(
+                window.dropdownHost(tf2, 0));
+
+            tf2.destroy();
+            return { custom, sorted };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.custom.map((option) => [option.value, option.text]))
+            .toEqual([
+                ['', 'Clear'],
+                ['par', 'Paris'],
+                ['per', 'Perth'],
+                ['syd', 'Sydney']
+            ]);
+        expect(result.sorted.map((option) => option.text)).toEqual([
+            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
+        ]);
+    });
+
+test('dropdown bridge disables options excluded by linked filters',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-linked', {
+                col_0: 'select',
+                col_1: 'select',
+                linked_filters: true,
+                disable_excluded_options: true
+            }, html);
+            const city = window.dropdownHost(tf, 0);
+            const country = window.dropdownHost(tf, 1);
+
+            window.dropdownSelect(country).focus();
+            window.dropdownPick(country, 'France');
+            const state = {
+                cities: window.dropdownOptions(city)
+                    .map((option) => [option.text, option.disabled]),
+                countryValue: tf.getFilterValue(1)
+            };
+
+            window.dropdownPick(city, 'Paris');
+            state.afterPick = {
+                value: tf.getFilterValue(0),
+                visible: window.dropdownVisibleRows('ce-dropdown-linked')
+            };
+
+            tf.destroy();
+            return state;
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.cities).toEqual([
+            ['Clear', false],
+            ['Lyon', false],
+            ['Paris', false],
+            ['Perth', true],
+            ['Sydney', true]
+        ]);
+        expect(result.countryValue).toBe('France');
+        expect(result.afterPick).toEqual({ value: 'Paris', visible: 1 });
+    });
+
+test('dropdown bridge mounts into external filters',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const external = document.createElement('div');
+            external.id = 'ce-dropdown-external';
+            document.body.appendChild(external);
+
+            const tf = await window.mountDropdown('ce-dropdown-ext', {
+                col_0: 'select',
+                external_flt_ids: ['ce-dropdown-external']
+            }, html);
+            const host = window.dropdownHost(tf, 0);
+
+            const state = {
+                mounted: host.parentElement === external,
+                externalEmpty: external.children.length
+            };
+
+            tf.destroy();
+            return Object.assign(state, {
+                removed: !host.isConnected,
+                externalAfter: external.children.length
+            });
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.mounted).toBe(true);
+        expect(result.externalEmpty).toBe(1);
+        expect(result.removed).toBe(true);
+        expect(result.externalAfter).toBe(0);
+    });
+
+test('dropdown bridge builds on demand from the first focus',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-demand', {
+                col_0: 'select',
+                load_filters_on_demand: true
+            }, html);
+            const host = window.dropdownHost(tf, 0);
+
+            const before = {
+                filled: host.getAttribute('filled'),
+                options: window.dropdownOptions(host)
+                    .map((option) => option.text)
+            };
+
+            window.dropdownSelect(host).focus();
+            const after = {
+                filled: host.getAttribute('filled'),
+                options: window.dropdownOptions(host)
+                    .map((option) => option.text)
+            };
+
+            window.dropdownPick(host, 'Perth');
+            const filtered = {
+                values: tf.feature('dropdown').getValues(0),
+                visible: window.dropdownVisibleRows('ce-dropdown-demand')
+            };
+
+            tf.destroy();
+            return { before, after, filtered };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.before).toEqual({
+            filled: '0',
+            options: ['Clear']
+        });
+        expect(result.after).toEqual({
+            filled: '1',
+            options: ['Clear', 'Lyon', 'Paris', 'Perth', 'Sydney']
+        });
+        expect(result.filtered).toEqual({
+            values: ['Perth'],
+            visible: 1
+        });
+    });
+
+test('dropdown bridge applies configured filter classes to the host',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-classes', {
+                col_0: 'select',
+                col_1: 'multiple',
+                flt_css_class: 'my_flt extra',
+                flt_multi_css_class: 'my_multi'
+            }, html);
+
+            const state = {
+                single: window.dropdownHost(tf, 0).className,
+                multi: window.dropdownHost(tf, 1).className
+            };
+
+            tf.destroy();
+            return state;
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.single).toBe('my_flt extra');
+        expect(result.multi).toBe('my_multi');
+    });
+
+test('dropdown bridge falls back to the legacy markup without the element',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (html) => {
+            const table = document.createElement('table');
+            table.id = 'ce-dropdown-legacy';
+            table.innerHTML = html;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-dropdown-legacy', {
+                base_path: '/dist/tablefilter/',
+                col_0: 'select'
+            });
+            tf.init();
+
+            const dropdown = tf.feature('dropdown');
+            const slc = tf.getFilterElement(0);
+            const state = {
+                registered: Boolean(customElements.get('tf-dropdown')),
+                tag: slc ? slc.nodeName : null,
+                className: slc ? slc.className : null,
+                options: slc ? slc.querySelectorAll('option').length : 0,
+                values: dropdown.getValues(0)
+            };
+
+            slc.value = 'Paris';
+            slc.dispatchEvent(new Event('change', { bubbles: true }));
+            state.visible = Array.from(document.querySelectorAll(
+                '#ce-dropdown-legacy tbody tr'))
+                .filter((row) => row.style.display !== 'none').length;
+
+            tf.destroy();
+            return state;
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.registered).toBe(false);
+        expect(result.tag).toBe('SELECT');
+        expect(result.className).toBe('flt');
+        expect(result.options).toBe(5);
+        expect(result.values).toEqual(['']);
+        expect(result.visible).toBe(1);
+    });
+
+test('dropdown bridge instances are independent and re-init mounts one',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tfA = await window.mountDropdown('ce-dropdown-a',
+                { col_0: 'select' }, html);
+            const hostA = window.dropdownHost(tfA, 0);
+            const tfB = await window.mountDropdown('ce-dropdown-b',
+                { col_0: 'select' }, html);
+            const hostB = window.dropdownHost(tfB, 0);
+
+            window.dropdownPick(hostA, 'Paris');
+            const picked = {
+                a: tfA.feature('dropdown').getValues(0),
+                b: tfB.feature('dropdown').getValues(0),
+                distinct: hostA !== hostB
+            };
+
+            tfA.destroy();
+            const removed = !hostA.isConnected;
+            tfA.init();
+            const remounted = window.dropdownHost(tfA, 0);
+            const hosts = remounted.parentElement
+                .querySelectorAll('tf-dropdown').length;
+
+            tfA.destroy();
+            tfB.destroy();
+            return { picked, removed, hosts, remounted: remounted !== hostA };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.picked).toEqual({
+            a: ['Paris'],
+            b: [''],
+            distinct: true
+        });
+        expect(result.removed).toBe(true);
+        expect(result.hosts).toBe(1);
+        expect(result.remounted).toBe(true);
+    });
+
+test('dropdown bridge keeps case-sensitive option values distinct',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const html =
+            '<thead><tr><th>City</th></tr></thead>' +
+            '<tbody>' +
+            '<tr><td>Paris</td></tr>' +
+            '<tr><td>paris</td></tr>' +
+            '<tr><td>Lyon</td></tr>' +
+            '</tbody>';
+
+        const result = await page.evaluate(async (rawHtml) => {
+            const tf = await window.mountDropdown(
+                'ce-dropdown-case', {
+                    col_0: 'select',
+                    case_sensitive: true
+                }, rawHtml);
+            const names = window.dropdownOptions(
+                window.dropdownHost(tf, 0)).map((option) => option.text);
+
+            const tf2 = await window.mountDropdown(
+                'ce-dropdown-nocase', {
+                    col_0: 'select',
+                    case_sensitive: false
+                }, rawHtml);
+            const names2 = window.dropdownOptions(
+                window.dropdownHost(tf2, 0)).map((option) => option.text);
+
+            tf.destroy();
+            tf2.destroy();
+            return { names, names2 };
+        }, html);
+
+        expect(result.names).toEqual(['Clear', 'Lyon', 'Paris', 'paris']);
+        expect(result.names2).toEqual(['Clear', 'Lyon', 'Paris']);
+    });
+
+test('dropdown bridge works with grid layout', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+    const result = await page.evaluate(async (html) => {
+        const tf = await window.mountDropdown('ce-dropdown-grid', {
+            col_0: 'select', grid_layout: true
+        }, html);
+        const host = window.dropdownHost(tf, 0);
+
+        const before = {
+            isCE: host.nodeName === 'TF-DROPDOWN',
+            hostInDoc: host.isConnected,
+            className: host.className
+        };
+
+        window.dropdownPick(host, 'Paris');
+
+        const filtered = {
+            values: tf.feature('dropdown').getValues(0),
+            visible: Array.from(
+                document.querySelectorAll('#ce-dropdown-grid tbody tr')
+            ).filter((row) => row.offsetParent !== null).length
+        };
+
+        tf.destroy();
+        return { before, filtered };
+    }, DROPDOWN_TABLE_HTML);
+
+    expect(result.before.isCE).toBe(true);
+    expect(result.before.hostInDoc).toBe(true);
+    expect(result.before.className).toBe('flt');
+    expect(result.filtered.values).toEqual(['Paris']);
+    expect(result.filtered.visible).toBe(1);
+});
+
+test('dropdown bridge teardown is clean (two columns)', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+    const result = await page.evaluate(async (html) => {
+        const tf = await window.mountDropdown('ce-dropdown-multi-col', {
+            col_0: 'select', col_1: 'select'
+        }, html);
+        const cities = window.dropdownHost(tf, 0);
+        const countries = window.dropdownHost(tf, 1);
+
+        window.dropdownPick(cities, 'Paris');
+        const afterPick = Array.from(
+            document.querySelectorAll('#ce-dropdown-multi-col tbody tr')
+        ).filter((row) => row.offsetParent !== null).length;
+
+        const listenersBefore =
+            tf.emitter.events['build-select-filter'].length;
+
+        tf.destroy();
+        const destroyed = !cities.isConnected && !countries.isConnected;
+        const listenersAfterDestroy =
+            tf.emitter.events['build-select-filter'].length;
+
+        tf.init();
+        const citiesNext = window.dropdownHost(tf, 0);
+        const countriesNext = window.dropdownHost(tf, 1);
+        window.dropdownPick(citiesNext, 'Lyon');
+        const afterReinit = Array.from(
+            document.querySelectorAll('#ce-dropdown-multi-col tbody tr')
+        ).filter((row) => row.offsetParent !== null).length;
+
+        tf.destroy();
+        return {
+            afterPick, listenersBefore, listenersAfterDestroy, destroyed,
+            remounted: citiesNext !== cities && countriesNext !== countries,
+            afterReinit
+        };
+    }, DROPDOWN_TABLE_HTML);
+
+    expect(result.afterPick).toBe(1);
+    expect(result.listenersBefore).toBe(1);
+    expect(result.listenersAfterDestroy).toBe(0);
+    expect(result.destroyed).toBe(true);
+    expect(result.remounted).toBe(true);
+    expect(result.afterReinit).toBe(1);
+});
+
+test('dropdown destroy safe on uninitialized', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+    const result = await page.evaluate(async (html) => {
+        await import('/src/components/tf-dropdown.js');
+        const table = document.createElement('table');
+        table.id = 'ce-dropdown-uninit';
+        table.innerHTML = html;
+        document.body.appendChild(table);
+
+        const tf = new TableFilter('ce-dropdown-uninit', {
+            base_path: '/dist/tablefilter/', col_0: 'select'
+        });
+
+        let threwOnFirst = null;
+        try {
+            tf.destroy();
+        } catch (error) {
+            threwOnFirst = error.message;
+        }
+
+        tf.init();
+        const host = window.dropdownHost(tf, 0);
+        tf.destroy();
+        let threwOnSecond = null;
+        try {
+            tf.destroy();
+        } catch (error) {
+            threwOnSecond = error.message;
+        }
+        return { threwOnFirst, threwOnSecond, removed: !host.isConnected };
+    }, DROPDOWN_TABLE_HTML);
+
+    expect(result.threwOnFirst).toBeNull();
+    expect(result.threwOnSecond).toBeNull();
+    expect(result.removed).toBe(true);
+});
+
 // Help bridge (#915): the feature routes through <tf-help> when the
 // source registers it, projecting the legacy instructions, trigger
 // markup and footer through the element slots.
