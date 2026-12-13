@@ -14,9 +14,10 @@
     dismissal. Sortable headers are rendered through
     <code>&lt;tf-sort-header&gt;</code>, so each header can contain both
     the pop-up filter trigger and the sort trigger. The checklist filter is
-    rendered through <code>&lt;tf-checklist&gt;</code> inside the popup.
-    The rows counter is rendered through
-    <code>&lt;tf-rows-counter&gt;</code>, the status bar through
+    rendered through <code>&lt;tf-checklist&gt;</code> inside the popup, and
+    the select filter through <code>&lt;tf-dropdown&gt;</code>. The rows
+    counter is rendered through <code>&lt;tf-rows-counter&gt;</code>, the
+    status bar through
     <code>&lt;tf-status&gt;</code>, the help trigger through
     <code>&lt;tf-help&gt;</code>, the activity indicator through
     <code>&lt;tf-loader&gt;</code>, and the no-results message through
@@ -44,6 +45,7 @@
 <script type="module" src="../src/components/tf-no-results.js"></script>
 <script type="module" src="../src/components/tf-sort-header.js"></script>
 <script type="module" src="../src/components/tf-checklist.js"></script>
+<script type="module" src="../src/components/tf-dropdown.js"></script>
 <script type="module" src="../src/components/tf-rows-counter.js"></script>
 <script type="module" src="../src/components/tf-status.js"></script>
 <script data-config>
@@ -82,6 +84,7 @@
         customElements.whenDefined('tf-no-results'),
         customElements.whenDefined('tf-sort-header'),
         customElements.whenDefined('tf-checklist'),
+        customElements.whenDefined('tf-dropdown'),
         customElements.whenDefined('tf-rows-counter'),
         customElements.whenDefined('tf-status')
     ]).then(function () {

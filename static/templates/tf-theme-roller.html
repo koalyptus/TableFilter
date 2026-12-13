@@ -14,6 +14,7 @@
     The table and configuration match the legacy theme roller demo.
     Features render through <code>&lt;tf-*&gt;</code> elements:
     <code>&lt;tf-checklist&gt;</code> on the second column,
+    <code>&lt;tf-dropdown&gt;</code> on the fourth and fifth columns,
     <code>&lt;tf-clear-button&gt;</code>, <code>&lt;tf-help&gt;</code>,
     <code>&lt;tf-loader&gt;</code>, <code>&lt;tf-no-results&gt;</code>,
     <code>&lt;tf-pager&gt;</code> with
@@ -45,6 +46,7 @@
      registers the elements. -->
 <script type="module" src="../src/components/tf-checklist.js"></script>
 <script type="module" src="../src/components/tf-clear-button.js"></script>
+<script type="module" src="../src/components/tf-dropdown.js"></script>
 <script type="module" src="../src/components/tf-help.js"></script>
 <script type="module" src="../src/components/tf-loader.js"></script>
 <script type="module" src="../src/components/tf-no-results.js"></script>
@@ -134,6 +136,7 @@ var filtersConfig = {
 Promise.all([
     customElements.whenDefined('tf-checklist'),
     customElements.whenDefined('tf-clear-button'),
+    customElements.whenDefined('tf-dropdown'),
     customElements.whenDefined('tf-help'),
     customElements.whenDefined('tf-loader'),
     customElements.whenDefined('tf-no-results'),
