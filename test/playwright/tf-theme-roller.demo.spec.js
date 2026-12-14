@@ -64,6 +64,13 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
             return el && getComputedStyle(el).display === 'none';
         }, null, { timeout: 15000 });
 
+        // The theme link loads asynchronously after init.
+        await page.waitForFunction(() => {
+            const link = document.getElementById('TFdefault');
+            return Boolean(link && link.sheet &&
+                link.sheet.cssRules.length > 0);
+        }, null, { timeout: 10000 });
+
         const state = await page.evaluate(() => {
             const q = (s) => document.querySelector(s);
             const qa = (s) => Array.from(document.querySelectorAll(s));
@@ -81,6 +88,20 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 dropdownOptions: qa('tf-dropdown').map((host) =>
                     host.shadowRoot.querySelector('[part="select"]')
                         .options.length),
+                // Visual parity (#1204): the shipped stylesheet paints
+                // the select part, with no page component CSS.
+                dropdownSelect: (() => {
+                    const select = q('tf-dropdown').shadowRoot
+                        .querySelector('[part="select"]');
+                    const style = getComputedStyle(select);
+                    return {
+                        height: style.height,
+                        borderStyle: style.borderTopStyle,
+                        borderColor: style.borderTopColor,
+                        background: style.backgroundColor,
+                        radius: style.borderTopLeftRadius
+                    };
+                })(),
                 rowsLabel: q('tf-rows-counter').shadowRoot
                     .querySelector('[part="label"]').textContent,
                 rowsCount: q('tf-rows-counter').shadowRoot
@@ -130,6 +151,13 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(state.checklistOptions).toBeGreaterThan(0);
         expect(state.dropdownCols).toEqual([3, 4]);
         expect(state.dropdownOptions.every((count) => count > 0)).toBe(true);
+        expect(state.dropdownSelect).toEqual({
+            height: '35px',
+            borderStyle: 'solid',
+            borderColor: 'rgb(153, 153, 153)',
+            background: 'rgb(255, 255, 255)',
+            radius: '2px'
+        });
         expect(state.rowsLabel).toBe('Books: ');
         expect(state.rowsCount).toBe('1-10 / 18');
         expect(state.statusLabel).toBe('');
@@ -265,10 +293,29 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                     .backgroundColor !== prevBackground;
         }, state.infBackground, { timeout: 8000 });
 
+        // The theme sheet recolours the select part (#1204).
+        const skyblueSelect = await page.evaluate(() => {
+            const select = document.querySelector('tf-dropdown').shadowRoot
+                .querySelector('[part="select"]');
+            const style = getComputedStyle(select);
+            return {
+                borderStyle: style.borderTopStyle,
+                borderColor: style.borderTopColor
+            };
+        });
+        expect(skyblueSelect).toEqual({
+            borderStyle: 'solid',
+            borderColor: 'rgb(164, 190, 212)'
+        });
+
         await page.locator('div > select').selectOption('default');
         await page.waitForFunction(() => {
+            const select = document.querySelector('tf-dropdown')
+                .shadowRoot.querySelector('[part="select"]');
             return document.getElementById('TFdefault').href
-                .includes('default/default.css');
+                .includes('default/default.css') &&
+                getComputedStyle(select).borderTopColor ===
+                    'rgb(153, 153, 153)';
         }, null, { timeout: 8000 });
 
         expect(pageErrors).toEqual([]);

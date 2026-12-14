@@ -75,10 +75,13 @@ for the `select` part. The bridge applies the configured
 clears the border width and height those classes set on it, and the
 part carries the `.flt` declarations (inset border, 35px height, focus
 ring) plus the `select.flt_multi` box (solid border, 90px height,
-padding) under the `flt_multi` host variant. Each shipped theme
-recolours the part border with its `.flt` border colour. The native
-select popup list is rendered by the platform, with no legacy
-stylesheet equivalent.
+padding) under the `multiple` attribute. Each shipped theme recolours
+the part border with its `.flt` border colour. The demo spec gates the
+single-select look on the `tf-theme-roller` page and its theme switch
+with no page component CSS; the element spec compares the part border
+against the legacy `select.flt` and `select.flt_multi` in every theme.
+The native select popup list is rendered by the platform, with no
+legacy stylesheet equivalent.
 
 `<table-filter>` carries no shadow root and no `::part()` surface
 (#1187). The wrapped table stays in the light DOM with the engine
