@@ -672,7 +672,7 @@ export class CheckList extends BaseDropdown {
      * Select options on a <tf-checklist> host. Values are matched against
      * the rendered entries the way the legacy `selectOptions()` matches
      * the checkbox values, and the reset value (`''`) clears the
-     * selection instead of being selected (`selectOptions()`).
+     * selection instead of being selected.
      * @param  {Number} colIndex Column index
      * @param  {Array}  values   Array of option values to select
      * @private

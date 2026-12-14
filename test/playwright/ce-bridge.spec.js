@@ -2341,92 +2341,6 @@ test('checklist bridge omits the reset option when checklist reset is off',
         expect(result.picked).toEqual(['Sydney']);
     });
 
-const SORT_MATRIX = [
-    {
-        type: 'checklist',
-        mount: 'mountChecklist',
-        host: 'checklistHost',
-        options: 'checklistOptions'
-    },
-    {
-        type: 'select',
-        mount: 'mountDropdown',
-        host: 'dropdownHost',
-        options: 'dropdownOptions'
-    }
-];
-
-test('bridges ignore sort_filter_options_asc and honour sort_select',
-    async ({ page }) => {
-        await page.goto(FIXTURE);
-        await page.addScriptTag({ content: CHECKLIST_MOUNT });
-        await page.addScriptTag({ content: DROPDOWN_MOUNT });
-
-        for (const spec of SORT_MATRIX) {
-            const result = await page.evaluate(async (spec) => {
-                const mount = window[spec.mount];
-                const host = window[spec.host];
-                const read = window[spec.options];
-                const prefix = `ce-sort-${spec.type}`;
-
-                const tf = await mount(`${prefix}-asc`, {
-                    col_0: spec.type,
-                    sort_filter_options_asc: [0],
-                    sort_filter_options_desc: [0]
-                }, spec.ascending);
-                const descPriority = read(host(tf, 0))
-                    .map((option) => option.text);
-
-                tf.destroy();
-                const tf2 = await mount(`${prefix}-nosort`, {
-                    col_0: spec.type,
-                    sort_select: false,
-                    sort_filter_options_asc: [0]
-                }, spec.unsorted);
-                const insertion = read(host(tf2, 0))
-                    .map((option) => option.text);
-
-                tf2.destroy();
-                const tf3 = await mount(`${prefix}-column`, {
-                    col_0: spec.type,
-                    col_1: spec.type,
-                    sort_select: [1]
-                },
-                '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
-                '<tbody>' +
-                '<tr><td>Sydney</td><td>France</td></tr>' +
-                '<tr><td>Perth</td><td>Australia</td></tr>' +
-                '</tbody>');
-                const byColumn = {
-                    city: read(host(tf3, 0)).map((option) => option.text),
-                    country: read(host(tf3, 1))
-                        .map((option) => option.text)
-                };
-
-                tf3.destroy();
-                return { descPriority, insertion, byColumn };
-            }, {
-                type: spec.type,
-                mount: spec.mount,
-                host: spec.host,
-                options: spec.options,
-                ascending: ASCENDING_TABLE_HTML,
-                unsorted: UNSORTED_TABLE_HTML
-            });
-
-            expect(result.descPriority).toEqual([
-                'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
-            ]);
-            expect(result.insertion).toEqual([
-                'Clear', 'Paris', 'Sydney', 'Lyon', 'Perth'
-            ]);
-            expect(result.byColumn).toEqual({
-                city: ['Clear', 'Sydney', 'Perth'],
-                country: ['Clear', 'Australia', 'France']
-            });
-        }
-    });
-
 test('checklist bridge disables options excluded by linked filters',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -3723,6 +3637,103 @@ test('dropdown destroy safe on uninitialized', async ({ page }) => {
     expect(result.threwOnSecond).toBeNull();
     expect(result.removed).toBe(true);
 });
+
+const SORT_MATRIX = [
+    {
+        type: 'checklist',
+        mount: 'mountChecklist',
+        host: 'checklistHost',
+        options: 'checklistOptions'
+    },
+    {
+        type: 'select',
+        mount: 'mountDropdown',
+        host: 'dropdownHost',
+        options: 'dropdownOptions'
+    }
+];
+
+test('bridges ignore sort_filter_options_asc and honour sort_select',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        for (const spec of SORT_MATRIX) {
+            const result = await page.evaluate(async (spec) => {
+                const mount = window[spec.mount];
+                const host = window[spec.host];
+                const read = window[spec.options];
+                const prefix = `ce-sort-${spec.type}`;
+
+                const tf = await mount(`${prefix}-asc`, {
+                    col_0: spec.type,
+                    sort_filter_options_asc: [0],
+                    sort_filter_options_desc: [0]
+                }, spec.ascending);
+                const descPriority = read(host(tf, 0))
+                    .map((option) => option.text);
+
+                tf.destroy();
+                const tf2 = await mount(`${prefix}-nosort`, {
+                    col_0: spec.type,
+                    sort_select: false,
+                    sort_filter_options_asc: [0]
+                }, spec.unsorted);
+                const insertion = read(host(tf2, 0))
+                    .map((option) => option.text);
+
+                tf2.destroy();
+                const tf4 = await mount(`${prefix}-asc-only`, {
+                    col_0: spec.type,
+                    sort_filter_options_asc: [0]
+                }, spec.unsorted);
+                const ascOnly = read(host(tf4, 0))
+                    .map((option) => option.text);
+
+                tf4.destroy();
+                const tf3 = await mount(`${prefix}-column`, {
+                    col_0: spec.type,
+                    col_1: spec.type,
+                    sort_select: [1]
+                },
+                '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
+                '<tbody>' +
+                '<tr><td>Sydney</td><td>France</td></tr>' +
+                '<tr><td>Perth</td><td>Australia</td></tr>' +
+                '</tbody>');
+                const byColumn = {
+                    city: read(host(tf3, 0)).map((option) => option.text),
+                    country: read(host(tf3, 1))
+                        .map((option) => option.text)
+                };
+
+                tf3.destroy();
+                return { descPriority, ascOnly, insertion, byColumn };
+            }, {
+                type: spec.type,
+                mount: spec.mount,
+                host: spec.host,
+                options: spec.options,
+                ascending: ASCENDING_TABLE_HTML,
+                unsorted: UNSORTED_TABLE_HTML
+            });
+
+            expect(result.descPriority).toEqual([
+                'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
+            ]);
+            expect(result.ascOnly).toEqual([
+                'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
+            ]);
+            expect(result.insertion).toEqual([
+                'Clear', 'Paris', 'Sydney', 'Lyon', 'Perth'
+            ]);
+            expect(result.byColumn).toEqual({
+                city: ['Clear', 'Sydney', 'Perth'],
+                country: ['Clear', 'Australia', 'France']
+            });
+        }
+    });
 
 // Help bridge (#915): the feature routes through <tf-help> when the
 // source registers it, projecting the legacy instructions, trigger
