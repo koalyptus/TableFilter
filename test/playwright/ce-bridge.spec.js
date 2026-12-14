@@ -3667,43 +3667,49 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
         await page.addScriptTag({ content: DROPDOWN_MOUNT });
 
         for (const spec of SORT_MATRIX) {
-            const result = await page.evaluate(async (spec) => {
-                const mount = window[spec.mount];
-                const host = window[spec.host];
-                const read = window[spec.options];
-                const prefix = `ce-sort-${spec.type}`;
+            const config = {
+                ...spec,
+                ascending: ASCENDING_TABLE_HTML,
+                unsorted: UNSORTED_TABLE_HTML,
+                columns: TWO_COLUMN_TABLE_HTML
+            };
+            const result = await page.evaluate(async (config) => {
+                const mount = window[config.mount];
+                const host = window[config.host];
+                const read = window[config.options];
+                const prefix = `ce-sort-${config.type}`;
 
                 const tf = await mount(`${prefix}-asc`, {
-                    col_0: spec.type,
+                    col_0: config.type,
                     sort_filter_options_asc: [0],
                     sort_filter_options_desc: [0]
-                }, spec.ascending);
+                }, config.ascending);
                 const descPriority = read(host(tf, 0))
                     .map((option) => option.text);
 
                 tf.destroy();
                 const tf2 = await mount(`${prefix}-nosort`, {
-                    col_0: spec.type,
+                    col_0: config.type,
                     sort_select: false,
                     sort_filter_options_asc: [0]
-                }, spec.unsorted);
+                }, config.unsorted);
                 const insertion = read(host(tf2, 0))
                     .map((option) => option.text);
 
                 tf2.destroy();
                 const tf3 = await mount(`${prefix}-asc-only`, {
-                    col_0: spec.type,
+                    col_0: config.type,
                     sort_filter_options_asc: [0]
-                }, spec.unsorted);
+                }, config.unsorted);
                 const ascOnly = read(host(tf3, 0))
                     .map((option) => option.text);
 
                 tf3.destroy();
                 const tf4 = await mount(`${prefix}-column`, {
-                    col_0: spec.type,
-                    col_1: spec.type,
+                    col_0: config.type,
+                    col_1: config.type,
                     sort_select: [1]
-                }, spec.columns);
+                }, config.columns);
                 const byColumn = {
                     city: read(host(tf4, 0)).map((option) => option.text),
                     country: read(host(tf4, 1))
@@ -3712,15 +3718,7 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
 
                 tf4.destroy();
                 return { descPriority, ascOnly, insertion, byColumn };
-            }, {
-                type: spec.type,
-                mount: spec.mount,
-                host: spec.host,
-                options: spec.options,
-                ascending: ASCENDING_TABLE_HTML,
-                unsorted: UNSORTED_TABLE_HTML,
-                columns: TWO_COLUMN_TABLE_HTML
-            });
+            }, config);
 
             expect(result.descPriority).toEqual([
                 'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
