@@ -11,6 +11,31 @@ const FIXTURE = '/test/test-emitter.html';
 const TABLE_HTML =
     '<tbody><tr><th>From</th></tr><tr><td>Sydney</td></tr></tbody>';
 
+const ASCENDING_TABLE_HTML =
+    '<thead><tr><th>City</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Lyon</td></tr>' +
+    '<tr><td>Paris</td></tr>' +
+    '<tr><td>Perth</td></tr>' +
+    '<tr><td>Sydney</td></tr>' +
+    '</tbody>';
+
+const UNSORTED_TABLE_HTML =
+    '<thead><tr><th>City</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Paris</td></tr>' +
+    '<tr><td>Sydney</td></tr>' +
+    '<tr><td>Lyon</td></tr>' +
+    '<tr><td>Perth</td></tr>' +
+    '</tbody>';
+
+const TWO_COLUMN_TABLE_HTML =
+    '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Sydney</td><td>France</td></tr>' +
+    '<tr><td>Perth</td><td>Australia</td></tr>' +
+    '</tbody>';
+
 // Install a page-side sort waiter with a timeout so a failed init cannot
 // hang the test.
 const addSortWaiter = (page) => page.addScriptTag({
@@ -2212,6 +2237,8 @@ test('checklist bridge maps empty, non-empty and reset text options',
                 col_0: 'checklist',
                 enable_empty_option: true,
                 enable_non_empty_option: true,
+                empty_text: '(No city)',
+                non_empty_text: '(Has city)',
                 clear_filter_text: 'Reset city'
             }, html);
             const checkList = tf.feature('checkList');
@@ -2229,16 +2256,29 @@ test('checklist bridge maps empty, non-empty and reset text options',
                 .map((option) => option.text);
 
             tf.destroy();
-            return { options, operators, resetText };
+            const tf2 = await window.mountChecklist('ce-checklist-defaults',
+                {
+                    col_0: 'checklist',
+                    enable_empty_option: true,
+                    enable_non_empty_option: true
+                }, html);
+            const defaults = window.checklistOptions(
+                window.checklistHost(tf2, 0)).map((option) => option.text);
+
+            tf2.destroy();
+            return { options, operators, resetText, defaults };
         }, tableHtml);
 
         expect(result.options.map((option) => option.text)).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Reset city', '(No city)', '(Has city)', 'Sydney'
         ]);
         expect(result.operators.values).toEqual(['[empty]', '[nonempty]']);
         expect(result.operators.visible).toBe(2);
         expect(result.resetText).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Reset city', '(No city)', '(Has city)', 'Sydney'
+        ]);
+        expect(result.defaults).toEqual([
+            'Clear', '(Empty)', '(Non empty)', 'Sydney'
         ]);
     });
 
@@ -2247,7 +2287,7 @@ test('checklist bridge renders custom options and sorted values',
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
 
-        const result = await page.evaluate(async (html) => {
+        const result = await page.evaluate(async ({ html, ascending }) => {
             const tf = await window.mountChecklist('ce-checklist-custom', {
                 col_0: 'checklist',
                 custom_options: {
@@ -2267,13 +2307,13 @@ test('checklist bridge renders custom options and sorted values',
             const tf2 = await window.mountChecklist('ce-checklist-sorted', {
                 col_0: 'checklist',
                 sort_filter_options_desc: [0]
-            }, html);
+            }, ascending);
             const sorted = window.checklistOptions(
                 window.checklistHost(tf2, 0)).map((option) => option.text);
 
             tf2.destroy();
             return { custom, sorted };
-        }, CHECKLIST_TABLE_HTML);
+        }, { html: CHECKLIST_TABLE_HTML, ascending: ASCENDING_TABLE_HTML });
 
         expect(result.custom).toEqual([
             'Clear', 'Paris', 'Perth', 'Sydney'
@@ -2281,6 +2321,31 @@ test('checklist bridge renders custom options and sorted values',
         expect(result.sorted).toEqual([
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
+    });
+
+test('checklist bridge omits the reset option when checklist reset is off',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountChecklist('ce-checklist-noreset', {
+                col_0: 'checklist',
+                enable_checklist_reset_filter: false
+            }, html);
+            const host = window.checklistHost(tf, 0);
+            const options = window.checklistOptions(host)
+                .map((option) => option.text);
+
+            window.checklistOption(host, 'Sydney').click();
+            const picked = tf.feature('checkList').getValues(0);
+
+            tf.destroy();
+            return { options, picked };
+        }, CHECKLIST_TABLE_HTML);
+
+        expect(result.options).toEqual(['Lyon', 'Paris', 'Perth', 'Sydney']);
+        expect(result.picked).toEqual(['Sydney']);
     });
 
 test('checklist bridge disables options excluded by linked filters',
@@ -3023,6 +3088,8 @@ test('dropdown bridge maps empty, non-empty and reset text options',
                 col_0: 'select',
                 enable_empty_option: true,
                 enable_non_empty_option: true,
+                empty_text: '(No city)',
+                non_empty_text: '(Has city)',
                 clear_filter_text: 'Reset city'
             }, html);
             const dropdown = tf.feature('dropdown');
@@ -3040,18 +3107,30 @@ test('dropdown bridge maps empty, non-empty and reset text options',
             const nonEmpty = tf.getFilterValue(0);
 
             tf.destroy();
-            return { options, emptied, emptyVisible, nonEmpty };
+            const tf2 = await window.mountDropdown('ce-dropdown-defaults', {
+                col_0: 'select',
+                enable_empty_option: true,
+                enable_non_empty_option: true
+            }, html);
+            const defaults = window.dropdownOptions(
+                window.dropdownHost(tf2, 0)).map((option) => option.text);
+
+            tf2.destroy();
+            return { options, emptied, emptyVisible, nonEmpty, defaults };
         }, tableHtml);
 
         expect(result.options.map((option) => option.value)).toEqual([
             '', '[empty]', '[nonempty]', 'Sydney'
         ]);
         expect(result.options.map((option) => option.text)).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Reset city', '(No city)', '(Has city)', 'Sydney'
         ]);
         expect(result.emptied).toEqual(['[empty]']);
         expect(result.emptyVisible).toBe(1);
         expect(result.nonEmpty).toBe('[nonempty]');
+        expect(result.defaults).toEqual([
+            'Clear', '(Empty)', '(Non empty)', 'Sydney'
+        ]);
     });
 
 test('dropdown bridge hides the reset option when reset is disabled',
@@ -3090,7 +3169,7 @@ test('dropdown bridge renders custom options and sorted values',
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: DROPDOWN_MOUNT });
 
-        const result = await page.evaluate(async (html) => {
+        const result = await page.evaluate(async ({ html, ascending }) => {
             const tf = await window.mountDropdown('ce-dropdown-custom', {
                 col_0: 'select',
                 custom_options: {
@@ -3107,13 +3186,13 @@ test('dropdown bridge renders custom options and sorted values',
             const tf2 = await window.mountDropdown('ce-dropdown-sorted', {
                 col_0: 'select',
                 sort_filter_options_desc: [0]
-            }, html);
+            }, ascending);
             const sorted = window.dropdownOptions(
                 window.dropdownHost(tf2, 0));
 
             tf2.destroy();
             return { custom, sorted };
-        }, DROPDOWN_TABLE_HTML);
+        }, { html: DROPDOWN_TABLE_HTML, ascending: ASCENDING_TABLE_HTML });
 
         expect(result.custom.map((option) => [option.value, option.text]))
             .toEqual([
@@ -3565,6 +3644,97 @@ test('dropdown destroy safe on uninitialized', async ({ page }) => {
     expect(result.threwOnSecond).toBeNull();
     expect(result.removed).toBe(true);
 });
+
+const SORT_MATRIX = [
+    {
+        type: 'checklist',
+        mount: 'mountChecklist',
+        host: 'checklistHost',
+        options: 'checklistOptions'
+    },
+    {
+        type: 'select',
+        mount: 'mountDropdown',
+        host: 'dropdownHost',
+        options: 'dropdownOptions'
+    }
+];
+
+test('bridges ignore sort_filter_options_asc and honour sort_select',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        for (const spec of SORT_MATRIX) {
+            const config = {
+                ...spec,
+                ascending: ASCENDING_TABLE_HTML,
+                unsorted: UNSORTED_TABLE_HTML,
+                columns: TWO_COLUMN_TABLE_HTML
+            };
+            const result = await page.evaluate(async (config) => {
+                const mount = window[config.mount];
+                const host = window[config.host];
+                const read = window[config.options];
+                const prefix = `ce-sort-${config.type}`;
+
+                const tf = await mount(`${prefix}-asc`, {
+                    col_0: config.type,
+                    sort_filter_options_asc: [0],
+                    sort_filter_options_desc: [0]
+                }, config.ascending);
+                const descPriority = read(host(tf, 0))
+                    .map((option) => option.text);
+
+                tf.destroy();
+                const tf2 = await mount(`${prefix}-nosort`, {
+                    col_0: config.type,
+                    sort_select: false,
+                    sort_filter_options_asc: [0]
+                }, config.unsorted);
+                const insertion = read(host(tf2, 0))
+                    .map((option) => option.text);
+
+                tf2.destroy();
+                const tf3 = await mount(`${prefix}-asc-only`, {
+                    col_0: config.type,
+                    sort_filter_options_asc: [0]
+                }, config.unsorted);
+                const ascOnly = read(host(tf3, 0))
+                    .map((option) => option.text);
+
+                tf3.destroy();
+                const tf4 = await mount(`${prefix}-column`, {
+                    col_0: config.type,
+                    col_1: config.type,
+                    sort_select: [1]
+                }, config.columns);
+                const byColumn = {
+                    city: read(host(tf4, 0)).map((option) => option.text),
+                    country: read(host(tf4, 1))
+                        .map((option) => option.text)
+                };
+
+                tf4.destroy();
+                return { descPriority, ascOnly, insertion, byColumn };
+            }, config);
+
+            expect(result.descPriority).toEqual([
+                'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
+            ]);
+            expect(result.ascOnly).toEqual([
+                'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
+            ]);
+            expect(result.insertion).toEqual([
+                'Clear', 'Paris', 'Sydney', 'Lyon', 'Perth'
+            ]);
+            expect(result.byColumn).toEqual({
+                city: ['Clear', 'Sydney', 'Perth'],
+                country: ['Clear', 'Australia', 'France']
+            });
+        }
+    });
 
 // Help bridge (#915): the feature routes through <tf-help> when the
 // source registers it, projecting the legacy instructions, trigger
