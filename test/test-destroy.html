@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <meta charset="utf-8">
+        <title>TableFilter destroy tests</title>
+        <link rel="stylesheet" href="libs/qunit/qunit.css">
+        <script src="libs/qunit/qunit.js"></script>
+        <script src="libs/polyfill.js"></script>
+    </head>
+    <body>
+        <table id="demo">
+            <tr>
+                <th>City</th>
+            </tr>
+            <tr>
+                <td>Sydney</td>
+            </tr>
+            <tr>
+                <td>Adelaide</td>
+            </tr>
+            <tr>
+                <td>Brisbane</td>
+            </tr>
+            <tr>
+                <td>Canberra</td>
+            </tr>
+            <tr>
+                <td>Melbourne</td>
+            </tr>
+            <tr>
+                <td>Perth</td>
+            </tr>
+        </table>
+
+        <table id="demo2">
+            <tr>
+                <th>City</th>
+            </tr>
+            <tr>
+                <td>Sydney</td>
+            </tr>
+            <tr>
+                <td>Adelaide</td>
+            </tr>
+        </table>
+
+        <script src="../dist/tablefilter/tablefilter.js"></script>
+        <script src="test-destroy.js"></script>
+
+        <div id="qunit"></div>
+        <div id="qunit-fixture"></div>
+    </body>
+</html>

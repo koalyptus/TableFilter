@@ -2516,7 +2516,7 @@ export class TableFilter {
             return;
         }
         this.validRowsIndex = [];
-        for (let k = this.refRow; k < this.nbFilterableRows; k++) {
+        for (let k = this.refRow; k < this.refRow + this.nbFilterableRows; k++) {
             this.validateRow(k, true);
         }
     }

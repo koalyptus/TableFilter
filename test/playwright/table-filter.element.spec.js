@@ -101,12 +101,9 @@ test('tf stays null for an empty table without stamping it', async ({
 });
 
 // Component gate (#902): disconnectedCallback destroys the engine —
-// the filter row is removed and tf is nulled, so a later re-connect
-// starts a fresh engine and nothing leaks. Fails CI on regression.
-//
-// TODO(#987): also assert the table has no hidden rows after
-// disconnect. Blocked on the engine's validateAllRows() restoring
-// trailing filtered rows (see the issue).
+// the filter row is removed, every filtered row is visible again and
+// tf is nulled, so a later re-connect starts a fresh engine and
+// nothing leaks. Fails CI on regression.
 
 test('disconnect destroys the engine and clears tf', async ({ page }) => {
     await page.goto(FIXTURE);
@@ -122,10 +119,17 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
         document.body.appendChild(host);
         const el = host.querySelector('table-filter');
         const first = el.tf;
+        const table = el.table;
         const filterRow = first.getFilterElement(0).closest('tr');
         const hasFilterRow = () => Boolean(
-            filterRow && el.table.contains(filterRow));
+            filterRow && table.contains(filterRow));
         const filterRowBefore = hasFilterRow() ? 1 : 0;
+        const hiddenRows = () => Array.from(table.rows)
+            .filter((row) => row.style.display === 'none').length;
+
+        first.setFilterValue(0, 'Sydney');
+        first.filter();
+        const hiddenRowsBefore = hiddenRows();
 
         host.remove();
 
@@ -133,7 +137,9 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
             wasInitialized: first.isInitialized(),
             tfNulled: el.tf === null,
             filterRowBefore,
-            filterRowsAfter: hasFilterRow() ? 1 : 0
+            filterRowsAfter: hasFilterRow() ? 1 : 0,
+            hiddenRowsBefore,
+            hiddenRowsAfter: hiddenRows()
         };
     }, { component: COMPONENT });
 
@@ -142,6 +148,8 @@ test('disconnect destroys the engine and clears tf', async ({ page }) => {
     expect(result.tfNulled).toBe(true);
     expect(result.filterRowBefore).toBe(1);
     expect(result.filterRowsAfter).toBe(0);
+    expect(result.hiddenRowsBefore).toBe(1);
+    expect(result.hiddenRowsAfter).toBe(0);
 });
 
 test('disconnect clears engine filter state', async ({ page }) => {
