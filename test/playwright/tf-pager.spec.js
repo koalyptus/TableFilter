@@ -613,8 +613,8 @@ test('exposes ::part() hooks for the page indicator', async ({ page }) => {
 });
 
 // Paging buttons (#926): the legacy `btns: false` config (`hasBtns`)
-// guards only button creation in `initLegacy()`, leaving the four
-// button spans empty. Here the `buttons` attribute hides the buttons.
+// guards only button creation in `Paging.initLegacy()`, leaving the
+// four button spans empty. Here the `buttons` attribute hides the buttons.
 test('buttons="false" hides the four buttons', async ({ page }) => {
     await page.goto(FIXTURE);
 
