@@ -2212,6 +2212,8 @@ test('checklist bridge maps empty, non-empty and reset text options',
                 col_0: 'checklist',
                 enable_empty_option: true,
                 enable_non_empty_option: true,
+                empty_text: '(No city)',
+                non_empty_text: '(Has city)',
                 clear_filter_text: 'Reset city'
             }, html);
             const checkList = tf.feature('checkList');
@@ -2233,12 +2235,12 @@ test('checklist bridge maps empty, non-empty and reset text options',
         }, tableHtml);
 
         expect(result.options.map((option) => option.text)).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Reset city', '(No city)', '(Has city)', 'Sydney'
         ]);
         expect(result.operators.values).toEqual(['[empty]', '[nonempty]']);
         expect(result.operators.visible).toBe(2);
         expect(result.resetText).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Reset city', '(No city)', '(Has city)', 'Sydney'
         ]);
     });
 
@@ -2281,6 +2283,88 @@ test('checklist bridge renders custom options and sorted values',
         expect(result.sorted).toEqual([
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
+    });
+
+test('checklist bridge hides the reset option when checklist reset is off',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountChecklist('ce-checklist-noreset', {
+                col_0: 'checklist',
+                enable_checklist_reset_filter: false
+            }, html);
+            const host = window.checklistHost(tf, 0);
+            const options = window.checklistOptions(host)
+                .map((option) => option.text);
+
+            window.checklistOption(host, 'Sydney').click();
+            const picked = tf.feature('checkList').getValues(0);
+
+            tf.destroy();
+            return { options, picked };
+        }, CHECKLIST_TABLE_HTML);
+
+        expect(result.options).toEqual(['Lyon', 'Paris', 'Perth', 'Sydney']);
+        expect(result.picked).toEqual(['Sydney']);
+    });
+
+test('checklist bridge honours ascending and global sort options',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: CHECKLIST_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountChecklist('ce-checklist-asc', {
+                col_0: 'checklist',
+                sort_filter_options_asc: [0]
+            }, html);
+            const ascending = window.checklistOptions(
+                window.checklistHost(tf, 0)).map((option) => option.text);
+
+            tf.destroy();
+            const tf2 = await window.mountChecklist('ce-checklist-nosort', {
+                col_0: 'checklist',
+                sort_select: false
+            }, html);
+            const insertion = window.checklistOptions(
+                window.checklistHost(tf2, 0)).map((option) => option.text);
+
+            tf2.destroy();
+            const tf3 = await window.mountChecklist('ce-checklist-column',
+                {
+                    col_0: 'checklist',
+                    col_1: 'checklist',
+                    sort_select: [1]
+                },
+                '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
+                '<tbody>' +
+                '<tr><td>Perth</td><td>France</td></tr>' +
+                '<tr><td>Sydney</td><td>Australia</td></tr>' +
+                '</tbody>');
+            const byColumn = {
+                city: window.checklistOptions(window.checklistHost(tf3, 0))
+                    .map((option) => option.text),
+                country: window.checklistOptions(
+                    window.checklistHost(tf3, 1))
+                    .map((option) => option.text)
+            };
+
+            tf3.destroy();
+            return { ascending, insertion, byColumn };
+        }, CHECKLIST_TABLE_HTML);
+
+        expect(result.ascending).toEqual([
+            'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
+        ]);
+        expect(result.insertion).toEqual([
+            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
+        ]);
+        expect(result.byColumn).toEqual({
+            city: ['Clear', 'Perth', 'Sydney'],
+            country: ['Clear', 'Australia', 'France']
+        });
     });
 
 test('checklist bridge disables options excluded by linked filters',
@@ -3023,6 +3107,8 @@ test('dropdown bridge maps empty, non-empty and reset text options',
                 col_0: 'select',
                 enable_empty_option: true,
                 enable_non_empty_option: true,
+                empty_text: '(No city)',
+                non_empty_text: '(Has city)',
                 clear_filter_text: 'Reset city'
             }, html);
             const dropdown = tf.feature('dropdown');
@@ -3047,7 +3133,7 @@ test('dropdown bridge maps empty, non-empty and reset text options',
             '', '[empty]', '[nonempty]', 'Sydney'
         ]);
         expect(result.options.map((option) => option.text)).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Reset city', '(No city)', '(Has city)', 'Sydney'
         ]);
         expect(result.emptied).toEqual(['[empty]']);
         expect(result.emptyVisible).toBe(1);
@@ -3125,6 +3211,63 @@ test('dropdown bridge renders custom options and sorted values',
         expect(result.sorted.map((option) => option.text)).toEqual([
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
+    });
+
+test('dropdown bridge honours ascending and global sort options',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountDropdown('ce-dropdown-asc', {
+                col_0: 'select',
+                sort_filter_options_asc: [0]
+            }, html);
+            const ascending = window.dropdownOptions(
+                window.dropdownHost(tf, 0)).map((option) => option.text);
+
+            tf.destroy();
+            const tf2 = await window.mountDropdown('ce-dropdown-nosort', {
+                col_0: 'select',
+                sort_select: false
+            }, html);
+            const insertion = window.dropdownOptions(
+                window.dropdownHost(tf2, 0)).map((option) => option.text);
+
+            tf2.destroy();
+            const tf3 = await window.mountDropdown('ce-dropdown-column',
+                {
+                    col_0: 'select',
+                    col_1: 'select',
+                    sort_select: [1]
+                },
+                '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
+                '<tbody>' +
+                '<tr><td>Perth</td><td>France</td></tr>' +
+                '<tr><td>Sydney</td><td>Australia</td></tr>' +
+                '</tbody>');
+            const byColumn = {
+                city: window.dropdownOptions(window.dropdownHost(tf3, 0))
+                    .map((option) => option.text),
+                country: window.dropdownOptions(
+                    window.dropdownHost(tf3, 1))
+                    .map((option) => option.text)
+            };
+
+            tf3.destroy();
+            return { ascending, insertion, byColumn };
+        }, DROPDOWN_TABLE_HTML);
+
+        expect(result.ascending).toEqual([
+            'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
+        ]);
+        expect(result.insertion).toEqual([
+            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
+        ]);
+        expect(result.byColumn).toEqual({
+            city: ['Clear', 'Perth', 'Sydney'],
+            country: ['Clear', 'Australia', 'France']
+        });
     });
 
 test('dropdown bridge disables options excluded by linked filters',

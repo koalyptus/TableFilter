@@ -172,7 +172,7 @@ export class CheckList extends BaseDropdown {
      * Keep the reset option exclusive. The element toggles every option
      * independently, while the legacy checklist clears the other
      * selections when the reset item is picked and unchecks the reset
-     * item when another option is picked (checkList.js:391-425).
+     * item when another option is picked (`optionClick()`).
      * @param {Number} colIndex Column index
      * @param {Array} values Selected values reported by the element
      * @returns {Array} Normalized selection
@@ -486,8 +486,8 @@ export class CheckList extends BaseDropdown {
      * Return the checklist entries in render order: the reset option,
      * the optional empty and non-empty options, then the column values.
      * A `hidden` entry is rendered with `display: none` by the legacy
-     * path and skipped by `<tf-checklist>`, which has no hidden option
-     * state (checkList.js:321-324, :345-347).
+     * path (`addChecks()`) and skipped by `<tf-checklist>`, which has no
+     * hidden option state (`buildCE()`).
      * @param {Number} colIndex Column index
      * @returns {Array} Option entries
      * @private
@@ -672,7 +672,7 @@ export class CheckList extends BaseDropdown {
      * Select options on a <tf-checklist> host. Values are matched against
      * the rendered entries the way the legacy `selectOptions()` matches
      * the checkbox values, and the reset value (`''`) clears the
-     * selection instead of being selected (checkList.js:457-477).
+     * selection instead of being selected (`selectOptions()`).
      * @param  {Number} colIndex Column index
      * @param  {Array}  values   Array of option values to select
      * @private
@@ -684,8 +684,8 @@ export class CheckList extends BaseDropdown {
             return;
         }
 
-        // Legacy `selectOptions()` returns early for an empty values array
-        // (checkList.js:677), so mirror that for path parity: a
+        // Legacy `selectOptions()` returns early for an empty values array,
+        // so mirror that for path parity: a
         // `setFilterValue(col, [])` does not change the selection.
         if (isArray(values) && values.length === 0) {
             return;
