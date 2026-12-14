@@ -662,21 +662,12 @@ export default class AdapterSortableTable extends Feature {
         let tf = this.tf;
         this.emitter.off(['sort'], bound(this.sortByColumnIndexHandler, this));
         this.sorted = false;
-        const sortHeaderCells = this.sortHeaders.map(
-            (sortHeader) => sortHeader ? sortHeader.parentNode : null);
         this.stt.destroy();
 
         const count = Math.max(tf.getFiltersId().length,
             this.sortHeaders.length, this.sortHeaderCursors.length);
         for (let idx = 0; idx < count; idx++) {
-            let header = sortHeaderCells[idx] || null;
-            if (!header) {
-                try {
-                    header = tf.getHeaderElement(idx);
-                } catch (e) {
-                    header = null;
-                }
-            }
+            const header = tf.getHeaderElement(idx);
             if (!header) {
                 continue;
             }
