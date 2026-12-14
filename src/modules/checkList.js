@@ -684,9 +684,8 @@ export class CheckList extends BaseDropdown {
             return;
         }
 
-        // Legacy `selectOptions()` returns early for an empty values array,
-        // so mirror that for path parity: a
-        // `setFilterValue(col, [])` does not change the selection.
+        // An empty values array leaves the selection unchanged:
+        // `setFilterValue(col, [])` is a no-op.
         if (isArray(values) && values.length === 0) {
             return;
         }

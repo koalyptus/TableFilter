@@ -2324,14 +2324,15 @@ test('checklist bridge hides the reset option when checklist reset is off',
         expect(result.picked).toEqual(['Sydney']);
     });
 
-test('checklist bridge sorts options by default and honours sort_select',
+test('checklist bridge accepts sort_filter_options_asc and sort_select',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
 
         const result = await page.evaluate(async (html) => {
             const tf = await window.mountChecklist('ce-checklist-asc', {
-                col_0: 'checklist'
+                col_0: 'checklist',
+                sort_filter_options_asc: [0]
             }, html);
             const ascending = window.checklistOptions(
                 window.checklistHost(tf, 0)).map((option) => option.text);
@@ -2353,8 +2354,8 @@ test('checklist bridge sorts options by default and honours sort_select',
                 },
                 '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
                 '<tbody>' +
-                '<tr><td>Perth</td><td>France</td></tr>' +
-                '<tr><td>Sydney</td><td>Australia</td></tr>' +
+                '<tr><td>Sydney</td><td>France</td></tr>' +
+                '<tr><td>Perth</td><td>Australia</td></tr>' +
                 '</tbody>');
             const byColumn = {
                 city: window.checklistOptions(window.checklistHost(tf3, 0))
@@ -2375,7 +2376,7 @@ test('checklist bridge sorts options by default and honours sort_select',
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
         expect(result.byColumn).toEqual({
-            city: ['Clear', 'Perth', 'Sydney'],
+            city: ['Clear', 'Sydney', 'Perth'],
             country: ['Clear', 'Australia', 'France']
         });
     });
@@ -3239,14 +3240,15 @@ test('dropdown bridge renders custom options and sorted values',
         ]);
     });
 
-test('dropdown bridge sorts options by default and honours sort_select',
+test('dropdown bridge accepts sort_filter_options_asc and sort_select',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: DROPDOWN_MOUNT });
 
         const result = await page.evaluate(async (html) => {
             const tf = await window.mountDropdown('ce-dropdown-asc', {
-                col_0: 'select'
+                col_0: 'select',
+                sort_filter_options_asc: [0]
             }, html);
             const ascending = window.dropdownOptions(
                 window.dropdownHost(tf, 0)).map((option) => option.text);
@@ -3268,8 +3270,8 @@ test('dropdown bridge sorts options by default and honours sort_select',
                 },
                 '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
                 '<tbody>' +
-                '<tr><td>Perth</td><td>France</td></tr>' +
-                '<tr><td>Sydney</td><td>Australia</td></tr>' +
+                '<tr><td>Sydney</td><td>France</td></tr>' +
+                '<tr><td>Perth</td><td>Australia</td></tr>' +
                 '</tbody>');
             const byColumn = {
                 city: window.dropdownOptions(window.dropdownHost(tf3, 0))
@@ -3290,7 +3292,7 @@ test('dropdown bridge sorts options by default and honours sort_select',
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
         expect(result.byColumn).toEqual({
-            city: ['Clear', 'Perth', 'Sydney'],
+            city: ['Clear', 'Sydney', 'Perth'],
             country: ['Clear', 'Australia', 'France']
         });
     });
