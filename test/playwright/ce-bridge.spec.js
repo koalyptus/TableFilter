@@ -11,6 +11,24 @@ const FIXTURE = '/test/test-emitter.html';
 const TABLE_HTML =
     '<tbody><tr><th>From</th></tr><tr><td>Sydney</td></tr></tbody>';
 
+const ASCENDING_TABLE_HTML =
+    '<thead><tr><th>City</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Lyon</td></tr>' +
+    '<tr><td>Paris</td></tr>' +
+    '<tr><td>Perth</td></tr>' +
+    '<tr><td>Sydney</td></tr>' +
+    '</tbody>';
+
+const UNSORTED_TABLE_HTML =
+    '<thead><tr><th>City</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Paris</td></tr>' +
+    '<tr><td>Sydney</td></tr>' +
+    '<tr><td>Lyon</td></tr>' +
+    '<tr><td>Perth</td></tr>' +
+    '</tbody>';
+
 // Install a page-side sort waiter with a timeout so a failed init cannot
 // hang the test.
 const addSortWaiter = (page) => page.addScriptTag({
@@ -1848,15 +1866,6 @@ const CHECKLIST_TABLE_HTML =
     '<tr><td>Lyon</td><td>France</td></tr>' +
     '</tbody>';
 
-const ASCENDING_TABLE_HTML =
-    '<thead><tr><th>City</th></tr></thead>' +
-    '<tbody>' +
-    '<tr><td>Lyon</td></tr>' +
-    '<tr><td>Paris</td></tr>' +
-    '<tr><td>Perth</td></tr>' +
-    '<tr><td>Sydney</td></tr>' +
-    '</tbody>';
-
 const CHECKLIST_MOUNT = `
 window.checklistHost = function (tf, col) {
     return tf.feature('checkList').containers[col];
@@ -2332,40 +2341,55 @@ test('checklist bridge omits the reset option when checklist reset is off',
         expect(result.picked).toEqual(['Sydney']);
     });
 
-test('checklist bridge ignores sort_filter_options_asc and honours sort_select',
+const SORT_MATRIX = [
+    {
+        type: 'checklist',
+        mount: 'mountChecklist',
+        host: 'checklistHost',
+        options: 'checklistOptions'
+    },
+    {
+        type: 'select',
+        mount: 'mountDropdown',
+        host: 'dropdownHost',
+        options: 'dropdownOptions'
+    }
+];
+
+test('bridges ignore sort_filter_options_asc and honour sort_select',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
+        await page.addScriptTag({ content: DROPDOWN_MOUNT });
 
-        const result = await page.evaluate(async (html) => {
-            const tf = await window.mountChecklist('ce-checklist-asc', {
-                col_0: 'checklist',
-                sort_filter_options_asc: [0],
-                sort_filter_options_desc: [0]
-            }, html);
-            const descPriority = window.checklistOptions(
-                window.checklistHost(tf, 0)).map((option) => option.text);
+        for (const spec of SORT_MATRIX) {
+            const result = await page.evaluate(async (spec) => {
+                const mount = window[spec.mount];
+                const host = window[spec.host];
+                const read = window[spec.options];
+                const prefix = `ce-sort-${spec.type}`;
 
-            tf.destroy();
-            const tf2 = await window.mountChecklist('ce-checklist-nosort', {
-                col_0: 'checklist',
-                sort_select: false,
-                sort_filter_options_asc: [0]
-            }, '<thead><tr><th>City</th></tr></thead>' +
-            '<tbody>' +
-            '<tr><td>Paris</td></tr>' +
-            '<tr><td>Sydney</td></tr>' +
-            '<tr><td>Lyon</td></tr>' +
-            '<tr><td>Perth</td></tr>' +
-            '</tbody>');
-            const insertion = window.checklistOptions(
-                window.checklistHost(tf2, 0)).map((option) => option.text);
+                const tf = await mount(`${prefix}-asc`, {
+                    col_0: spec.type,
+                    sort_filter_options_asc: [0],
+                    sort_filter_options_desc: [0]
+                }, spec.ascending);
+                const descPriority = read(host(tf, 0))
+                    .map((option) => option.text);
 
-            tf2.destroy();
-            const tf3 = await window.mountChecklist('ce-checklist-column',
-                {
-                    col_0: 'checklist',
-                    col_1: 'checklist',
+                tf.destroy();
+                const tf2 = await mount(`${prefix}-nosort`, {
+                    col_0: spec.type,
+                    sort_select: false,
+                    sort_filter_options_asc: [0]
+                }, spec.unsorted);
+                const insertion = read(host(tf2, 0))
+                    .map((option) => option.text);
+
+                tf2.destroy();
+                const tf3 = await mount(`${prefix}-column`, {
+                    col_0: spec.type,
+                    col_1: spec.type,
                     sort_select: [1]
                 },
                 '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
@@ -2373,28 +2397,34 @@ test('checklist bridge ignores sort_filter_options_asc and honours sort_select',
                 '<tr><td>Sydney</td><td>France</td></tr>' +
                 '<tr><td>Perth</td><td>Australia</td></tr>' +
                 '</tbody>');
-            const byColumn = {
-                city: window.checklistOptions(window.checklistHost(tf3, 0))
-                    .map((option) => option.text),
-                country: window.checklistOptions(
-                    window.checklistHost(tf3, 1))
-                    .map((option) => option.text)
-            };
+                const byColumn = {
+                    city: read(host(tf3, 0)).map((option) => option.text),
+                    country: read(host(tf3, 1))
+                        .map((option) => option.text)
+                };
 
-            tf3.destroy();
-            return { descPriority, insertion, byColumn };
-        }, ASCENDING_TABLE_HTML);
+                tf3.destroy();
+                return { descPriority, insertion, byColumn };
+            }, {
+                type: spec.type,
+                mount: spec.mount,
+                host: spec.host,
+                options: spec.options,
+                ascending: ASCENDING_TABLE_HTML,
+                unsorted: UNSORTED_TABLE_HTML
+            });
 
-        expect(result.descPriority).toEqual([
-            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
-        ]);
-        expect(result.insertion).toEqual([
-            'Clear', 'Paris', 'Sydney', 'Lyon', 'Perth'
-        ]);
-        expect(result.byColumn).toEqual({
-            city: ['Clear', 'Sydney', 'Perth'],
-            country: ['Clear', 'Australia', 'France']
-        });
+            expect(result.descPriority).toEqual([
+                'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
+            ]);
+            expect(result.insertion).toEqual([
+                'Clear', 'Paris', 'Sydney', 'Lyon', 'Perth'
+            ]);
+            expect(result.byColumn).toEqual({
+                city: ['Clear', 'Sydney', 'Perth'],
+                country: ['Clear', 'Australia', 'France']
+            });
+        }
     });
 
 test('checklist bridge disables options excluded by linked filters',
@@ -3253,71 +3283,6 @@ test('dropdown bridge renders custom options and sorted values',
         expect(result.sorted.map((option) => option.text)).toEqual([
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
-    });
-
-test('dropdown bridge ignores sort_filter_options_asc and honours sort_select',
-    async ({ page }) => {
-        await page.goto(FIXTURE);
-        await page.addScriptTag({ content: DROPDOWN_MOUNT });
-
-        const result = await page.evaluate(async (html) => {
-            const tf = await window.mountDropdown('ce-dropdown-asc', {
-                col_0: 'select',
-                sort_filter_options_asc: [0],
-                sort_filter_options_desc: [0]
-            }, html);
-            const descPriority = window.dropdownOptions(
-                window.dropdownHost(tf, 0)).map((option) => option.text);
-
-            tf.destroy();
-            const tf2 = await window.mountDropdown('ce-dropdown-nosort', {
-                col_0: 'select',
-                sort_select: false,
-                sort_filter_options_asc: [0]
-            }, '<thead><tr><th>City</th></tr></thead>' +
-            '<tbody>' +
-            '<tr><td>Paris</td></tr>' +
-            '<tr><td>Sydney</td></tr>' +
-            '<tr><td>Lyon</td></tr>' +
-            '<tr><td>Perth</td></tr>' +
-            '</tbody>');
-            const insertion = window.dropdownOptions(
-                window.dropdownHost(tf2, 0)).map((option) => option.text);
-
-            tf2.destroy();
-            const tf3 = await window.mountDropdown('ce-dropdown-column',
-                {
-                    col_0: 'select',
-                    col_1: 'select',
-                    sort_select: [1]
-                },
-                '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
-                '<tbody>' +
-                '<tr><td>Sydney</td><td>France</td></tr>' +
-                '<tr><td>Perth</td><td>Australia</td></tr>' +
-                '</tbody>');
-            const byColumn = {
-                city: window.dropdownOptions(window.dropdownHost(tf3, 0))
-                    .map((option) => option.text),
-                country: window.dropdownOptions(
-                    window.dropdownHost(tf3, 1))
-                    .map((option) => option.text)
-            };
-
-            tf3.destroy();
-            return { descPriority, insertion, byColumn };
-        }, ASCENDING_TABLE_HTML);
-
-        expect(result.descPriority).toEqual([
-            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
-        ]);
-        expect(result.insertion).toEqual([
-            'Clear', 'Paris', 'Sydney', 'Lyon', 'Perth'
-        ]);
-        expect(result.byColumn).toEqual({
-            city: ['Clear', 'Sydney', 'Perth'],
-            country: ['Clear', 'Australia', 'France']
-        });
     });
 
 test('dropdown bridge disables options excluded by linked filters',

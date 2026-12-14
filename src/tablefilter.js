@@ -538,11 +538,12 @@ export class TableFilter {
             ? true
             : defaultsArr(f.sort_select, Boolean(f.sort_select));
 
-        /**
-         * Accepted for compatibility; not read by any feature
-         * @type {Array}
-         */
         // TODO(#1208): remove this.sortFilterOptionsAsc
+        /**
+         * No effect; not read by the dropdown or checklist sorting
+         * @type {Array}
+         * @deprecated The option is removed in #1208
+         */
         this.sortFilterOptionsAsc = defaultsArr(f.sort_filter_options_asc, []);
 
         /**
