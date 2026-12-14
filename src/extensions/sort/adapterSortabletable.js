@@ -664,12 +664,10 @@ export default class AdapterSortableTable extends Feature {
         this.sorted = false;
         this.stt.destroy();
 
-        const count = Math.max(tf.getFiltersId().length,
-            this.sortHeaders.length, this.sortHeaderCursors.length);
-        for (let idx = 0; idx < count; idx++) {
+        tf.eachCol((idx) => {
             const header = tf.getHeaderElement(idx);
             if (!header) {
-                continue;
+                return;
             }
             const sortHeader = this.sortHeaders[idx];
             if (sortHeader) {
@@ -689,7 +687,7 @@ export default class AdapterSortableTable extends Feature {
                 } else {
                     header.setAttribute('aria-sort', ariaSort);
                 }
-                continue;
+                return;
             }
             if (idx in this.sortHeaderCursors) {
                 header.style.cursor = this.sortHeaderCursors[idx];
@@ -708,7 +706,7 @@ export default class AdapterSortableTable extends Feature {
                     }
                 }
             }
-        }
+        });
         this.sortHeaders = [];
         this.sortHeaderClickEvts = [];
         this.sortHeaderAriaSorts = [];
