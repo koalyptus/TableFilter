@@ -539,7 +539,7 @@ export class TableFilter {
             : defaultsArr(f.sort_select, Boolean(f.sort_select));
 
         /**
-         * Unread value of `sort_filter_options_asc`; removed in #1208
+         * Accepted for compatibility; not read by any feature
          * @type {Array}
          */
         // TODO(#1208): remove this.sortFilterOptionsAsc
