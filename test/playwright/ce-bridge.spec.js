@@ -2235,8 +2235,7 @@ test('checklist bridge maps empty, non-empty and reset text options',
                 {
                     col_0: 'checklist',
                     enable_empty_option: true,
-                    enable_non_empty_option: true,
-                    clear_filter_text: 'Reset city'
+                    enable_non_empty_option: true
                 }, html);
             const defaults = window.checklistOptions(
                 window.checklistHost(tf2, 0)).map((option) => option.text);
@@ -2254,7 +2253,7 @@ test('checklist bridge maps empty, non-empty and reset text options',
             'Reset city', '(No city)', '(Has city)', 'Sydney'
         ]);
         expect(result.defaults).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Clear', '(Empty)', '(Non empty)', 'Sydney'
         ]);
     });
 
@@ -2299,7 +2298,7 @@ test('checklist bridge renders custom options and sorted values',
         ]);
     });
 
-test('checklist bridge hides the reset option when checklist reset is off',
+test('checklist bridge omits the reset option when checklist reset is off',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
@@ -2338,6 +2337,12 @@ test('checklist bridge accepts sort_filter_options_asc and sort_select',
                 window.checklistHost(tf, 0)).map((option) => option.text);
 
             tf.destroy();
+            const tf1 = await window.mountChecklist('ce-checklist-defsort',
+                { col_0: 'checklist' }, html);
+            const defaultOrder = window.checklistOptions(
+                window.checklistHost(tf1, 0)).map((option) => option.text);
+
+            tf1.destroy();
             const tf2 = await window.mountChecklist('ce-checklist-nosort', {
                 col_0: 'checklist',
                 sort_select: false
@@ -2366,9 +2371,10 @@ test('checklist bridge accepts sort_filter_options_asc and sort_select',
             };
 
             tf3.destroy();
-            return { ascending, insertion, byColumn };
+            return { ascending, defaultOrder, insertion, byColumn };
         }, CHECKLIST_TABLE_HTML);
 
+        expect(result.ascending).toEqual(result.defaultOrder);
         expect(result.ascending).toEqual([
             'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
         ]);
@@ -3143,8 +3149,7 @@ test('dropdown bridge maps empty, non-empty and reset text options',
             const tf2 = await window.mountDropdown('ce-dropdown-defaults', {
                 col_0: 'select',
                 enable_empty_option: true,
-                enable_non_empty_option: true,
-                clear_filter_text: 'Reset city'
+                enable_non_empty_option: true
             }, html);
             const defaults = window.dropdownOptions(
                 window.dropdownHost(tf2, 0)).map((option) => option.text);
@@ -3163,7 +3168,7 @@ test('dropdown bridge maps empty, non-empty and reset text options',
         expect(result.emptyVisible).toBe(1);
         expect(result.nonEmpty).toBe('[nonempty]');
         expect(result.defaults).toEqual([
-            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+            'Clear', '(Empty)', '(Non empty)', 'Sydney'
         ]);
     });
 
@@ -3254,6 +3259,12 @@ test('dropdown bridge accepts sort_filter_options_asc and sort_select',
                 window.dropdownHost(tf, 0)).map((option) => option.text);
 
             tf.destroy();
+            const tf1 = await window.mountDropdown('ce-dropdown-defsort',
+                { col_0: 'select' }, html);
+            const defaultOrder = window.dropdownOptions(
+                window.dropdownHost(tf1, 0)).map((option) => option.text);
+
+            tf1.destroy();
             const tf2 = await window.mountDropdown('ce-dropdown-nosort', {
                 col_0: 'select',
                 sort_select: false
@@ -3282,9 +3293,10 @@ test('dropdown bridge accepts sort_filter_options_asc and sort_select',
             };
 
             tf3.destroy();
-            return { ascending, insertion, byColumn };
+            return { ascending, defaultOrder, insertion, byColumn };
         }, DROPDOWN_TABLE_HTML);
 
+        expect(result.ascending).toEqual(result.defaultOrder);
         expect(result.ascending).toEqual([
             'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
         ]);

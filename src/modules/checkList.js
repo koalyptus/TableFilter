@@ -194,8 +194,8 @@ export class CheckList extends BaseDropdown {
     }
 
     /**
-     * Name the listbox from the column name
-     * (v1-webcomponents-investigation.md:247-289)
+     * Name the listbox from the column name (see the Checklist
+     * Multi-Select Filter section in ROADMAP/v1-webcomponents-investigation.md)
      * @param {Number} colIndex Column index
      * @private
      */
