@@ -1,6 +1,6 @@
 import {Feature} from '../../feature';
 import {isUndef, isObj, EMPTY_FN} from '../../types';
-import {createElm, elm, tag} from '../../dom';
+import {createElm, elm} from '../../dom';
 import {addEvt, bound} from '../../event';
 import {parse as parseNb} from '../../number';
 import {
@@ -153,6 +153,20 @@ export default class AdapterSortableTable extends Feature {
          */
         this.sortHeaderAriaSorts = [];
 
+        /**
+         * Pre-bridge cursor values, keyed by column index.
+         * @type {Array}
+         * @private
+         */
+        this.sortHeaderCursors = [];
+
+        /**
+         * Legacy indicator images, keyed by column index.
+         * @type {Array}
+         * @private
+         */
+        this.sortHeaderImgs = [];
+
         this.enable();
     }
 
@@ -244,6 +258,8 @@ export default class AdapterSortableTable extends Feature {
      * @private
      */
     canUseCE() {
+        // TODO(#965): remove the legacy header path once the legacy
+        // webpack pipeline is retired.
         if (this.asyncSort && this.triggerIds.length > 0) {
             return false;
         }
@@ -276,9 +292,8 @@ export default class AdapterSortableTable extends Feature {
         }
         cell.appendChild(sortHeader);
 
-        const handler = (evt) => onclick(evt);
-        this.sortHeaderClickEvts[colIndex] = handler;
-        addEvt(sortHeader, 'click', handler);
+        this.sortHeaderClickEvts[colIndex] = onclick;
+        addEvt(sortHeader, 'click', onclick);
         this.sortHeaders[colIndex] = sortHeader;
     }
 
@@ -290,10 +305,14 @@ export default class AdapterSortableTable extends Feature {
      * @private
      */
     initHeaderLegacy(cell, colIndex, onclick) {
+        if (!(colIndex in this.sortHeaderCursors)) {
+            this.sortHeaderCursors[colIndex] = cell.style.cursor;
+        }
         cell.style.cursor = 'pointer';
         const img = createElm('img',
             ['src', this.imgPath + this.imgBlank]);
         cell.appendChild(img);
+        this.sortHeaderImgs[colIndex] = img;
         addEvt(cell, 'click', onclick);
     }
 
@@ -412,13 +431,20 @@ export default class AdapterSortableTable extends Feature {
                     c.removeAttribute('_sortType');
                     continue;
                 }
-                if (c._sortType != null && c._sortType !== 'None') {
-                    c.removeChild(c.lastChild);
+                let sortType = c.getAttribute('_sortType');
+                if (sortType !== null && sortType !== 'None') {
+                    const sortImg = adpt.sortHeaderImgs[i];
+                    if (sortImg && sortImg.parentNode === c) {
+                        c.removeChild(sortImg);
+                    }
                     if (typeof c.removeEventListener !== 'undefined') {
                         c.removeEventListener('click', stt._headerOnclick,
                             false);
                     } else if (typeof c.detachEvent !== 'undefined') {
                         c.detachEvent('onclick', stt._headerOnclick);
+                    }
+                    if (i in adpt.sortHeaderCursors) {
+                        c.style.cursor = adpt.sortHeaderCursors[i];
                     }
                     c._sortType = null;
                     c.removeAttribute('_sortType');
@@ -638,9 +664,8 @@ export default class AdapterSortableTable extends Feature {
         this.sorted = false;
         this.stt.destroy();
 
-        let ids = tf.getFiltersId();
-        for (let idx = 0; idx < ids.length; idx++) {
-            let header = tf.getHeaderElement(idx);
+        tf.eachCol((idx) => {
+            const header = tf.getHeaderElement(idx);
             const sortHeader = this.sortHeaders[idx];
             if (sortHeader) {
                 const handler = this.sortHeaderClickEvts[idx];
@@ -659,17 +684,21 @@ export default class AdapterSortableTable extends Feature {
                 } else {
                     header.setAttribute('aria-sort', ariaSort);
                 }
-                continue;
+                return;
             }
-            header.style.cursor = '';
-            let img = tag(header, 'img');
-            if (img.length === 1) {
-                header.removeChild(img[0]);
+            if (idx in this.sortHeaderCursors) {
+                header.style.cursor = this.sortHeaderCursors[idx];
             }
-        }
+            const sortImg = this.sortHeaderImgs[idx];
+            if (sortImg && sortImg.parentNode === header) {
+                header.removeChild(sortImg);
+            }
+        });
         this.sortHeaders = [];
         this.sortHeaderClickEvts = [];
         this.sortHeaderAriaSorts = [];
+        this.sortHeaderCursors = [];
+        this.sortHeaderImgs = [];
         this.initialized = false;
     }
 

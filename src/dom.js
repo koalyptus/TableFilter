@@ -21,17 +21,29 @@ export const getText = (node) => {
 };
 
 /**
- * Returns the first text node contained in the supplied node
+ * Returns the first text node contained in the supplied node. A
+ * direct text node wins; nested text is used only when the node has
+ * no direct text child, and form-control subtrees are skipped.
  * @param  {NodeElement} node node
  * @return {String}
  */
 export const getFirstTextNode = (node) => {
+    let nestedText;
     for (let i = 0; i < node.childNodes.length; i++) {
         let n = node.childNodes[i];
         if (n.nodeType === 3) {
             return n.data;
         }
+        const tagName = n.nodeType === 1 ? n.nodeName.toLowerCase() : '';
+        if (n.nodeType === 1 && isUndef(nestedText) &&
+            ['input', 'select', 'textarea', 'button'].indexOf(tagName) < 0) {
+            let text = getFirstTextNode(n);
+            if (!isUndef(text) && text.trim() !== '') {
+                nestedText = text;
+            }
+        }
     }
+    return nestedText;
 };
 
 /**
