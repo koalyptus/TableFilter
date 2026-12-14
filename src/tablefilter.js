@@ -1349,6 +1349,12 @@ export class TableFilter {
             return;
         }
 
+        // Capture the TableFilter instance explicitly. The async webpack
+        // callback is rewrapped by the bundler, which rebinds `this` to the
+        // callback's this (undefined) instead of the TableFilter; using a
+        // local keeps the instance stable across bundler transforms.
+        const self = this;
+
         let {name, path} = ext;
         let modulePath;
 
@@ -1380,10 +1386,10 @@ export class TableFilter {
             try {
                 require(['./' + modulePath], (mod) => {
                     /* eslint-disable */
-                    let inst = new mod.default(this, ext);
+                    let inst = new mod.default(self, ext);
                     /* eslint-enable */
                     inst.init();
-                    this.ExtRegistry[name] = inst;
+                    self.ExtRegistry[name] = inst;
                 });
             } catch (e) {
                 // Non-webpack require (e.g. Vite CJS/UMD) cannot load async
