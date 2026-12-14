@@ -29,6 +29,13 @@ const UNSORTED_TABLE_HTML =
     '<tr><td>Perth</td></tr>' +
     '</tbody>';
 
+const TWO_COLUMN_TABLE_HTML =
+    '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Sydney</td><td>France</td></tr>' +
+    '<tr><td>Perth</td><td>Australia</td></tr>' +
+    '</tbody>';
+
 // Install a page-side sort waiter with a timeout so a failed init cannot
 // hang the test.
 const addSortWaiter = (page) => page.addScriptTag({
@@ -3684,31 +3691,26 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
                     .map((option) => option.text);
 
                 tf2.destroy();
-                const tf4 = await mount(`${prefix}-asc-only`, {
+                const tf3 = await mount(`${prefix}-asc-only`, {
                     col_0: spec.type,
                     sort_filter_options_asc: [0]
                 }, spec.unsorted);
-                const ascOnly = read(host(tf4, 0))
+                const ascOnly = read(host(tf3, 0))
                     .map((option) => option.text);
 
-                tf4.destroy();
-                const tf3 = await mount(`${prefix}-column`, {
+                tf3.destroy();
+                const tf4 = await mount(`${prefix}-column`, {
                     col_0: spec.type,
                     col_1: spec.type,
                     sort_select: [1]
-                },
-                '<thead><tr><th>City</th><th>Country</th></tr></thead>' +
-                '<tbody>' +
-                '<tr><td>Sydney</td><td>France</td></tr>' +
-                '<tr><td>Perth</td><td>Australia</td></tr>' +
-                '</tbody>');
+                }, spec.columns);
                 const byColumn = {
-                    city: read(host(tf3, 0)).map((option) => option.text),
-                    country: read(host(tf3, 1))
+                    city: read(host(tf4, 0)).map((option) => option.text),
+                    country: read(host(tf4, 1))
                         .map((option) => option.text)
                 };
 
-                tf3.destroy();
+                tf4.destroy();
                 return { descPriority, ascOnly, insertion, byColumn };
             }, {
                 type: spec.type,
@@ -3716,7 +3718,8 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
                 host: spec.host,
                 options: spec.options,
                 ascending: ASCENDING_TABLE_HTML,
-                unsorted: UNSORTED_TABLE_HTML
+                unsorted: UNSORTED_TABLE_HTML,
+                columns: TWO_COLUMN_TABLE_HTML
             });
 
             expect(result.descPriority).toEqual([
