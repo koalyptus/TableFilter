@@ -160,6 +160,13 @@ export default class AdapterSortableTable extends Feature {
          */
         this.sortHeaderCursors = [];
 
+        /**
+         * Legacy indicator images, keyed by column index.
+         * @type {Array}
+         * @private
+         */
+        this.sortHeaderImgs = [];
+
         this.enable();
     }
 
@@ -305,6 +312,7 @@ export default class AdapterSortableTable extends Feature {
         const img = createElm('img',
             ['src', this.imgPath + this.imgBlank]);
         cell.appendChild(img);
+        this.sortHeaderImgs[colIndex] = img;
         addEvt(cell, 'click', onclick);
     }
 
@@ -425,9 +433,9 @@ export default class AdapterSortableTable extends Feature {
                 }
                 let sortType = c.getAttribute('_sortType');
                 if (sortType !== null && sortType !== 'None') {
-                    if (c.lastChild &&
-                        c.lastChild.nodeName.toLowerCase() === 'img') {
-                        c.removeChild(c.lastChild);
+                    const sortImg = adpt.sortHeaderImgs[i];
+                    if (sortImg && sortImg.parentNode === c) {
+                        c.removeChild(sortImg);
                     }
                     if (typeof c.removeEventListener !== 'undefined') {
                         c.removeEventListener('click', stt._headerOnclick,
@@ -695,12 +703,17 @@ export default class AdapterSortableTable extends Feature {
             if (idx in this.sortHeaderCursors) {
                 header.style.cursor = this.sortHeaderCursors[idx];
             }
-            let img = tag(header, 'img');
-            for (let i = img.length - 1; i >= 0; i--) {
-                if (img[i].parentNode === header &&
-                    img[i].className.split(' ').indexOf(
-                        this.imgClassName) >= 0) {
-                    header.removeChild(img[i]);
+            const sortImg = this.sortHeaderImgs[idx];
+            if (sortImg && sortImg.parentNode === header) {
+                header.removeChild(sortImg);
+            } else {
+                let img = tag(header, 'img');
+                for (let i = img.length - 1; i >= 0; i--) {
+                    if (img[i].parentNode === header &&
+                        img[i].className.split(' ').indexOf(
+                            this.imgClassName) >= 0) {
+                        header.removeChild(img[i]);
+                    }
                 }
             }
         }
@@ -708,6 +721,7 @@ export default class AdapterSortableTable extends Feature {
         this.sortHeaderClickEvts = [];
         this.sortHeaderAriaSorts = [];
         this.sortHeaderCursors = [];
+        this.sortHeaderImgs = [];
         this.initialized = false;
     }
 

@@ -7631,3 +7631,103 @@ test('sort bridge restores author cursor values on destroy',
         expect(result.ceDuring).toEqual(['help', 'help', '']);
         expect(result.ceAfter).toEqual(['help', 'help', '']);
     });
+
+const POPUP_NESTED_HEADER_TABLE_HTML =
+    '<thead><tr><th><span>City</span></th><th>Country</th>' +
+    '<th><span> </span><span>Distance</span></th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Sydney</td><td>France</td><td>17</td></tr>' +
+    '<tr><td>Perth</td><td>Australia</td><td>42</td></tr>' +
+    '</tbody>';
+
+test('sort bridge resolves nested header labels with popup filters',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+        await page.addScriptTag({ path: 'dist/tablefilter/tablefilter.js' });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const mount = (id) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                return table;
+            };
+            const initSort = async (table) => {
+                const tf = new TableFilter(table.id, {
+                    base_path: '/dist/tablefilter/',
+                    popup_filters: true,
+                    extensions: [{
+                        name: 'sort',
+                        types: ['string', 'string', 'number']
+                    }]
+                });
+                tf.init();
+                await window.waitForSort(tf);
+                return tf;
+            };
+
+            const legacyTable = mount('ce-sort-popup-legacy');
+            const legacyTf = await initSort(legacyTable);
+            const legacy = legacyTf.getHeadersText();
+            legacyTf.destroy();
+
+            await import('/src/components/tf-sort-header.js');
+            await import('/src/components/tf-popup-filter.js');
+            const ceTable = mount('ce-sort-popup');
+            const ceTf = await initSort(ceTable);
+            const ce = ceTf.getHeadersText();
+            ceTf.destroy();
+
+            return { legacy, ce };
+        }, POPUP_NESTED_HEADER_TABLE_HTML);
+
+        expect(result.legacy).toEqual(['City', 'Country', 'Distance']);
+        expect(result.ce).toEqual(['City', 'Country', 'Distance']);
+    });
+
+test('sort bridge keeps author header images on legacy destroy',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+        await page.addScriptTag({ path: 'dist/tablefilter/tablefilter.js' });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-sort-author-img';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-sort-author-img', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'sort',
+                    types: ['string', 'string']
+                }]
+            });
+            tf.init();
+            await window.waitForSort(tf);
+
+            const ths = Array.from(table.querySelectorAll('thead th'));
+            const authorImg = document.createElement('img');
+            authorImg.className = 'author-icon';
+            authorImg.setAttribute('src', 'author.png');
+            ths[0].appendChild(authorImg);
+            const during = ths.map((th) =>
+                Array.from(th.querySelectorAll(':scope > img'))
+                    .map((img) => img.className));
+
+            tf.destroy();
+            const after = ths.map((th) =>
+                Array.from(th.querySelectorAll(':scope > img'))
+                    .map((img) => img.className));
+
+            return { during, after };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.during[0]).toContain('author-icon');
+        expect(result.during[0].length).toBe(2);
+        expect(result.during[1].length).toBe(1);
+        expect(result.after).toEqual([['author-icon'], []]);
+    });

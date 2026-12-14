@@ -21,7 +21,41 @@ export const getText = (node) => {
 };
 
 /**
- * Returns the first text node contained in the supplied node
+ * Tags of elements skipped when searching a header for nested text.
+ * @type {Array<String>}
+ */
+const TEXT_SEARCH_SKIPPED_TAGS = [
+    'input', 'select', 'textarea', 'button', 'tf-popup-filter'
+];
+
+/**
+ * Classes of popup-filter containers skipped when searching a
+ * header for nested text.
+ * @type {Array<String>}
+ */
+const TEXT_SEARCH_SKIPPED_CLASSES = ['popUpPlaceholder', 'popUpFilter'];
+
+/**
+ * Whether the element roots a filter UI subtree.
+ * @param  {NodeElement} node node
+ * @return {Boolean}
+ */
+function isTextSearchSkipped(node) {
+    if (TEXT_SEARCH_SKIPPED_TAGS.indexOf(node.nodeName.toLowerCase()) >= 0) {
+        return true;
+    }
+    const className = node.className;
+    if (typeof className !== 'string') {
+        return false;
+    }
+    return className.split(' ').some((cls) =>
+        TEXT_SEARCH_SKIPPED_CLASSES.indexOf(cls) >= 0);
+}
+
+/**
+ * Returns the first text node contained in the supplied node. A
+ * direct text node wins; nested text is used only when the node has
+ * no direct text child, and filter-control subtrees are skipped.
  * @param  {NodeElement} node node
  * @return {String}
  */
@@ -32,8 +66,12 @@ export const getFirstTextNode = (node) => {
         if (n.nodeType === 3) {
             return n.data;
         }
-        if (n.nodeType === 1 && isUndef(nestedText)) {
-            nestedText = getFirstTextNode(n);
+        if (n.nodeType === 1 && isUndef(nestedText) &&
+            !isTextSearchSkipped(n)) {
+            let text = getFirstTextNode(n);
+            if (!isUndef(text) && text.trim() !== '') {
+                nestedText = text;
+            }
         }
     }
     return nestedText;
