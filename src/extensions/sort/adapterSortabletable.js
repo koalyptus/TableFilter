@@ -706,7 +706,8 @@ export default class AdapterSortableTable extends Feature {
             const sortImg = this.sortHeaderImgs[idx];
             if (sortImg && sortImg.parentNode === header) {
                 header.removeChild(sortImg);
-            } else {
+            } else if (idx in this.sortHeaderCursors &&
+                !(idx in this.sortHeaderImgs)) {
                 let img = tag(header, 'img');
                 for (let i = img.length - 1; i >= 0; i--) {
                     if (img[i].parentNode === header &&

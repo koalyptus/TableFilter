@@ -7711,7 +7711,7 @@ test('sort bridge keeps author header images on legacy destroy',
 
             const ths = Array.from(table.querySelectorAll('thead th'));
             const authorImg = document.createElement('img');
-            authorImg.className = 'author-icon';
+            authorImg.className = 'author-icon sort-arrow';
             authorImg.setAttribute('src', 'author.png');
             ths[0].appendChild(authorImg);
             const during = ths.map((th) =>
@@ -7726,8 +7726,103 @@ test('sort bridge keeps author header images on legacy destroy',
             return { during, after };
         }, TWO_COLUMN_TABLE_HTML);
 
-        expect(result.during[0]).toContain('author-icon');
+        expect(result.during[0][1]).toBe('author-icon sort-arrow');
         expect(result.during[0].length).toBe(2);
         expect(result.during[1].length).toBe(1);
-        expect(result.after).toEqual([['author-icon'], []]);
+        expect(result.after).toEqual([['author-icon sort-arrow'], []]);
+    });
+
+const REINIT_TABLE_HTML =
+    '<thead><tr><th style="cursor: help">City</th><th>Country</th></tr>' +
+    '</thead>' +
+    '<tbody><tr><td>Sydney</td><td>France</td></tr></tbody>';
+
+test('sort bridge re-init keeps author header images and cursor',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+        await page.addScriptTag({ path: 'dist/tablefilter/tablefilter.js' });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const mount = (id) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                return table;
+            };
+            const headerImgs = (table) => Array.from(
+                table.querySelectorAll('thead th'))
+                .map((th) => Array.from(th.querySelectorAll('img'))
+                    .map((img) => img.className));
+            const initSort = async (table) => {
+                const tf = new TableFilter(table.id, {
+                    base_path: '/dist/tablefilter/',
+                    extensions: [{
+                        name: 'sort',
+                        types: ['string', 'string']
+                    }]
+                });
+                tf.init();
+                const sort = await window.waitForSort(tf);
+                return { tf, sort };
+            };
+            const addAuthorImg = (table) => {
+                const img = document.createElement('img');
+                img.className = 'author-icon';
+                img.setAttribute('src', 'author.png');
+                table.querySelector('thead th').appendChild(img);
+                return img;
+            };
+
+            const legacyTable = mount('ce-sort-reinit-legacy');
+            const legacy = await initSort(legacyTable);
+            addAuthorImg(legacyTable);
+            legacy.sort.stt.setSortTypes(legacy.sort.stt.sortTypes);
+            const legacyReinit = {
+                imgs: headerImgs(legacyTable),
+                cursor: legacyTable.querySelector('thead th').style.cursor
+            };
+            legacy.tf.destroy();
+            const legacyAfter = {
+                imgs: headerImgs(legacyTable),
+                cursor: legacyTable.querySelector('thead th').style.cursor
+            };
+
+            await import('/src/components/tf-sort-header.js');
+            const ceTable = mount('ce-sort-reinit');
+            const ce = await initSort(ceTable);
+            addAuthorImg(ceTable);
+            ce.sort.stt.setSortTypes(ce.sort.stt.sortTypes);
+            const ceReinit = {
+                hosts: ceTable.querySelectorAll(
+                    'thead th tf-sort-header').length,
+                text: ce.tf.getHeadersText(),
+                authorImgs: ceTable.querySelectorAll(
+                    'thead th img.author-icon').length
+            };
+            ce.tf.destroy();
+            const ceAfter = {
+                hosts: ceTable.querySelectorAll('tf-sort-header').length,
+                authorImgs: ceTable.querySelectorAll(
+                    'thead th img.author-icon').length,
+                text: Array.from(ceTable.querySelectorAll('thead th'))
+                    .map((th) => th.textContent.trim())
+            };
+
+            return { legacyReinit, legacyAfter, ceReinit, ceAfter };
+        }, REINIT_TABLE_HTML);
+
+        expect(result.legacyReinit.imgs[0]).toEqual(
+            ['author-icon', 'sort-arrow']);
+        expect(result.legacyReinit.imgs[1]).toEqual(['sort-arrow']);
+        expect(result.legacyReinit.cursor).toBe('pointer');
+        expect(result.legacyAfter.imgs).toEqual([['author-icon'], []]);
+        expect(result.legacyAfter.cursor).toBe('help');
+        expect(result.ceReinit.hosts).toBe(2);
+        expect(result.ceReinit.text).toEqual(['City', 'Country']);
+        expect(result.ceReinit.authorImgs).toBe(1);
+        expect(result.ceAfter.hosts).toBe(0);
+        expect(result.ceAfter.authorImgs).toBe(1);
+        expect(result.ceAfter.text).toEqual(['City', 'Country']);
     });
