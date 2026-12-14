@@ -2231,7 +2231,18 @@ test('checklist bridge maps empty, non-empty and reset text options',
                 .map((option) => option.text);
 
             tf.destroy();
-            return { options, operators, resetText };
+            const tf2 = await window.mountChecklist('ce-checklist-defaults',
+                {
+                    col_0: 'checklist',
+                    enable_empty_option: true,
+                    enable_non_empty_option: true,
+                    clear_filter_text: 'Reset city'
+                }, html);
+            const defaults = window.checklistOptions(
+                window.checklistHost(tf2, 0)).map((option) => option.text);
+
+            tf2.destroy();
+            return { options, operators, resetText, defaults };
         }, tableHtml);
 
         expect(result.options.map((option) => option.text)).toEqual([
@@ -2241,6 +2252,9 @@ test('checklist bridge maps empty, non-empty and reset text options',
         expect(result.operators.visible).toBe(2);
         expect(result.resetText).toEqual([
             'Reset city', '(No city)', '(Has city)', 'Sydney'
+        ]);
+        expect(result.defaults).toEqual([
+            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
         ]);
     });
 
@@ -2310,15 +2324,14 @@ test('checklist bridge hides the reset option when checklist reset is off',
         expect(result.picked).toEqual(['Sydney']);
     });
 
-test('checklist bridge honours ascending and global sort options',
+test('checklist bridge sorts options by default and honours sort_select',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
 
         const result = await page.evaluate(async (html) => {
             const tf = await window.mountChecklist('ce-checklist-asc', {
-                col_0: 'checklist',
-                sort_filter_options_asc: [0]
+                col_0: 'checklist'
             }, html);
             const ascending = window.checklistOptions(
                 window.checklistHost(tf, 0)).map((option) => option.text);
@@ -3126,7 +3139,17 @@ test('dropdown bridge maps empty, non-empty and reset text options',
             const nonEmpty = tf.getFilterValue(0);
 
             tf.destroy();
-            return { options, emptied, emptyVisible, nonEmpty };
+            const tf2 = await window.mountDropdown('ce-dropdown-defaults', {
+                col_0: 'select',
+                enable_empty_option: true,
+                enable_non_empty_option: true,
+                clear_filter_text: 'Reset city'
+            }, html);
+            const defaults = window.dropdownOptions(
+                window.dropdownHost(tf2, 0)).map((option) => option.text);
+
+            tf2.destroy();
+            return { options, emptied, emptyVisible, nonEmpty, defaults };
         }, tableHtml);
 
         expect(result.options.map((option) => option.value)).toEqual([
@@ -3138,6 +3161,9 @@ test('dropdown bridge maps empty, non-empty and reset text options',
         expect(result.emptied).toEqual(['[empty]']);
         expect(result.emptyVisible).toBe(1);
         expect(result.nonEmpty).toBe('[nonempty]');
+        expect(result.defaults).toEqual([
+            'Reset city', '(Empty)', '(Non empty)', 'Sydney'
+        ]);
     });
 
 test('dropdown bridge hides the reset option when reset is disabled',
@@ -3213,15 +3239,14 @@ test('dropdown bridge renders custom options and sorted values',
         ]);
     });
 
-test('dropdown bridge honours ascending and global sort options',
+test('dropdown bridge sorts options by default and honours sort_select',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: DROPDOWN_MOUNT });
 
         const result = await page.evaluate(async (html) => {
             const tf = await window.mountDropdown('ce-dropdown-asc', {
-                col_0: 'select',
-                sort_filter_options_asc: [0]
+                col_0: 'select'
             }, html);
             const ascending = window.dropdownOptions(
                 window.dropdownHost(tf, 0)).map((option) => option.text);

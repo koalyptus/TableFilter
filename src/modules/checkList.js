@@ -172,7 +172,7 @@ export class CheckList extends BaseDropdown {
      * Keep the reset option exclusive. The element toggles every option
      * independently, while the legacy checklist clears the other
      * selections when the reset item is picked and unchecks the reset
-     * item when another option is picked (`optionClick()`).
+     * item when another option is picked (`setItemOption()`).
      * @param {Number} colIndex Column index
      * @param {Array} values Selected values reported by the element
      * @returns {Array} Normalized selection
