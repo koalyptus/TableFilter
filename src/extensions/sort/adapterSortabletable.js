@@ -1,6 +1,6 @@
 import {Feature} from '../../feature';
 import {isUndef, isObj, EMPTY_FN} from '../../types';
-import {createElm, elm, tag} from '../../dom';
+import {createElm, elm} from '../../dom';
 import {addEvt, bound} from '../../event';
 import {parse as parseNb} from '../../number';
 import {
@@ -695,16 +695,6 @@ export default class AdapterSortableTable extends Feature {
             const sortImg = this.sortHeaderImgs[idx];
             if (sortImg && sortImg.parentNode === header) {
                 header.removeChild(sortImg);
-            } else if (idx in this.sortHeaderCursors &&
-                !(idx in this.sortHeaderImgs)) {
-                let img = tag(header, 'img');
-                for (let i = img.length - 1; i >= 0; i--) {
-                    if (img[i].parentNode === header &&
-                        img[i].className.split(' ').indexOf(
-                            this.imgClassName) >= 0) {
-                        header.removeChild(img[i]);
-                    }
-                }
             }
         });
         this.sortHeaders = [];
