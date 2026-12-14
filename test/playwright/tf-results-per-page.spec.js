@@ -197,7 +197,8 @@ test('builds the options from the host-supplied page lengths',
             await import(component);
             const el = document.createElement('tf-results-per-page');
             document.body.appendChild(el);
-            // Legacy option model: value and text are both the number.
+            // Legacy option model: value and text are both the number
+            // (paging.js:681).
             el.setPageLengths([10, 25, 50]);
             const select = el.shadowRoot.querySelector(
                 '[part="results-select"]');

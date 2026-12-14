@@ -161,7 +161,7 @@ test(`checklist mounts on <tf-checklist>: ${DEMO_PAGE}`,
             };
 
             // Angola is one of the first countries in the table; the
-            // feature filters the table to Angola's rows.
+            // feature filters the table to Angola's rows (checkList.js:139).
             option('Angola').click();
             const visibleRows = rows().filter(
                 (row) => row.offsetParent !== null
