@@ -612,9 +612,9 @@ test('exposes ::part() hooks for the page indicator', async ({ page }) => {
     expect(result.color).toBe('rgb(1, 2, 3)');
 });
 
-// Paging buttons (#926): legacy `btns: false` (paging.js:206, :388)
-// guards only button creation, leaving four empty spans in the markup
-// (:383-386, :451-452, :467-468). Here the attribute hides the buttons.
+// Paging buttons (#926): the legacy `btns: false` config (`hasBtns`)
+// guards only button creation in `Paging.initLegacy()`, leaving the
+// four button spans empty. Here the `buttons` attribute hides the buttons.
 test('buttons="false" hides the four buttons', async ({ page }) => {
     await page.goto(FIXTURE);
 
@@ -644,7 +644,7 @@ test('buttons="false" hides the four buttons', async ({ page }) => {
 
 // The `change` event of a shadow select is not composed, so the pick is
 // relayed as a composed `page-change` carrying the page number
-// (paging.js:363-366).
+// (`_dispatchPageChange()` in `_syncSelector()`).
 test('dispatches page-change from the page select', async ({ page }) => {
     await page.goto(FIXTURE);
 
@@ -677,7 +677,8 @@ test('dispatches page-change from the page select', async ({ page }) => {
     expect(result.composed).toEqual([true]);
 });
 
-// The input variant relays Enter the same way (paging.js:319-328).
+// The input variant relays Enter the same way via `_dispatchPageChange()`
+// in the input branch of `_syncSelector()`.
 test('dispatches page-change from the page input on Enter',
     async ({ page }) => {
         await page.goto(FIXTURE);
