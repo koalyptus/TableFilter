@@ -539,8 +539,7 @@ export class TableFilter {
             : defaultsArr(f.sort_select, Boolean(f.sort_select));
 
         /**
-         * List of columns implementing filter options sorting in ascending
-         * manner based on column data type
+         * Unread value of `sort_filter_options_asc`; removed in #1208
          * @type {Array}
          */
         // TODO(#1208): remove this.sortFilterOptionsAsc

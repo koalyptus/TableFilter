@@ -2354,7 +2354,8 @@ test('checklist bridge accepts sort_filter_options_asc and sort_select',
             tf.destroy();
             const tf2 = await window.mountChecklist('ce-checklist-nosort', {
                 col_0: 'checklist',
-                sort_select: false
+                sort_select: false,
+                sort_filter_options_asc: [0]
             }, html);
             const insertion = window.checklistOptions(
                 window.checklistHost(tf2, 0)).map((option) => option.text);
@@ -3284,7 +3285,8 @@ test('dropdown bridge accepts sort_filter_options_asc and sort_select',
             tf.destroy();
             const tf2 = await window.mountDropdown('ce-dropdown-nosort', {
                 col_0: 'select',
-                sort_select: false
+                sort_select: false,
+                sort_filter_options_asc: [0]
             }, html);
             const insertion = window.dropdownOptions(
                 window.dropdownHost(tf2, 0)).map((option) => option.text);
