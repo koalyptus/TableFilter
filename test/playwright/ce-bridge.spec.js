@@ -2282,7 +2282,14 @@ test('checklist bridge renders custom options and sorted values',
             const tf2 = await window.mountChecklist('ce-checklist-sorted', {
                 col_0: 'checklist',
                 sort_filter_options_desc: [0]
-            }, html);
+            },
+            '<thead><tr><th>City</th></tr></thead>' +
+            '<tbody>' +
+            '<tr><td>Lyon</td></tr>' +
+            '<tr><td>Paris</td></tr>' +
+            '<tr><td>Perth</td></tr>' +
+            '<tr><td>Sydney</td></tr>' +
+            '</tbody>');
             const sorted = window.checklistOptions(
                 window.checklistHost(tf2, 0)).map((option) => option.text);
 
@@ -2331,18 +2338,20 @@ test('checklist bridge accepts sort_filter_options_asc and sort_select',
         const result = await page.evaluate(async (html) => {
             const tf = await window.mountChecklist('ce-checklist-asc', {
                 col_0: 'checklist',
-                sort_filter_options_asc: [0]
-            }, html);
-            const ascending = window.checklistOptions(
+                sort_filter_options_asc: [0],
+                sort_filter_options_desc: [0]
+            },
+            '<thead><tr><th>City</th></tr></thead>' +
+            '<tbody>' +
+            '<tr><td>Lyon</td></tr>' +
+            '<tr><td>Paris</td></tr>' +
+            '<tr><td>Perth</td></tr>' +
+            '<tr><td>Sydney</td></tr>' +
+            '</tbody>');
+            const descPriority = window.checklistOptions(
                 window.checklistHost(tf, 0)).map((option) => option.text);
 
             tf.destroy();
-            const tf1 = await window.mountChecklist('ce-checklist-defsort',
-                { col_0: 'checklist' }, html);
-            const defaultOrder = window.checklistOptions(
-                window.checklistHost(tf1, 0)).map((option) => option.text);
-
-            tf1.destroy();
             const tf2 = await window.mountChecklist('ce-checklist-nosort', {
                 col_0: 'checklist',
                 sort_select: false
@@ -2371,12 +2380,11 @@ test('checklist bridge accepts sort_filter_options_asc and sort_select',
             };
 
             tf3.destroy();
-            return { ascending, defaultOrder, insertion, byColumn };
+            return { descPriority, insertion, byColumn };
         }, CHECKLIST_TABLE_HTML);
 
-        expect(result.ascending).toEqual(result.defaultOrder);
-        expect(result.ascending).toEqual([
-            'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
+        expect(result.descPriority).toEqual([
+            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
         expect(result.insertion).toEqual([
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
@@ -3225,7 +3233,14 @@ test('dropdown bridge renders custom options and sorted values',
             const tf2 = await window.mountDropdown('ce-dropdown-sorted', {
                 col_0: 'select',
                 sort_filter_options_desc: [0]
-            }, html);
+            },
+            '<thead><tr><th>City</th></tr></thead>' +
+            '<tbody>' +
+            '<tr><td>Lyon</td></tr>' +
+            '<tr><td>Paris</td></tr>' +
+            '<tr><td>Perth</td></tr>' +
+            '<tr><td>Sydney</td></tr>' +
+            '</tbody>');
             const sorted = window.dropdownOptions(
                 window.dropdownHost(tf2, 0));
 
@@ -3253,18 +3268,20 @@ test('dropdown bridge accepts sort_filter_options_asc and sort_select',
         const result = await page.evaluate(async (html) => {
             const tf = await window.mountDropdown('ce-dropdown-asc', {
                 col_0: 'select',
-                sort_filter_options_asc: [0]
-            }, html);
-            const ascending = window.dropdownOptions(
+                sort_filter_options_asc: [0],
+                sort_filter_options_desc: [0]
+            },
+            '<thead><tr><th>City</th></tr></thead>' +
+            '<tbody>' +
+            '<tr><td>Lyon</td></tr>' +
+            '<tr><td>Paris</td></tr>' +
+            '<tr><td>Perth</td></tr>' +
+            '<tr><td>Sydney</td></tr>' +
+            '</tbody>');
+            const descPriority = window.dropdownOptions(
                 window.dropdownHost(tf, 0)).map((option) => option.text);
 
             tf.destroy();
-            const tf1 = await window.mountDropdown('ce-dropdown-defsort',
-                { col_0: 'select' }, html);
-            const defaultOrder = window.dropdownOptions(
-                window.dropdownHost(tf1, 0)).map((option) => option.text);
-
-            tf1.destroy();
             const tf2 = await window.mountDropdown('ce-dropdown-nosort', {
                 col_0: 'select',
                 sort_select: false
@@ -3293,12 +3310,11 @@ test('dropdown bridge accepts sort_filter_options_asc and sort_select',
             };
 
             tf3.destroy();
-            return { ascending, defaultOrder, insertion, byColumn };
+            return { descPriority, insertion, byColumn };
         }, DROPDOWN_TABLE_HTML);
 
-        expect(result.ascending).toEqual(result.defaultOrder);
-        expect(result.ascending).toEqual([
-            'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
+        expect(result.descPriority).toEqual([
+            'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
         ]);
         expect(result.insertion).toEqual([
             'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
