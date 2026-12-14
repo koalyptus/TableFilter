@@ -7516,3 +7516,118 @@ test('sort bridge restores author aria-sort values on destroy',
         expect(result.sorted).toEqual(['none', 'none', 'ascending']);
         expect(result.after).toEqual(['ascending', 'descending', null]);
     });
+
+const NESTED_HEADER_TABLE_HTML =
+    '<thead><tr><th>City</th><th><span>Country</span></th>' +
+    '<th><span></span>Distance</th></tr></thead>' +
+    '<tbody><tr><td>Sydney</td><td>France</td><td>17</td></tr></tbody>';
+
+test('sort bridge exposes header text through tf.getHeadersText()',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+        await page.addScriptTag({ path: 'dist/tablefilter/tablefilter.js' });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const mount = (id) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                return table;
+            };
+            const initSort = async (table) => {
+                const tf = new TableFilter(table.id, {
+                    base_path: '/dist/tablefilter/',
+                    extensions: [{
+                        name: 'sort',
+                        types: ['string', 'string', 'number']
+                    }]
+                });
+                tf.init();
+                await window.waitForSort(tf);
+                return tf;
+            };
+
+            const legacyTable = mount('ce-sort-text-legacy');
+            const legacyTf = await initSort(legacyTable);
+            const legacy = legacyTf.getHeadersText();
+            legacyTf.destroy();
+
+            await import('/src/components/tf-sort-header.js');
+            const ceTable = mount('ce-sort-text');
+            const ceTf = await initSort(ceTable);
+            const ce = {
+                text: ceTf.getHeadersText(),
+                hosts: ceTable.querySelectorAll(
+                    'thead th tf-sort-header').length
+            };
+            ceTf.destroy();
+
+            return { legacy, ce };
+        }, NESTED_HEADER_TABLE_HTML);
+
+        expect(result.legacy).toEqual(['City', 'Country', 'Distance']);
+        expect(result.ce.hosts).toBe(3);
+        expect(result.ce.text).toEqual(['City', 'Country', 'Distance']);
+    });
+
+const CURSOR_TABLE_HTML =
+    '<thead><tr><th style="cursor: help">City</th>' +
+    '<th style="cursor: help">Country</th><th>Distance</th></tr></thead>' +
+    '<tbody><tr><td>Sydney</td><td>France</td><td>17</td></tr></tbody>';
+
+test('sort bridge restores author cursor values on destroy',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+        await page.addScriptTag({ path: 'dist/tablefilter/tablefilter.js' });
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const mount = (id) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                return table;
+            };
+            const cursors = (table) => Array.from(
+                table.querySelectorAll('thead th'))
+                .map((th) => th.style.cursor);
+            const initSort = async (table) => {
+                const tf = new TableFilter(table.id, {
+                    base_path: '/dist/tablefilter/',
+                    extensions: [{
+                        name: 'sort',
+                        types: ['string', 'None', 'number']
+                    }]
+                });
+                tf.init();
+                await window.waitForSort(tf);
+                return tf;
+            };
+
+            const legacyTable = mount('ce-sort-cursor-legacy');
+            const legacyTf = await initSort(legacyTable);
+            const legacyDuring = cursors(legacyTable);
+            legacyTf.destroy();
+            const legacyAfter = cursors(legacyTable);
+
+            await import('/src/components/tf-sort-header.js');
+            const ceTable = mount('ce-sort-cursor');
+            const ceTf = await initSort(ceTable);
+            const ceDuring = cursors(ceTable);
+            const hosts = ceTable.querySelectorAll(
+                'thead th tf-sort-header').length;
+            ceTf.destroy();
+            const ceAfter = cursors(ceTable);
+
+            return { legacyDuring, legacyAfter, ceDuring, ceAfter, hosts };
+        }, CURSOR_TABLE_HTML);
+
+        expect(result.legacyDuring).toEqual(['pointer', 'help', 'pointer']);
+        expect(result.legacyAfter).toEqual(['help', 'help', '']);
+        expect(result.hosts).toBe(2);
+        expect(result.ceDuring).toEqual(['help', 'help', '']);
+        expect(result.ceAfter).toEqual(['help', 'help', '']);
+    });

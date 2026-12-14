@@ -26,12 +26,17 @@ export const getText = (node) => {
  * @return {String}
  */
 export const getFirstTextNode = (node) => {
+    let nestedText;
     for (let i = 0; i < node.childNodes.length; i++) {
         let n = node.childNodes[i];
         if (n.nodeType === 3) {
             return n.data;
         }
+        if (n.nodeType === 1 && isUndef(nestedText)) {
+            nestedText = getFirstTextNode(n);
+        }
     }
+    return nestedText;
 };
 
 /**
