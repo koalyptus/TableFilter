@@ -666,9 +666,6 @@ export default class AdapterSortableTable extends Feature {
 
         tf.eachCol((idx) => {
             const header = tf.getHeaderElement(idx);
-            if (!header) {
-                return;
-            }
             const sortHeader = this.sortHeaders[idx];
             if (sortHeader) {
                 const handler = this.sortHeaderClickEvts[idx];
