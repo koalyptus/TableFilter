@@ -168,7 +168,6 @@ test('Can sort options in asc and desc manner', function() {
         col_4: 'multiple',
         col_types: ['string', 'string', 'number', 'number', 'number'],
         case_sensitive: true,
-        sort_filter_options_asc: [2, 3],
         sort_filter_options_desc: [0, 4]
     });
     tf.init();

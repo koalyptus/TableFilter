@@ -106,7 +106,6 @@ test('Can sort options', function() {
         col_3: 'checklist',
         col_4: 'checklist',
         col_types: ['string', 'string', 'number', 'number', 'number'],
-        sort_filter_options_asc: [0, 2, 3],
         sort_filter_options_desc: [1, 4]
     });
     tf.init();

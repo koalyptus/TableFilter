@@ -328,7 +328,6 @@
                     format: ['{yyyy|yy}-{MM}-{dd} {HH}:{mm}:{ss}']
                 }
             ],
-            sort_filter_options_asc: [6, 7],
             sort_filter_options_desc: [8, 10]
         });
 

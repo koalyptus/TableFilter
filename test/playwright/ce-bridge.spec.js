@@ -3660,7 +3660,7 @@ const SORT_MATRIX = [
     }
 ];
 
-test('bridges ignore sort_filter_options_asc and honour sort_select',
+test('bridges honour sort_filter_options_desc and sort_select',
     async ({ page }) => {
         await page.goto(FIXTURE);
         await page.addScriptTag({ content: CHECKLIST_MOUNT });
@@ -3679,9 +3679,8 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
                 const read = window[config.options];
                 const prefix = `ce-sort-${config.type}`;
 
-                const tf = await mount(`${prefix}-asc`, {
+                const tf = await mount(`${prefix}-desc`, {
                     col_0: config.type,
-                    sort_filter_options_asc: [0],
                     sort_filter_options_desc: [0]
                 }, config.ascending);
                 const descPriority = read(host(tf, 0))
@@ -3690,18 +3689,16 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
                 tf.destroy();
                 const tf2 = await mount(`${prefix}-nosort`, {
                     col_0: config.type,
-                    sort_select: false,
-                    sort_filter_options_asc: [0]
+                    sort_select: false
                 }, config.unsorted);
                 const insertion = read(host(tf2, 0))
                     .map((option) => option.text);
 
                 tf2.destroy();
-                const tf3 = await mount(`${prefix}-asc-only`, {
-                    col_0: config.type,
-                    sort_filter_options_asc: [0]
+                const tf3 = await mount(`${prefix}-default`, {
+                    col_0: config.type
                 }, config.unsorted);
-                const ascOnly = read(host(tf3, 0))
+                const defaultSort = read(host(tf3, 0))
                     .map((option) => option.text);
 
                 tf3.destroy();
@@ -3717,13 +3714,13 @@ test('bridges ignore sort_filter_options_asc and honour sort_select',
                 };
 
                 tf4.destroy();
-                return { descPriority, ascOnly, insertion, byColumn };
+                return { descPriority, defaultSort, insertion, byColumn };
             }, config);
 
             expect(result.descPriority).toEqual([
                 'Clear', 'Sydney', 'Perth', 'Paris', 'Lyon'
             ]);
-            expect(result.ascOnly).toEqual([
+            expect(result.defaultSort).toEqual([
                 'Clear', 'Lyon', 'Paris', 'Perth', 'Sydney'
             ]);
             expect(result.insertion).toEqual([
