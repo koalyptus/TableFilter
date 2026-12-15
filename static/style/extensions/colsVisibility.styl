@@ -69,3 +69,172 @@ li.cols_checklist_item
 .cols_checklist_slc_item
     background-color        $item-bg-color
     color                   $item-font-color
+
+/**
+ * The toolbar containers clip their content (`overflow: hidden` in
+ * `toolbar.styl` and `grid-layout.styl`); the open popover anchors to
+ * the host inside them, so they stop clipping while it is open.
+ */
+
+.inf:has(tf-cols-visibility[open]),
+.grd_Cont:has(tf-cols-visibility[open])
+    overflow                    visible
+
+/**
+ * <tf-cols-visibility> shadow parts (src/components/tf-cols-visibility.js)
+ *
+ * The `trigger` part reproduces `a.colVis`, the `popover` part reproduces
+ * `div.colVisCont`, the `arrow-outer` and `arrow-inner` parts carry the
+ * legacy arrow triangles, and the list parts reproduce `ul.cols_checklist`,
+ * `li.cols_checklist_item` and `.cols_checklist_slc_item`. The popover
+ * anchors below the trigger; the host carries the `has-trigger` attribute
+ * while a slotted trigger hides the element button.
+ */
+
+tf-cols-visibility
+    position                relative
+    display                 inline-block
+    text-align              left
+    vertical-align          top
+
+    &[has-trigger]::part(trigger)
+        display             none
+
+    [slot="trigger"]
+        appearance          none
+        margin              0
+        padding             7px 5px 0
+        border              0
+        background          transparent
+        color               inherit
+        font-family         inherit
+        font-size           inherit
+        font-weight         inherit
+        vertical-align      top
+        text-decoration     none
+        cursor              pointer
+
+    &::part(trigger)
+        display             inline-block
+        appearance          none
+        margin              0
+        padding             7px 5px 0
+        border              0
+        background          transparent
+        color               inherit
+        font-family         inherit
+        font-size           inherit
+        font-weight         inherit
+        vertical-align      top
+        text-decoration     none
+        cursor              pointer
+
+    &::part(trigger-text)
+        color               inherit
+        font-family         inherit
+        font-size           inherit
+        font-weight         inherit
+        line-height         inherit
+
+    &::part(popover)
+        box-shadow(3px 3px 2px var(--tf-shadow, #888))
+        position            absolute
+        top                 100%
+        left                0
+        width               250px
+        height              auto
+        margin              12px 0 0 -100px
+        z-index             10000
+        padding             10px
+        border              1px solid var(--tf-border, #ccc)
+        background-color    var(--tf-bg, #fff)
+        color               var(--tf-text, #333)
+        text-align          left
+        font-size           inherit
+
+    &::part(arrow-outer)
+        position            absolute
+        bottom              100%
+        left                50%
+        width               0
+        height              0
+        border-style        solid
+        border-color        rgba(255, 255, 255, 0)
+        border-width        12px
+        border-bottom-color var(--tf-border, #ccc)
+        margin-left         -12px
+        pointer-events      none
+
+    &::part(arrow-inner)
+        position            absolute
+        bottom              100%
+        left                50%
+        width               0
+        height              0
+        border-style        solid
+        border-color        rgba(255, 255, 255, 0)
+        border-width        10px
+        border-bottom-color var(--tf-bg, #fff)
+        margin-left         -10px
+        pointer-events      none
+
+    &::part(intro)
+        margin              6px auto 6px auto
+
+    &::part(list)
+        padding             0
+        margin              0
+        list-style-type     none
+
+    &::part(item)
+        padding             4px
+        margin              0
+
+        &:hover
+            background-color    $item-bg-color
+            color               $item-font-color
+
+    &::part(item-checked)
+        background-color    $item-bg-color
+        color               $item-font-color
+
+    &::part(item-label)
+        display             block
+
+    &::part(checkbox)
+        vertical-align      middle
+        margin              2px 5px 2px 1px
+        font-family         inherit
+        font-size           inherit
+
+    &::part(item-text)
+        color               inherit
+        font-family         inherit
+        font-size           inherit
+        font-weight         inherit
+        line-height         inherit
+
+    &::part(close-wrap)
+        margin              6px auto 6px auto
+        text-align          center
+
+    &::part(close)
+        display             initial
+        appearance          none
+        margin              0
+        padding             0
+        border              0
+        background          transparent
+        color               inherit
+        font-family         inherit
+        font-size           inherit
+        font-weight         inherit
+        text-decoration     none
+        cursor              pointer
+
+    &::part(close-text)
+        color               inherit
+        font-family         inherit
+        font-size           inherit
+        font-weight         inherit
+        line-height         inherit

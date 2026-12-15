@@ -11,6 +11,13 @@ import {
     defaultsBool, defaultsStr, defaultsFn, defaultsNb, defaultsArr
 } from '../../settings';
 import {RIGHT} from '../../modules/toolbar';
+import {sanitizeHtml} from '../../sanitize';
+
+// Focusable trigger controls; non-focusable `btn_html` markup is wrapped
+// in a button. Matches FOCUSABLE in components/tf-cols-visibility.js.
+const FOCUSABLE_TRIGGER = 'button:not([disabled]), a[href], ' +
+    'input:not([disabled]), select:not([disabled]), ' +
+    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Columns Visibility extension
@@ -57,6 +64,19 @@ export default class ColsVisibility extends Feature {
          * @private
          */
         this.contEl = null;
+
+        /**
+         * `<tf-cols-visibility>` host element
+         * @type {DOMElement}
+         * @private
+         */
+        this.el = null;
+
+        /**
+         * Bound `<tf-cols-visibility>` event handlers
+         * @private
+         */
+        this.ceEvt = null;
 
         /**
          * Enable tick to hide a column, defaults to true
@@ -221,6 +241,13 @@ export default class ColsVisibility extends Feature {
         this.hiddenCols = [];
 
         /**
+         * Number of columns in the `<tf-cols-visibility>` list
+         * @type {Number}
+         * @private
+         */
+        this._colCount = 0;
+
+        /**
          * Bound mouseup wrapper
          * @private
          */
@@ -318,6 +345,10 @@ export default class ColsVisibility extends Feature {
      * Toggle columns manager UI
      */
     toggle() {
+        if (this.el) {
+            this.el.setOpen(!this.el.hasAttribute('open'));
+            return;
+        }
         // ensure mouseup event handler is removed
         removeEvt(root, 'mouseup', this.boundMouseup);
 
@@ -382,8 +413,13 @@ export default class ColsVisibility extends Feature {
         this.emitter.on(['hide-column'],
             (tf, colIndex) => this.hideCol(colIndex));
 
-        this.buildBtn();
-        this.buildManager();
+        // TODO(#965): remove once the legacy webpack pipeline is retired.
+        if (this.canUseCE()) {
+            this.buildCE();
+        } else {
+            this.buildBtn();
+            this.buildManager();
+        }
 
         /** @inherited */
         this.initialized = true;
@@ -396,6 +432,216 @@ export default class ColsVisibility extends Feature {
         // Hide columns at start at very end of initialization, do not move
         // as order is important
         this._hideAtStart();
+    }
+
+    /**
+     * Whether the extension renders through `<tf-cols-visibility>`.
+     * A definition is accepted when it exposes the bridge methods and
+     * the shadow parts the bridge renders into. Custom targets, hover
+     * mode, custom close HTML and custom CSS classes keep the legacy
+     * structure.
+     * @returns {Boolean} True when the bridge renders through the element
+     * @private
+     */
+    canUseCE() {
+        const El = typeof customElements === 'undefined' ? null :
+            customElements.get('tf-cols-visibility');
+        if (!El ||
+            typeof El.prototype.setOptions !== 'function' ||
+            typeof El.prototype.setOpen !== 'function' ||
+            typeof El.prototype.setColumnChecked !== 'function') {
+            return false;
+        }
+        let probe;
+        try {
+            probe = document.createElement('tf-cols-visibility');
+        } catch (e) {
+            return false;
+        }
+        const shadow = probe.shadowRoot;
+        if (!shadow ||
+            !shadow.querySelector('slot[name="trigger"]') ||
+            !shadow.querySelector('[part="trigger"]') ||
+            !shadow.querySelector('[part="popover"]') ||
+            !shadow.querySelector('[part="list"]')) {
+            return false;
+        }
+        return !this.btnTgtId && !this.contElTgtId && !this.enableHover &&
+            !this.btnCloseHtml &&
+            this.btnCssClass === 'colVis' &&
+            this.btnCloseCssClass === 'colVis' &&
+            this.spanCssClass === 'colVisSpan' &&
+            this.contCssClass === 'colVisCont' &&
+            this.listCssClass === 'cols_checklist' &&
+            this.listItemCssClass === 'cols_checklist_item' &&
+            this.listSlcItemCssClass === 'cols_checklist_slc_item';
+    }
+
+    /**
+     * Read a configured HTML string as text.
+     * @param {String} html Markup
+     * @returns {String} Text content
+     * @private
+     */
+    _htmlText(html) {
+        const temp = createElm('div');
+        temp.innerHTML = sanitizeHtml(html || '');
+        return temp.textContent;
+    }
+
+    /**
+     * Whether a checked state hides its column under the tick mode.
+     * @param {Boolean} checked Checkbox state
+     * @returns {Boolean} True when the column is hidden
+     * @private
+     */
+    _hideForChecked(checked) {
+        return Boolean((this.tickToHide && checked) ||
+            (!this.tickToHide && !checked));
+    }
+
+    /**
+     * Drive the bridge callbacks from `<tf-cols-visibility>` state changes
+     * @param {CustomEvent} event Element `open-change` event
+     * @private
+     */
+    _onCEOpenChange(event) {
+        if (!event.detail) {
+            return;
+        }
+        if (event.detail.open) {
+            this.onBeforeOpen(this);
+            this.onAfterOpen(this);
+        } else {
+            this.onBeforeClose(this);
+            this.onAfterClose(this);
+        }
+    }
+
+    /**
+     * Hide or show columns from `<tf-cols-visibility>` selections
+     * @param {CustomEvent} event Element `selection-change` event
+     * @private
+     */
+    _onCESelectionChange(event) {
+        const detail = event.detail;
+        if (!detail) {
+            return;
+        }
+        const hide = this._hideForChecked(detail.checked);
+        if (detail.tickAll) {
+            for (let i = 0; i < this._colCount; i++) {
+                if (this.isColHidden(i) !== hide) {
+                    this.setHidden(i, hide);
+                }
+            }
+            return;
+        }
+        const colIndex = parseInt(detail.value, 10);
+        if (!isNaN(colIndex)) {
+            this.setHidden(colIndex, hide);
+        }
+    }
+
+    /**
+     * Append the sanitised `btn_html` to the trigger slot, wrapping
+     * non-focusable markup in a button.
+     * @param {DOMElement} host `<tf-cols-visibility>` host
+     * @private
+     */
+    _appendTriggerCE(host) {
+        const wrapper = createElm('span');
+        wrapper.innerHTML = sanitizeHtml(this.btnHtml);
+        if (!wrapper.firstChild) {
+            host.setText(this._htmlText(this.btnText));
+            return;
+        }
+        const focusable = Array.from(wrapper.childNodes).some((node) =>
+            node.nodeType === 1 &&
+            (node.matches(FOCUSABLE_TRIGGER) ||
+                node.querySelector(FOCUSABLE_TRIGGER)));
+        if (!focusable) {
+            const button = createElm('button');
+            button.type = 'button';
+            button.slot = 'trigger';
+            while (wrapper.firstChild) {
+                button.appendChild(wrapper.firstChild);
+            }
+            host.appendChild(button);
+            return;
+        }
+        while (wrapper.firstChild) {
+            const node = wrapper.firstChild;
+            if (node.nodeType === 1) {
+                node.slot = 'trigger';
+                host.appendChild(node);
+            } else if (node.nodeType === 3 && node.textContent.trim()) {
+                const text = createElm('span');
+                text.slot = 'trigger';
+                text.appendChild(node);
+                host.appendChild(text);
+            } else {
+                host.appendChild(node);
+            }
+        }
+    }
+
+    /**
+     * Build the columns manager UI using `<tf-cols-visibility>`
+     * @private
+     */
+    buildCE() {
+        const tf = this.tf;
+        const host = document.createElement('tf-cols-visibility');
+        host.className = this.spanCssClass;
+        host.setAttribute('tooltip', this.desc);
+        if (!this.btnHtml) {
+            host.setText(this._htmlText(this.btnText));
+        } else {
+            this._appendTriggerCE(host);
+        }
+        host.setIntroText(this._htmlText(this.text));
+        host.setCloseText(this._htmlText(this.btnCloseText));
+        if (this.enableTickAll) {
+            host.setAttribute('enable-tick-all', '');
+            host.setTickAllText(this.tickAllText);
+        }
+
+        const tbl = this.headersTbl || tf.dom();
+        const headerIndex = this.headersTbl ?
+            this.headersIndex : tf.getHeadersRowIndex();
+        const headerRow = tbl.rows[headerIndex];
+        this._colCount = headerRow.cells.length;
+        const entries = [];
+        for (let i = 0; i < this._colCount; i++) {
+            const cellText = this.headersText[i] ||
+                this._getHeaderText(headerRow.cells[i]);
+            entries.push({
+                value: i,
+                text: cellText,
+                checked: !this.tickToHide
+            });
+        }
+        host.setOptions(entries);
+
+        this.ceEvt = {
+            openChange: (event) => this._onCEOpenChange(event),
+            selectionChange: (event) => this._onCESelectionChange(event)
+        };
+        addEvt(host, 'open-change', this.ceEvt.openChange);
+        addEvt(host, 'selection-change', this.ceEvt.selectionChange);
+
+        // Container element (rdiv) in the legacy position
+        const targetEl = tf.feature('toolbar').container(this.toolbarPosition);
+        const firstChild = targetEl.firstChild;
+        firstChild.parentNode.insertBefore(host, firstChild);
+
+        this.el = host;
+        this.spanEl = host;
+        this.btnEl = host;
+        this.contEl = host;
+
+        this.onLoaded(this);
     }
 
     /**
@@ -588,6 +834,11 @@ export default class ColsVisibility extends Feature {
         if (isUndef(colIndex) || !this.isColHidden(colIndex)) {
             return;
         }
+        if (this.el) {
+            this.el.setColumnChecked(colIndex, !this.tickToHide);
+            this.setHidden(colIndex, false);
+            return;
+        }
         if (this.manager && this.contEl) {
             let itm = elm('col_' + colIndex + '_' + this.tf.id);
             if (itm) {
@@ -604,6 +855,11 @@ export default class ColsVisibility extends Feature {
      */
     hideCol(colIndex) {
         if (isUndef(colIndex) || this.isColHidden(colIndex)) {
+            return;
+        }
+        if (this.el) {
+            this.el.setColumnChecked(colIndex, this.tickToHide);
+            this.setHidden(colIndex, true);
             return;
         }
         if (this.manager && this.contEl) {
@@ -652,6 +908,24 @@ export default class ColsVisibility extends Feature {
      */
     destroy() {
         if (!this.initialized) {
+            return;
+        }
+        if (this.el) {
+            if (this.ceEvt) {
+                removeEvt(this.el, 'open-change', this.ceEvt.openChange);
+                removeEvt(this.el, 'selection-change',
+                    this.ceEvt.selectionChange);
+            }
+            removeElm(this.el);
+            this.el = null;
+            this.ceEvt = null;
+            this.spanEl = null;
+            this.btnEl = null;
+            this.contEl = null;
+            this.emitter.off(['hide-column'],
+                (tf, colIndex) => this.hideCol(colIndex));
+            this.boundMouseup = null;
+            this.initialized = false;
             return;
         }
         if (elm(this.contElTgtId)) {

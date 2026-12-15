@@ -82,6 +82,25 @@ with no page component CSS; the element spec compares the part border
 against the legacy `select.flt` and `select.flt_multi` in every theme.
 The native select popup list is rendered by the platform, with no
 legacy stylesheet equivalent.
+`<tf-cols-visibility>` carries rules in
+`static/style/extensions/colsVisibility.styl` (#1215) for the host,
+`trigger`, `trigger-text`, `popover`, `arrow-outer`, `arrow-inner`,
+`intro`, `list`, `item`, `item-checked`, `item-label`, `checkbox`,
+`item-text`, `close-wrap`, `close` and `close-text` parts. The
+`trigger` part reproduces `a.colVis` and the `popover` part reproduces
+`div.colVisCont` (250px width, padding, border, shadow, grid border
+token) and anchors below the trigger; the `arrow-outer` and
+`arrow-inner` parts carry the legacy arrow triangles instead of the
+legacy `::before`/`::after` rules. The list parts reproduce
+`ul.cols_checklist`, `li.cols_checklist_item` and
+`.cols_checklist_slc_item` on the checked item. The host hides the
+element button while a slotted trigger carries the trigger look. The
+bridge applies the configured `span_css_class` (default `colVisSpan`)
+to the host (#1158); a custom class replaces the default name on the
+host. No shipped theme (`default`, `mytheme`, `skyblue`,
+`transparent`) carries `colVis` rules, so the extension stylesheet is
+the only shipped look in every theme. Per-theme screenshots are
+recorded under `ROADMAP/evidence/1215/`.
 
 `<table-filter>` carries no shadow root and no `::part()` surface
 (#1187). The wrapped table stays in the light DOM with the engine
@@ -164,6 +183,7 @@ milestone tracks only post-v1.0.0 work (#943, #944, #945, #969), not parity.
 | `<tf-no-results>` | `static/style/noresults.styl` | [#1111](https://github.com/koalyptus/TableFilter/issues/1111) | 3 — Accessible overlays & instructions |
 | `<tf-popup-filter>` | `static/style/filters.styl:98-111` (`.popUpFilter`, `.popUpPlaceholder`) | [#1120](https://github.com/koalyptus/TableFilter/issues/1120) | 3 — Accessible overlays & instructions |
 | `<tf-dropdown>` | `static/style/filters.styl` (`.flt`, `select.flt_multi`) | [#1204](https://github.com/koalyptus/TableFilter/issues/1204) | 2 — Accessibility pass & feature bridges |
+| `<tf-cols-visibility>` | `static/style/extensions/colsVisibility.styl` | [#1215](https://github.com/koalyptus/TableFilter/issues/1215) | Vite pipeline rollout & legacy bundle |
 
 The epic [#1049](https://github.com/koalyptus/TableFilter/issues/1049) holds
 only the cross-cutting work (`::part` naming, host-class to part mapping,

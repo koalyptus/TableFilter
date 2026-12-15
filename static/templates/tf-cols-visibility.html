@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{NAME} v{VERSION} - Web Components Columns Visibility Demo</title>
+    <!-- @import partials/style.html -->
+    <link rel="stylesheet" type="text/css"
+        href="../dist/tablefilter/style/colsVisibility.css">
+</head>
+<body>
+<h1>{NAME} v{VERSION}</h1>
+<h2>Web components columns visibility demo</h2>
+<p>
+    Column visibility rendered through the
+    <code>&lt;tf-cols-visibility&gt;</code> custom element: a semantic
+    trigger button and a popover with a checkbox per column.
+</p>
+<p>
+    Columns 3 and 5 start hidden (<code>at_start</code>). The buttons
+    below call the extension API; the checkbox list stays in sync with
+    the table.
+</p>
+
+<p>
+<button onclick="javascript:
+    tf.extension('colsVisibility').hideCol(0);">Hide Column 0</button>
+<button onclick="javascript:
+    tf.extension('colsVisibility').showCol(0);">Show Column 0</button>
+<button onclick="javascript:
+    tf.extension('colsVisibility').toggleCol(2);">Toggle Column 2</button>
+</p>
+
+<!-- @import partials/pre.html -->
+<!-- @import partials/countries-by-continent.html -->
+
+<!-- @import partials/tablefilter-vite-script.html -->
+<!-- TODO(#965): the element is absent from both published bundles, so
+     the page imports it from source; `type="module"` is deferred, so
+     init waits for the registration. Both go away once the bundle
+     registers the element. -->
+<script type="module" src="../src/components/tf-clear-button.js"></script>
+<script type="module" src="../src/components/tf-cols-visibility.js"></script>
+<script type="module" src="../src/components/tf-help.js"></script>
+<script type="module" src="../src/components/tf-pager.js"></script>
+<script type="module" src="../src/components/tf-results-per-page.js"></script>
+<script data-config>
+    var tfConfig = {
+        base_path: '../dist/tablefilter/',
+        col_types: [
+            'number', 'string', 'string',
+            'formatted-number', 'formatted-number', 'string'
+        ],
+        paging: true,
+        alternate_rows: true,
+        btn_reset: {
+            text: 'Clear'
+        },
+        extensions: [{
+            name: 'colsVisibility',
+            at_start: [3, 5],
+            text: 'Columns: ',
+            enable_tick_all: true
+        }]
+    };
+
+    Promise.all([
+        customElements.whenDefined('tf-clear-button'),
+        customElements.whenDefined('tf-cols-visibility'),
+        customElements.whenDefined('tf-help'),
+        customElements.whenDefined('tf-pager'),
+        customElements.whenDefined('tf-results-per-page')
+    ]).then(function () {
+        window.tf = new TableFilter('demo', tfConfig);
+        window.tf.init();
+    });
+</script>
+<!-- @import partials/pre-inline-script.html -->
+</body>
+</html>

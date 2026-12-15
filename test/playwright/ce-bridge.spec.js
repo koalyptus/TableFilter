@@ -7823,3 +7823,443 @@ test('sort bridge re-init keeps author header images and cursor',
         expect(result.ceAfter.authorImgs).toBe(1);
         expect(result.ceAfter.text).toEqual(['City', 'Country']);
     });
+
+// Columns visibility bridge (#1158): with <tf-cols-visibility> loaded the
+// extension renders through the element; without it the legacy span and
+// manager markup is kept. Interaction reaches TableFilter in both paths.
+// Install a page-side cols-visibility waiter with a timeout so a failed
+// init cannot hang the test.
+const addColsVisWaiter = (page) => page.addScriptTag({
+    content: `
+        window.waitForColsVis = async (tf) => {
+            const ext = tf.extension('colsVisibility');
+            if (ext && ext.initialized) {
+                return ext;
+            }
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(
+                    () => reject(new Error('colsVis init timeout')), 3000);
+                tf.emitter.on(['columns-visibility-initialized'], () => {
+                    clearTimeout(timer);
+                    resolve();
+                });
+            });
+            return tf.extension('colsVisibility');
+        };
+    `
+});
+
+const COLS_VIS_TABLE_HTML =
+    '<thead><tr><th>City</th><th>Country</th><th>Code</th></tr></thead>' +
+    '<tbody>' +
+    '<tr><td>Sydney</td><td>Australia</td><td>SYD</td></tr>' +
+    '<tr><td>Perth</td><td>Australia</td><td>PER</td></tr>' +
+    '</tbody>';
+
+test('cols visibility bridge uses tf-cols-visibility', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await addColsVisWaiter(page);
+
+    const result = await page.evaluate(async (tableHtml) => {
+        await import('/src/components/tf-cols-visibility.js');
+
+        const table = document.createElement('table');
+        table.id = 'ce-colsvis';
+        table.innerHTML = tableHtml;
+        document.body.appendChild(table);
+
+        const events = [];
+        const record = (label) => (ext, colIndex) =>
+            events.push(colIndex === undefined ? label :
+                `${label}:${colIndex}`);
+        const tf = new TableFilter('ce-colsvis', {
+            base_path: '/dist/tablefilter/',
+            extensions: [{
+                name: 'colsVisibility',
+                at_start: [1],
+                enable_tick_all: true,
+                on_loaded: record('loaded'),
+                on_before_open: record('before-open'),
+                on_after_open: record('after-open'),
+                on_before_close: record('before-close'),
+                on_after_close: record('after-close'),
+                on_before_col_hidden: record('before-hidden'),
+                on_after_col_hidden: record('after-hidden'),
+                on_before_col_displayed: record('before-shown'),
+                on_after_col_displayed: record('after-shown')
+            }]
+        });
+        tf.init();
+
+        const ext = await window.waitForColsVis(tf);
+        const host = document.querySelector('tf-cols-visibility');
+        const sr = host.shadowRoot;
+        const boxes = sr.querySelectorAll(
+            'li:not([data-tick-all]) input');
+        const tickBox = sr.querySelector('[data-tick-all="true"] input');
+        const initial = {
+            isCE: Boolean(host),
+            hostClass: host && host.className,
+            triggerText: sr.querySelector('[part="trigger-text"]')
+                .textContent,
+            intro: sr.querySelector('[part="intro"]').textContent,
+            tickAllHidden: tickBox.closest('li').hidden,
+            optionTexts: Array.from(
+                sr.querySelectorAll('[part="item-text"]'))
+                .map((n) => n.textContent),
+            checked: host.getCheckedValues(),
+            hiddenCols: ext.getHiddenCols().slice(),
+            cell1Display: table.rows[1].cells[1].style.display,
+            loaded: events[0]
+        };
+        events.length = 0;
+
+        sr.querySelector('[part="trigger"]').click();
+        const opened = {
+            open: host.hasAttribute('open'),
+            events: events.slice()
+        };
+        events.length = 0;
+
+        boxes[0].click();
+        const hidFirst = {
+            hiddenCols: ext.getHiddenCols().slice(),
+            checked: host.getCheckedValues(),
+            cell0Display: table.rows[1].cells[0].style.display,
+            events: events.slice()
+        };
+        events.length = 0;
+
+        boxes[1].click();
+        const showedSecond = {
+            hiddenCols: ext.getHiddenCols().slice(),
+            cell1Display: table.rows[1].cells[1].style.display,
+            events: events.slice()
+        };
+        events.length = 0;
+
+        sr.querySelector('[part="close"]').click();
+        const closed = {
+            open: host.hasAttribute('open'),
+            events: events.slice()
+        };
+        events.length = 0;
+
+        ext.showCol(0);
+        const afterShow = {
+            hiddenCols: ext.getHiddenCols().slice(),
+            checked: host.getCheckedValues()
+        };
+        ext.hideCol(2);
+        const afterHide = {
+            hiddenCols: ext.getHiddenCols().slice(),
+            checked: host.getCheckedValues(),
+            cell2Display: table.rows[1].cells[2].style.display
+        };
+        ext.toggleCol(2);
+        const afterToggle = {
+            hiddenCols: ext.getHiddenCols().slice(),
+            checked: host.getCheckedValues()
+        };
+
+        ext.toggle();
+        tickBox.click();
+        const tickAll = {
+            hiddenCols: ext.getHiddenCols().slice(),
+            checked: host.getCheckedValues(),
+            events: events.slice()
+        };
+        ext.destroy();
+        const destroyed = !host.isConnected;
+        tf.destroy();
+        table.remove();
+
+        return { initial, opened, hidFirst, showedSecond, closed,
+            afterShow, afterHide, afterToggle, tickAll, destroyed };
+    }, COLS_VIS_TABLE_HTML);
+
+    expect(result.initial).toEqual({
+        isCE: true,
+        hostClass: 'colVisSpan',
+        triggerText: 'Columns\u25BC',
+        intro: 'Hide: ',
+        tickAllHidden: false,
+        optionTexts: ['Select all:', 'City', 'Country', 'Code'],
+        checked: ['1'],
+        hiddenCols: [1],
+        cell1Display: 'none',
+        loaded: 'loaded'
+    });
+    expect(result.opened).toEqual({
+        open: true, events: ['before-open', 'after-open']
+    });
+    expect(result.hidFirst).toEqual({
+        hiddenCols: [1, 0],
+        checked: ['0', '1'],
+        cell0Display: 'none',
+        events: ['before-hidden:0', 'after-hidden:0']
+    });
+    expect(result.showedSecond).toEqual({
+        hiddenCols: [0],
+        cell1Display: '',
+        events: ['before-shown:1', 'after-shown:1']
+    });
+    expect(result.closed).toEqual({
+        open: false, events: ['before-close', 'after-close']
+    });
+    expect(result.afterShow).toEqual({ hiddenCols: [], checked: [] });
+    expect(result.afterHide).toEqual({
+        hiddenCols: [2], checked: ['2'], cell2Display: 'none'
+    });
+    expect(result.afterToggle).toEqual({ hiddenCols: [], checked: [] });
+    expect(result.tickAll.hiddenCols).toEqual([0, 1, 2]);
+    expect(result.tickAll.checked).toEqual(['0', '1', '2']);
+    expect(result.destroyed).toBe(true);
+});
+
+test('cols visibility bridge honours tick_to_hide false',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-show';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-show', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    tick_to_hide: false
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const host = document.querySelector('tf-cols-visibility');
+            const sr = host.shadowRoot;
+            const boxes = sr.querySelectorAll(
+                'li:not([data-tick-all]) input');
+            const initial = {
+                intro: sr.querySelector('[part="intro"]').textContent,
+                checked: host.getCheckedValues(),
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            boxes[1].click();
+            const unchecked = {
+                checked: host.getCheckedValues(),
+                hiddenCols: ext.getHiddenCols().slice(),
+                cell1Display: table.rows[1].cells[1].style.display
+            };
+
+            ext.hideCol(0);
+            const apiHide = {
+                checked: host.getCheckedValues(),
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return { initial, unchecked, apiHide };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.initial).toEqual({
+            intro: 'Show: ',
+            checked: ['0', '1', '2'],
+            hiddenCols: []
+        });
+        expect(result.unchecked).toEqual({
+            checked: ['0', '2'],
+            hiddenCols: [1],
+            cell1Display: 'none'
+        });
+        expect(result.apiHide).toEqual({
+            checked: ['2'], hiddenCols: [1, 0]
+        });
+    });
+
+test('cols visibility bridge keeps legacy markup without the element',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    at_start: [2],
+                    enable_tick_all: true
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const span = document.querySelector('span.colVisSpan');
+            const btn = span && span.querySelector(':scope > a.colVis');
+            const cont = document.querySelector('div.colVisCont');
+            const initial = {
+                hostCount: document.querySelectorAll(
+                    'tf-cols-visibility').length,
+                btnText: btn && btn.textContent,
+                itemCount: cont ? cont.querySelectorAll('li').length : 0,
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            const colInputs = Array.from(
+                cont.querySelectorAll('ul.cols_checklist input'));
+            const first = colInputs.find((input) =>
+                /^col_\d/.test(input.id));
+            const tickAll = colInputs.find((input) =>
+                /^col__/.test(input.id));
+            tickAll.click();
+            const afterTickAll = {
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+            first.click();
+            const afterFirst = {
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            ext.destroy();
+            const destroyed = !cont.isConnected && !btn.isConnected;
+            tf.destroy();
+            table.remove();
+            return { initial, afterTickAll, afterFirst, destroyed };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.initial.hostCount).toBe(0);
+        expect(result.initial.btnText).toContain('Columns');
+        expect(result.initial.itemCount).toBe(4);
+        expect(result.initial.hiddenCols).toEqual([2]);
+        expect(result.afterTickAll.hiddenCols).toEqual([2, 0, 1]);
+        expect(result.afterFirst.hiddenCols).toEqual([2, 1]);
+        expect(result.destroyed).toBe(true);
+    });
+
+test('cols visibility bridge wraps non-focusable btn_html',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-html';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-html', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    btn_html: '<span>Pick columns</span>'
+                }]
+            });
+            tf.init();
+            const ext = await window.waitForColsVis(tf);
+
+            const host = document.querySelector('tf-cols-visibility');
+            const trigger = host.querySelector('[slot="trigger"]');
+            const initial = {
+                hasTrigger: host.hasAttribute('has-trigger'),
+                tag: trigger && trigger.tagName,
+                text: trigger && trigger.textContent,
+                buttonHidden: host.shadowRoot
+                    .querySelector('[part="trigger"]').hidden,
+                popupLabel: host.shadowRoot
+                    .querySelector('[part="popover"]')
+                    .getAttribute('aria-label')
+            };
+            trigger.click();
+            const opened = host.hasAttribute('open');
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return { initial, opened };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.initial).toEqual({
+            hasTrigger: true,
+            tag: 'BUTTON',
+            text: 'Pick columns',
+            buttonHidden: true,
+            popupLabel: 'Pick columns'
+        });
+        expect(result.opened).toBe(true);
+    });
+
+test('cols visibility hides columns of a slotted table under table-filter',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+            await import('/src/components/table-filter.js');
+            const host = document.createElement('div');
+            host.id = 'ce-colsvis-slotted';
+            host.innerHTML =
+                '<table-filter base-path="/dist/tablefilter/" ' +
+                'extensions=\'[{"name":"colsVisibility",' +
+                '"at_start":[2],"enable_tick_all":true}]\'>' +
+                '<table>' + tableHtml + '</table>' +
+                '</table-filter>';
+            document.body.appendChild(host);
+        }, COLS_VIS_TABLE_HTML);
+
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            return Boolean(el && el.tf && el.tf.isInitialized() &&
+                el.querySelector('tf-cols-visibility'));
+        }, null, { timeout: 15000 });
+
+        const result = await page.evaluate(async () => {
+            const el = document.querySelector('table-filter');
+            const ext = el.tf.extension('colsVisibility');
+            const host = el.querySelector('tf-cols-visibility');
+            const boxes = host.shadowRoot.querySelectorAll(
+                'li:not([data-tick-all]) input');
+            const initial = {
+                checked: host.getCheckedValues(),
+                hiddenCols: ext.getHiddenCols().slice(),
+                slottedTable: host.closest('table-filter') === el
+            };
+
+            host.shadowRoot.querySelector('[part="trigger"]').click();
+            boxes[0].click();
+            const afterCheck = {
+                open: host.hasAttribute('open'),
+                hiddenCols: ext.getHiddenCols().slice(),
+                cell0Display: el.querySelector('tbody td')
+                    .style.display,
+                cell2Display: el.querySelectorAll('tbody td')[2]
+                    .style.display
+            };
+
+            document.getElementById('ce-colsvis-slotted').remove();
+            return { initial, afterCheck };
+        });
+
+        expect(result.initial).toEqual({
+            checked: ['2'], hiddenCols: [2], slottedTable: true
+        });
+        expect(result.afterCheck).toEqual({
+            open: true,
+            hiddenCols: [2, 0],
+            cell0Display: 'none',
+            cell2Display: 'none'
+        });
+    });
