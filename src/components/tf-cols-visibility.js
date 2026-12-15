@@ -20,16 +20,20 @@
  * value or an object with `value`, `text`, `checked` and `disabled`.
  * Opening focuses the first checkbox. `Escape` and outside pointer
  * presses close the popover; focus returns to the trigger. Popover state
- * is mirrored onto a slotted trigger. Styling uses `::part()`; importing
- * this module registers the element.
+ * is mirrored onto a slotted trigger. Styling uses `::part()` hooks:
+ * `trigger-slot`, `trigger`, `trigger-text`, `popover`, `arrow-outer`,
+ * `arrow-inner`, `intro`, `list`, `item`, `item-checked`, `item-label`,
+ * `checkbox`, `item-text`, `close-wrap`, `close`, `close-text`. Option
+ * text renders as `textContent` (markup shown literally, XSS-safe).
+ * Importing this module registers the element. It is not part of the
+ * legacy webpack bundle; consumers load it as a module.
  */
+
+import {FOCUSABLE} from './focusable.js';
+import {normalizeOption} from './options.js';
 
 const TRIGGER_ID = 'trigger';
 const POPUP_ID = 'popover';
-
-const FOCUSABLE = 'button:not([disabled]), a[href], ' +
-    'input:not([disabled]), select:not([disabled]), ' +
-    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Cloned into every instance's shadow root. Structure and `part` hooks
 // only: no class or presentational style is baked in.
@@ -282,16 +286,12 @@ export class TfColsVisibilityElement extends HTMLElement {
      * @returns {Object} Normalized option
      */
     _normalizeOption(entry) {
-        const isObject = entry !== null && typeof entry === 'object';
-        const raw = isObject ? entry.value : entry;
-        const value = raw == null ? '' : String(raw);
-        const checked = isObject ?
-            (entry.checked != null ? entry.checked : entry.selected) : false;
+        const option = normalizeOption(entry);
         return {
-            value,
-            text: isObject && entry.text != null ? String(entry.text) : value,
-            checked: Boolean(checked),
-            disabled: Boolean(isObject && entry.disabled)
+            value: option.value,
+            text: option.text,
+            checked: option.selected,
+            disabled: option.disabled
         };
     }
 
@@ -351,8 +351,7 @@ export class TfColsVisibilityElement extends HTMLElement {
         const all = enabled.length > 0 &&
             enabled.every((option) => option.checked);
         this._tickAllBox.checked = all;
-        this._tickAllItem.setAttribute(
-            'part', all ? 'item item-checked' : 'item');
+        this._applyItemParts(this._tickAllItem, { checked: all });
     }
 
     /**
@@ -383,8 +382,9 @@ export class TfColsVisibilityElement extends HTMLElement {
             this.dispatchEvent(new CustomEvent('selection-change', {
                 detail: {
                     values: this.getCheckedValues(),
-                    tickAll: true,
-                    checked
+                    value: null,
+                    checked,
+                    tickAll: true
                 },
                 bubbles: true,
                 composed: true
@@ -403,7 +403,8 @@ export class TfColsVisibilityElement extends HTMLElement {
             detail: {
                 values: this.getCheckedValues(),
                 value: box.value,
-                checked: box.checked
+                checked: box.checked,
+                tickAll: false
             },
             bubbles: true,
             composed: true
@@ -520,10 +521,11 @@ export class TfColsVisibilityElement extends HTMLElement {
      * popover state to assigned triggers.
      */
     _syncLayout() {
-        const assigned = this._triggerSlot
-            .assignedNodes({ flatten: true })
+        const assignedNodes = this._triggerSlot
+            .assignedNodes({ flatten: true });
+        const assigned = assignedNodes
             .filter((node) => node.nodeType === Node.ELEMENT_NODE);
-        const slotted = assigned.length > 0;
+        const slotted = assignedNodes.length > 0;
         this._trigger.hidden = slotted;
         if (slotted) {
             this.setAttribute('has-trigger', '');
@@ -639,7 +641,11 @@ export class TfColsVisibilityElement extends HTMLElement {
      * @returns {Boolean} True when focus is inside the element
      */
     _containsFocus() {
-        return this.contains(this.ownerDocument.activeElement);
+        const active = this.ownerDocument.activeElement;
+        if (active && this.contains(active)) {
+            return true;
+        }
+        return this.shadowRoot.activeElement === this._popup;
     }
 
     /**
@@ -651,7 +657,9 @@ export class TfColsVisibilityElement extends HTMLElement {
         for (const box of boxes) {
             if (!box.closest('li').hidden) {
                 box.focus();
-                return;
+                if (this._containsFocus()) {
+                    return;
+                }
             }
         }
         this._popup.focus();

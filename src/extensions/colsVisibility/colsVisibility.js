@@ -12,12 +12,9 @@ import {
 } from '../../settings';
 import {RIGHT} from '../../modules/toolbar';
 import {sanitizeHtml} from '../../sanitize';
-
-// Focusable trigger controls; non-focusable `btn_html` markup is wrapped
-// in a button. Matches FOCUSABLE in components/tf-cols-visibility.js.
-const FOCUSABLE_TRIGGER = 'button:not([disabled]), a[href], ' +
-    'input:not([disabled]), select:not([disabled]), ' +
-    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+import {
+    FOCUSABLE as FOCUSABLE_TRIGGER
+} from '../../components/focusable.js';
 
 /**
  * Columns Visibility extension
@@ -257,7 +254,7 @@ export default class ColsVisibility extends Feature {
          * Bound mouseup wrapper
          * @private
          */
-        this.boundMouseup = null;
+        this.boundMouseup = this.onMouseup.bind(this);
 
         /**
          * Callback fired when the extension is initialized
@@ -422,12 +419,7 @@ export default class ColsVisibility extends Feature {
             removeClass(li, this.listSlcItemCssClass);
         }
 
-        let hide = false;
-        if ((this.tickToHide && isChecked) ||
-            (!this.tickToHide && !isChecked)) {
-            hide = true;
-        }
-        this.setHidden(colIndex, hide);
+        this.setHidden(colIndex, this._hideForChecked(isChecked));
     }
 
     /**
@@ -454,8 +446,6 @@ export default class ColsVisibility extends Feature {
         /** @inherited */
         this.initialized = true;
 
-        this.boundMouseup = this.onMouseup.bind(this);
-
         this.emitter.emit('columns-visibility-initialized', this.tf, this);
         this.emitter.emit('extension-initialized', this);
 
@@ -479,7 +469,11 @@ export default class ColsVisibility extends Feature {
         if (!El ||
             typeof El.prototype.setOptions !== 'function' ||
             typeof El.prototype.setOpen !== 'function' ||
-            typeof El.prototype.setColumnChecked !== 'function') {
+            typeof El.prototype.setColumnChecked !== 'function' ||
+            typeof El.prototype.setText !== 'function' ||
+            typeof El.prototype.setIntroText !== 'function' ||
+            typeof El.prototype.setCloseText !== 'function' ||
+            typeof El.prototype.setTickAllText !== 'function') {
             return false;
         }
         let probe;
@@ -492,8 +486,12 @@ export default class ColsVisibility extends Feature {
         if (!shadow ||
             !shadow.querySelector('slot[name="trigger"]') ||
             !shadow.querySelector('[part="trigger"]') ||
+            !shadow.querySelector('[part="trigger-text"]') ||
             !shadow.querySelector('[part="popover"]') ||
-            !shadow.querySelector('[part="list"]')) {
+            !shadow.querySelector('[part="intro"]') ||
+            !shadow.querySelector('[part="list"]') ||
+            !shadow.querySelector('[part="item-text"]') ||
+            !shadow.querySelector('[part="close-text"]')) {
             return false;
         }
         return !this.btnTgtId && !this.contElTgtId && !this.enableHover &&
@@ -582,11 +580,15 @@ export default class ColsVisibility extends Feature {
     _appendTriggerCE(host) {
         const wrapper = createElm('span');
         wrapper.innerHTML = sanitizeHtml(this.btnHtml);
-        if (!wrapper.firstChild) {
+        const nodes = [];
+        while (wrapper.firstChild) {
+            nodes.push(wrapper.removeChild(wrapper.firstChild));
+        }
+        if (!nodes.length) {
             host.setText(this._htmlText(this.btnText));
             return;
         }
-        const focusable = Array.from(wrapper.childNodes).some((node) =>
+        const focusable = nodes.some((node) =>
             node.nodeType === 1 &&
             (node.matches(FOCUSABLE_TRIGGER) ||
                 node.querySelector(FOCUSABLE_TRIGGER)));
@@ -594,24 +596,74 @@ export default class ColsVisibility extends Feature {
             const button = createElm('button');
             button.type = 'button';
             button.slot = 'trigger';
-            while (wrapper.firstChild) {
-                button.appendChild(wrapper.firstChild);
-            }
+            nodes.forEach((node) => button.appendChild(node));
             host.appendChild(button);
+        } else {
+            nodes.forEach((node) => {
+                if (node.nodeType === 1) {
+                    node.slot = 'trigger';
+                    host.appendChild(node);
+                } else if (node.nodeType === 3 &&
+                    node.textContent.trim()) {
+                    const text = createElm('span');
+                    text.slot = 'trigger';
+                    text.appendChild(node);
+                    host.appendChild(text);
+                }
+            });
+        }
+        if (!this._ceTriggerName(host)) {
+            this._applyCETriggerLabel(host);
+        }
+    }
+
+    /**
+     * Read the accessible name of the first slotted trigger
+     * @param {DOMElement} host `<tf-cols-visibility>` host
+     * @returns {String} Trigger name, or an empty string
+     * @private
+     */
+    _ceTriggerName(host) {
+        const triggers = host.querySelectorAll('[slot="trigger"]');
+        for (let i = 0; i < triggers.length; i++) {
+            const el = triggers[i];
+            const label = (el.getAttribute('aria-label') || '').trim();
+            if (label) {
+                return label;
+            }
+            const text = (el.textContent || '').trim();
+            if (text) {
+                return text;
+            }
+            const image = el.querySelector('img[alt]') ||
+                (el.matches('img[alt]') ? el : null);
+            const alt = image ?
+                (image.getAttribute('alt') || '').trim() : '';
+            if (alt) {
+                return alt;
+            }
+        }
+        return '';
+    }
+
+    /**
+     * Name the first slotted trigger without an accessible name
+     * @param {DOMElement} host `<tf-cols-visibility>` host
+     * @private
+     */
+    _applyCETriggerLabel(host) {
+        const label = this._htmlText(this.btnText);
+        if (!label) {
             return;
         }
-        while (wrapper.firstChild) {
-            const node = wrapper.firstChild;
-            if (node.nodeType === 1) {
-                node.slot = 'trigger';
-                host.appendChild(node);
-            } else if (node.nodeType === 3 && node.textContent.trim()) {
-                const text = createElm('span');
-                text.slot = 'trigger';
-                text.appendChild(node);
-                host.appendChild(text);
-            } else {
-                host.appendChild(node);
+        const triggers = host.querySelectorAll('[slot="trigger"]');
+        for (let i = 0; i < triggers.length; i++) {
+            const el = triggers[i];
+            const target = el.matches(FOCUSABLE_TRIGGER) ?
+                el : el.querySelector(FOCUSABLE_TRIGGER);
+            if (target && !target.hasAttribute('aria-label')) {
+                target.setAttribute('aria-label', label);
+                return;
             }
         }
     }
@@ -702,7 +754,7 @@ export default class ColsVisibility extends Feature {
             btn.className = this.btnCssClass;
             btn.title = this.desc;
 
-            btn.innerHTML = this.btnText;
+            btn.innerHTML = sanitizeHtml(this.btnText);
             span.appendChild(btn);
             if (!this.enableHover) {
                 addEvt(btn, 'click', (evt) => this.toggle(evt));
@@ -710,7 +762,7 @@ export default class ColsVisibility extends Feature {
                 addEvt(btn, 'mouseover', (evt) => this.toggle(evt));
             }
         } else { // Custom html
-            span.innerHTML = this.btnHtml;
+            span.innerHTML = sanitizeHtml(this.btnHtml);
             let colVisEl = span.firstChild;
             if (!this.enableHover) {
                 addEvt(colVisEl, 'click', (evt) => this.toggle(evt));
@@ -738,7 +790,7 @@ export default class ColsVisibility extends Feature {
 
         //Extension description
         let extNameLabel = createElm('p');
-        extNameLabel.innerHTML = this.text;
+        extNameLabel.innerHTML = sanitizeHtml(this.text);
         container.appendChild(extNameLabel);
 
         //Headers list
@@ -797,11 +849,11 @@ export default class ColsVisibility extends Feature {
         if (!this.btnCloseHtml) {
             btn = createElm('a', ['href', 'javascript:;']);
             btn.className = this.btnCloseCssClass;
-            btn.innerHTML = this.btnCloseText;
+            btn.innerHTML = sanitizeHtml(this.btnCloseText);
             addEvt(btn, 'click', (evt) => this.toggle(evt));
             p.appendChild(btn);
         } else {
-            p.innerHTML = this.btnCloseHtml;
+            p.innerHTML = sanitizeHtml(this.btnCloseHtml);
             btn = p.firstChild;
             addEvt(btn, 'click', (evt) => this.toggle(evt));
         }
@@ -940,6 +992,8 @@ export default class ColsVisibility extends Feature {
         if (!this.initialized) {
             return;
         }
+        this.emitter.off(['hide-column'], this._onHideColumn);
+        removeEvt(root, 'mouseup', this.boundMouseup);
         if (this.el) {
             if (this.ceEvt) {
                 removeEvt(this.el, 'open-change', this.ceEvt.openChange);
@@ -952,8 +1006,6 @@ export default class ColsVisibility extends Feature {
             this.spanEl = null;
             this.btnEl = null;
             this.contEl = null;
-            this.emitter.off(['hide-column'], this._onHideColumn);
-            this.boundMouseup = null;
             this.initialized = false;
             return;
         }
@@ -967,10 +1019,6 @@ export default class ColsVisibility extends Feature {
         this.btnEl.innerHTML = '';
         removeElm(this.btnEl);
         this.btnEl = null;
-
-        this.emitter.off(['hide-column'], this._onHideColumn);
-
-        this.boundMouseup = null;
 
         this.initialized = false;
     }

@@ -196,7 +196,9 @@ test('renders options as checkboxes with text content', async ({ page }) => {
             0,
             { value: 1 },
             { value: 2, text: '<b>City</b>', checked: true },
-            { value: 3, text: 'Country', selected: true, disabled: true }
+            { value: 3, text: 'Country', selected: true, disabled: true },
+            { value: 4, text: 'Region', checked: false, selected: true,
+                hidden: true }
         ]);
         const sr = el.shadowRoot;
         const items = Array.from(sr.querySelectorAll(
@@ -226,7 +228,9 @@ test('renders options as checkboxes with text content', async ({ page }) => {
         { text: '<b>City</b>', value: '2', checked: true, disabled: false,
             part: 'item item-checked', markup: false },
         { text: 'Country', value: '3', checked: true, disabled: true,
-            part: 'item item-checked', markup: false }
+            part: 'item item-checked', markup: false },
+        { text: 'Region', value: '4', checked: false, disabled: false,
+            part: 'item', markup: false }
     ]);
 });
 
@@ -289,9 +293,9 @@ test('toggling a checkbox emits selection-change', async ({ page }) => {
     expect(result.values).toEqual(['0']);
     expect(result.seen).toEqual([
         { values: ['0', '1'], value: '0', checked: true,
-            tickAll: undefined, bubbles: true, composed: true },
+            tickAll: false, bubbles: true, composed: true },
         { values: ['0'], value: '1', checked: false,
-            tickAll: undefined, bubbles: true, composed: true }
+            tickAll: false, bubbles: true, composed: true }
     ]);
 });
 
@@ -321,7 +325,9 @@ test('the tick-all checkbox toggles every enabled column', async ({ page }) => {
         document.addEventListener('selection-change', (event) => {
             if (event.detail.tickAll) {
                 seen.push({ values: event.detail.values,
-                    checked: event.detail.checked });
+                    value: event.detail.value,
+                    checked: event.detail.checked,
+                    tickAll: event.detail.tickAll });
             }
         });
         tickBox.click();
@@ -353,8 +359,8 @@ test('the tick-all checkbox toggles every enabled column', async ({ page }) => {
     });
     expect(result.hidden).toBe(true);
     expect(result.seen).toEqual([
-        { values: ['0', '2'], checked: true },
-        { values: [], checked: false }
+        { values: ['0', '2'], value: null, checked: true, tickAll: true },
+        { values: [], value: null, checked: false, tickAll: true }
     ]);
 });
 

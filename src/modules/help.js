@@ -7,6 +7,7 @@ import {isEmpty, isNull} from '../types';
 import {defaultsStr, defaultsNb} from '../settings';
 import {sanitizeHtml} from '../sanitize';
 import {RIGHT} from './toolbar';
+import {FOCUSABLE as FOCUSABLE_TRIGGER} from '../components/focusable.js';
 
 const WIKI_URL = 'https://github.com/koalyptus/TableFilter/wiki/' +
     '4.-Filter-operators';
@@ -21,12 +22,6 @@ const DEFAULT_INSTR_HTML = 'Use the filters above each column to filter ' +
     '<b>||</b>,<b>&amp;&amp;</b>, <b>[empty]</b>, <b>[nonempty]</b>, ' +
     '<b>rgx:</b><br/><a href="' + WIKI_URL + '" target="_blank">' +
     'Learn more</a><hr/>';
-
-// Focusable trigger controls; slotted trigger markup without one is
-// wrapped in a button. Matches FOCUSABLE in components/tf-help.js.
-const FOCUSABLE_TRIGGER = 'button:not([disabled]), a[href], ' +
-    'input:not([disabled]), select:not([disabled]), ' +
-    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Help UI component

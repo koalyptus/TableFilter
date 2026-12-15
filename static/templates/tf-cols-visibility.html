@@ -63,6 +63,8 @@
         }]
     };
 
+    var tf;
+
     Promise.all([
         customElements.whenDefined('tf-clear-button'),
         customElements.whenDefined('tf-cols-visibility'),
@@ -70,8 +72,8 @@
         customElements.whenDefined('tf-pager'),
         customElements.whenDefined('tf-results-per-page')
     ]).then(function () {
-        window.tf = new TableFilter('demo', tfConfig);
-        window.tf.init();
+        tf = new TableFilter('demo', tfConfig);
+        tf.init();
     });
 </script>
 <!-- @import partials/pre-inline-script.html -->

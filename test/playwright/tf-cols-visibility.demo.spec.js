@@ -31,7 +31,7 @@ test(`cols visibility mounts through the bridge: ${DEMO_PAGE}`,
         const result = await page.evaluate(() => {
             const host = document.querySelector('tf-cols-visibility');
             const sr = host.shadowRoot;
-            const ext = window.tf.extension('colsVisibility');
+            const ext = tf.extension('colsVisibility');
             const boxes = () => sr.querySelectorAll(
                 'li:not([data-tick-all]) input');
             const firstRow = document.querySelector('#demo tbody tr');
@@ -125,7 +125,7 @@ test(`cols visibility mounts through the bridge: ${DEMO_PAGE}`,
             const host = document.querySelector('tf-cols-visibility');
             return {
                 checked: host.getCheckedValues(),
-                hiddenCols: window.tf.extension('colsVisibility')
+                hiddenCols: tf.extension('colsVisibility')
                     .getHiddenCols().slice()
             };
         });
@@ -150,7 +150,7 @@ test('cols visibility keyboard flow on the demo page', async ({ page }) => {
 
     // Space on the focused tick-all checkbox hides every column.
     await page.keyboard.press('Space');
-    const afterSpace = await page.evaluate(() => window.tf
+    const afterSpace = await page.evaluate(() => tf
         .extension('colsVisibility').getHiddenCols().slice().sort());
     expect(afterSpace).toEqual([0, 1, 2, 3, 4, 5]);
 

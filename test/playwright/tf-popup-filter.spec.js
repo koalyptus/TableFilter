@@ -267,6 +267,8 @@ test('derives the popup name from a slotted icon or falls back',
             return {
                 icon: await mount('<button type="button" slot="trigger">' +
                     '<img alt="Filter column"></button>'),
+                selfIcon: await mount(
+                    '<img slot="trigger" alt="Filter column">'),
                 iconNoAlt: await mount(
                     '<button type="button" slot="trigger">' +
                     '<img alt=""></button>'),
@@ -275,6 +277,10 @@ test('derives the popup name from a slotted icon or falls back',
         }, COMPONENT);
 
         expect(result.icon).toEqual({
+            label: 'Filter column',
+            labelledby: null
+        });
+        expect(result.selfIcon).toEqual({
             label: 'Filter column',
             labelledby: null
         });
@@ -739,17 +745,20 @@ test('disabled blocks both trigger controls', async ({ page }) => {
         const disabled = trigger.hasAttribute('disabled');
         slotted.click();
         const blocked = el.hasAttribute('open');
+        el.setOpen(true);
+        const blockedSetOpen = el.hasAttribute('open');
 
         el.removeAttribute('disabled');
         slotted.click();
         const opened = el.hasAttribute('open');
         el.remove();
-        return { disabled, blocked, opened };
+        return { disabled, blocked, blockedSetOpen, opened };
     }, COMPONENT);
 
     expect(result).toEqual({
         disabled: true,
         blocked: false,
+        blockedSetOpen: false,
         opened: true
     });
 });

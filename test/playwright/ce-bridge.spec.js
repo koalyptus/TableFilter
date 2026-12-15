@@ -6881,6 +6881,44 @@ test('popup filter bridge reset keeps one container click listener',
         expect(result.removed).toBe(2);
     });
 
+test('popup filter bridge disable reflects on hosts and blocks toggle',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await page.addScriptTag({ content: POPUP_MOUNT });
+
+        const result = await page.evaluate(async (html) => {
+            const tf = await window.mountPopup('ce-popup-disable', {}, html);
+            const feature = tf.feature('popupFilter');
+            const hosts = feature.hosts.filter(Boolean);
+
+            feature.disable();
+            const disabledHosts = hosts.every((host) =>
+                host.hasAttribute('disabled'));
+            feature.toggle(0);
+            const blockedToggle = !hosts[0].hasAttribute('open');
+
+            feature.enable();
+            const enabledHosts = hosts.every((host) =>
+                !host.hasAttribute('disabled'));
+            feature.toggle(0);
+            const opened = hosts[0].hasAttribute('open');
+            feature.toggle(0);
+            const closed = !hosts[0].hasAttribute('open');
+
+            tf.destroy();
+            return { disabledHosts, blockedToggle, enabledHosts,
+                opened, closed };
+        }, POPUP_TABLE_HTML);
+
+        expect(result).toEqual({
+            disabledHosts: true,
+            blockedToggle: true,
+            enabledHosts: true,
+            opened: true,
+            closed: true
+        });
+    });
+
 const SORT_TABLE_HTML = '<thead><tr><th>From</th><th>Destination</th>' +
     '<th>Road Distance (km)</th></tr></thead><tbody>' +
     '<tr><td>Sydney</td><td>Adelaide</td><td>1412</td></tr>' +
@@ -8477,5 +8515,167 @@ test('cols visibility bridge destroy unsubscribes hide-column',
         expect(result.reinitialized).toBe(true);
         expect(result.afterReinitEmit).toEqual({
             hideCalls: 2, hiddenCols: [0, 1], cell1Display: 'none'
+        });
+    });
+
+test('cols visibility bridge labels an unnamed btn_html trigger',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const mount = async (id, btnHtml, btnText = 'Pick columns') => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                const tf = new TableFilter(id, {
+                    base_path: '/dist/tablefilter/',
+                    extensions: [{
+                        name: 'colsVisibility',
+                        btn_text: btnText,
+                        btn_html: btnHtml
+                    }]
+                });
+                tf.init();
+                const ext = await window.waitForColsVis(tf);
+                const host = document.querySelector(
+                    '#' + id + ' ~ tf-cols-visibility') ||
+                    document.querySelector('tf-cols-visibility');
+                const trigger = host.querySelector('[slot="trigger"]');
+                const label = trigger &&
+                    trigger.getAttribute('aria-label');
+                ext.destroy();
+                tf.destroy();
+                table.remove();
+                return label;
+            };
+
+            return {
+                unnamed: await mount('ce-colsvis-label-empty',
+                    '<button type="button"><img alt=""></button>'),
+                named: await mount('ce-colsvis-label-named',
+                    '<button type="button" aria-label="Chooser">' +
+                    '<img alt=""></button>'),
+                iconNamed: await mount('ce-colsvis-label-icon',
+                    '<button type="button"><img alt="Choose"></button>'),
+                empty: await mount('ce-colsvis-label-none',
+                    '<button type="button"></button>', '')
+            };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.unnamed).toBe('Pick columns');
+        expect(result.named).toBe('Chooser');
+        expect(result.iconNamed).toBeNull();
+        expect(result.empty).toBeNull();
+    });
+
+test('cols visibility legacy markup sanitises configured html',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy-xss';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy-xss', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    btn_text: '<img src="x" ' +
+                        'onerror="window.__colsVisXss = true">Columns',
+                    text: '<script>window.__colsVisTextXss = true</script>' +
+                        'Manager'
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const span = document.querySelector('span.colVisSpan');
+            const btn = span && span.querySelector(':scope > a.colVis');
+            const cont = document.querySelector('div.colVisCont');
+            const state = {
+                hostCount: document.querySelectorAll(
+                    'tf-cols-visibility').length,
+                btnScript: Boolean(btn && btn.querySelector('script')),
+                btnImgOnerror: btn && btn.querySelector('img') ?
+                    btn.querySelector('img').getAttribute('onerror') : null,
+                btnHasColumns: Boolean(btn &&
+                    btn.textContent.includes('Columns')),
+                contScript: Boolean(cont && cont.querySelector('script')),
+                contHasManager: Boolean(cont &&
+                    cont.textContent.includes('Manager')),
+                handlerXss: typeof window.__colsVisXss === 'undefined',
+                scriptXss: typeof window.__colsVisTextXss === 'undefined'
+            };
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return state;
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result).toEqual({
+            hostCount: 0,
+            btnScript: false,
+            btnImgOnerror: null,
+            btnHasColumns: true,
+            contScript: false,
+            contHasManager: true,
+            handlerXss: true,
+            scriptXss: true
+        });
+    });
+
+test('cols visibility legacy destroy removes the root mouseup listener',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy-mouseup';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy-mouseup', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'colsVisibility' }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const cont = document.querySelector('div.colVisCont');
+            ext.toggle();
+            const openedDisplay = cont.style.display;
+
+            const errors = [];
+            const onError = (event) => errors.push(String(event.message));
+            window.addEventListener('error', onError);
+            ext.destroy();
+            document.dispatchEvent(new MouseEvent('mouseup',
+                { bubbles: true }));
+            window.removeEventListener('error', onError);
+            const afterDestroy = {
+                initialized: ext.initialized,
+                errors,
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            tf.destroy();
+            table.remove();
+            return { openedDisplay, afterDestroy };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.openedDisplay).toBe('inline');
+        expect(result.afterDestroy).toEqual({
+            initialized: false,
+            errors: [],
+            hiddenCols: []
         });
     });
