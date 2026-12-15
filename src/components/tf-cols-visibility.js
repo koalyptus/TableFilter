@@ -203,9 +203,13 @@ export class TfColsVisibilityElement extends HTMLElement {
     /**
      * Open or close the popover. Opening moves focus into the popover;
      * closing restores focus to the trigger when focus is inside it.
+     * A disabled element does not open.
      * @param {Boolean} open Whether the popover is open
      */
     setOpen(open) {
+        if (open && this.hasAttribute('disabled')) {
+            return;
+        }
         if (open) {
             this.setAttribute('open', '');
         } else {

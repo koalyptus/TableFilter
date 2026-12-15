@@ -79,6 +79,12 @@ export default class ColsVisibility extends Feature {
         this.ceEvt = null;
 
         /**
+         * Bound `hide-column` emitter handler
+         * @private
+         */
+        this._onHideColumn = (tf, colIndex) => this.hideCol(colIndex);
+
+        /**
          * Enable tick to hide a column, defaults to true
          * @type {Boolean}
          */
@@ -345,6 +351,9 @@ export default class ColsVisibility extends Feature {
      * Toggle columns manager UI
      */
     toggle() {
+        if (!this.isEnabled()) {
+            return;
+        }
         if (this.el) {
             this.el.setOpen(!this.el.hasAttribute('open'));
             return;
@@ -370,6 +379,28 @@ export default class ColsVisibility extends Feature {
         }
         if (contDisplay === 'inline') {
             this.onAfterClose(this);
+        }
+    }
+
+    /**
+     * Disable colsVisibility and reflect the state on the
+     * `<tf-cols-visibility>` host
+     */
+    disable() {
+        super.disable();
+        if (this.el) {
+            this.el.setAttribute('disabled', '');
+        }
+    }
+
+    /**
+     * Enable colsVisibility and reflect the state on the
+     * `<tf-cols-visibility>` host
+     */
+    enable() {
+        super.enable();
+        if (this.el) {
+            this.el.removeAttribute('disabled');
         }
     }
 
@@ -410,8 +441,7 @@ export default class ColsVisibility extends Feature {
         this.emitter.emit('initializing-extension', this,
             !isNull(this.btnTgtId));
 
-        this.emitter.on(['hide-column'],
-            (tf, colIndex) => this.hideCol(colIndex));
+        this.emitter.on(['hide-column'], this._onHideColumn);
 
         // TODO(#965): remove once the legacy webpack pipeline is retired.
         if (this.canUseCE()) {
@@ -922,8 +952,7 @@ export default class ColsVisibility extends Feature {
             this.spanEl = null;
             this.btnEl = null;
             this.contEl = null;
-            this.emitter.off(['hide-column'],
-                (tf, colIndex) => this.hideCol(colIndex));
+            this.emitter.off(['hide-column'], this._onHideColumn);
             this.boundMouseup = null;
             this.initialized = false;
             return;
@@ -939,8 +968,7 @@ export default class ColsVisibility extends Feature {
         removeElm(this.btnEl);
         this.btnEl = null;
 
-        this.emitter.off(['hide-column'],
-            (tf, colIndex) => this.hideCol(colIndex));
+        this.emitter.off(['hide-column'], this._onHideColumn);
 
         this.boundMouseup = null;
 

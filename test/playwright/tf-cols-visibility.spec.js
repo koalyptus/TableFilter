@@ -826,6 +826,47 @@ test('disabled blocks the triggers and the checkboxes', async ({ page }) => {
     expect(result.opened).toBe(true);
 });
 
+test('setOpen does not open while disabled', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-cols-visibility');
+        el.setOptions([{ value: 0, text: 'City' }]);
+        document.body.appendChild(el);
+        const sr = el.shadowRoot;
+        const popup = sr.querySelector('[part="popover"]');
+        const trigger = sr.querySelector('[part="trigger"]');
+
+        el.setAttribute('disabled', '');
+        el.setOpen(true);
+        const blocked = {
+            open: el.hasAttribute('open'),
+            hidden: popup.hidden,
+            expanded: trigger.getAttribute('aria-expanded')
+        };
+
+        el.removeAttribute('disabled');
+        el.setOpen(true);
+        const opened = el.hasAttribute('open');
+
+        el.setAttribute('disabled', '');
+        el.setOpen(false);
+        const closed = {
+            open: el.hasAttribute('open'),
+            hidden: popup.hidden
+        };
+        el.remove();
+        return { blocked, opened, closed };
+    }, COMPONENT);
+
+    expect(result.blocked).toEqual({
+        open: false, hidden: true, expanded: 'false'
+    });
+    expect(result.opened).toBe(true);
+    expect(result.closed).toEqual({ open: false, hidden: true });
+});
+
 test('selection-change ignores unknown and disabled checkboxes',
     async ({ page }) => {
         await page.goto(FIXTURE);

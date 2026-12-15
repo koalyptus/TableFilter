@@ -8263,3 +8263,219 @@ test('cols visibility hides columns of a slotted table under table-filter',
             cell2Display: 'none'
         });
     });
+
+test('cols visibility bridge disable blocks toggle until enabled',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-disable';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-disable', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'colsVisibility' }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const host = document.querySelector('tf-cols-visibility');
+            const trigger = host.shadowRoot
+                .querySelector('[part="trigger"]');
+
+            ext.toggle();
+            const opened = host.hasAttribute('open');
+            ext.toggle();
+            const closed = !host.hasAttribute('open');
+
+            ext.disable();
+            const disabled = {
+                enabled: ext.isEnabled(),
+                hostDisabled: host.hasAttribute('disabled'),
+                triggerDisabled: trigger.disabled
+            };
+            ext.toggle();
+            const blockedToggle = !host.hasAttribute('open');
+            trigger.click();
+            const blockedTrigger = !host.hasAttribute('open');
+
+            ext.enable();
+            const enabled = {
+                enabled: ext.isEnabled(),
+                hostDisabled: host.hasAttribute('disabled'),
+                triggerDisabled: trigger.disabled
+            };
+            ext.toggle();
+            const openedAfterEnable = host.hasAttribute('open');
+            ext.toggle();
+
+            host.setAttribute('disabled', '');
+            ext.toggle();
+            const blockedManual = !host.hasAttribute('open');
+            host.removeAttribute('disabled');
+            ext.toggle();
+            const openedManual = host.hasAttribute('open');
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return { opened, closed, disabled, blockedToggle,
+                blockedTrigger, enabled, openedAfterEnable,
+                blockedManual, openedManual };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.opened).toBe(true);
+        expect(result.closed).toBe(true);
+        expect(result.disabled).toEqual({
+            enabled: false, hostDisabled: true, triggerDisabled: true
+        });
+        expect(result.blockedToggle).toBe(true);
+        expect(result.blockedTrigger).toBe(true);
+        expect(result.enabled).toEqual({
+            enabled: true, hostDisabled: false, triggerDisabled: false
+        });
+        expect(result.openedAfterEnable).toBe(true);
+        expect(result.blockedManual).toBe(true);
+        expect(result.openedManual).toBe(true);
+    });
+
+test('cols visibility legacy toggle respects disable and destroy',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy-disable';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy-disable', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'colsVisibility' }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const span = document.querySelector('span.colVisSpan');
+            const btn = span.querySelector(':scope > a.colVis');
+            const cont = document.querySelector('div.colVisCont');
+
+            ext.toggle();
+            const openedDisplay = cont.style.display;
+            ext.toggle();
+            const closedDisplay = cont.style.display;
+
+            ext.disable();
+            const disabledEnabled = ext.isEnabled();
+            btn.click();
+            const blockedDisplay = cont.style.display;
+
+            ext.enable();
+            btn.click();
+            const openedAfterEnable = cont.style.display;
+            ext.toggle();
+
+            ext.destroy();
+            const destroyed = !cont.isConnected && !btn.isConnected;
+            tf.emitter.emit('hide-column', tf, 1);
+            const afterDestroy = {
+                hiddenCols: ext.getHiddenCols().slice(),
+                cell1Display: table.rows[1].cells[1].style.display
+            };
+
+            tf.destroy();
+            table.remove();
+            return { openedDisplay, closedDisplay, disabledEnabled,
+                blockedDisplay, openedAfterEnable, destroyed,
+                afterDestroy };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.openedDisplay).toBe('inline');
+        expect(result.closedDisplay).toBe('none');
+        expect(result.disabledEnabled).toBe(false);
+        expect(result.blockedDisplay).toBe('none');
+        expect(result.openedAfterEnable).toBe('inline');
+        expect(result.destroyed).toBe(true);
+        expect(result.afterDestroy).toEqual({
+            hiddenCols: [], cell1Display: ''
+        });
+    });
+
+test('cols visibility bridge destroy unsubscribes hide-column',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-unsub';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-unsub', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'colsVisibility' }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const host = document.querySelector('tf-cols-visibility');
+            let hideCalls = 0;
+            const hideCol = ext.hideCol.bind(ext);
+            ext.hideCol = (colIndex) => {
+                hideCalls++;
+                return hideCol(colIndex);
+            };
+
+            tf.emitter.emit('hide-column', tf, 0);
+            const afterEmit = {
+                hideCalls,
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            ext.destroy();
+            const destroyed = !host.isConnected;
+            tf.emitter.emit('hide-column', tf, 1);
+            const afterDestroyEmit = {
+                hideCalls,
+                hiddenCols: ext.getHiddenCols().slice(),
+                cell1Display: table.rows[1].cells[1].style.display
+            };
+
+            ext.init();
+            const rebuilt = document.querySelector('tf-cols-visibility');
+            const reinitialized = Boolean(rebuilt) && rebuilt !== host;
+            tf.emitter.emit('hide-column', tf, 1);
+            const afterReinitEmit = {
+                hideCalls,
+                hiddenCols: ext.getHiddenCols().slice(),
+                cell1Display: table.rows[1].cells[1].style.display
+            };
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return { afterEmit, destroyed, afterDestroyEmit,
+                reinitialized, afterReinitEmit };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.afterEmit).toEqual({
+            hideCalls: 1, hiddenCols: [0]
+        });
+        expect(result.destroyed).toBe(true);
+        expect(result.afterDestroyEmit).toEqual({
+            hideCalls: 1, hiddenCols: [0], cell1Display: ''
+        });
+        expect(result.reinitialized).toBe(true);
+        expect(result.afterReinitEmit).toEqual({
+            hideCalls: 2, hiddenCols: [0, 1], cell1Display: 'none'
+        });
+    });
