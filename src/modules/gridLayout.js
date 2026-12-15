@@ -478,8 +478,7 @@ export class GridLayout extends Feature {
         let tblIndex = Array.prototype.indexOf.call(parent.childNodes, tbl);
         tbl.outerHTML = this.sourceTblHtml;
 
-        // The restored table takes the replaced table's place among
-        // its siblings, detached container or not.
+        // Restore the table at its original sibling position.
         this.tf.tbl = parent.childNodes[tblIndex];
 
         this.initialized = false;
