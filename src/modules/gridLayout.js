@@ -1,5 +1,5 @@
 import {Feature} from '../feature';
-import {createElm, removeElm, elm, tag} from '../dom';
+import {createElm, removeElm, tag} from '../dom';
 import {addEvt, targetEvt} from '../event';
 import {contains} from '../string';
 import {NONE} from '../const';
@@ -474,9 +474,13 @@ export class GridLayout extends Feature {
         this.headTbl = null;
         this.tblCont = null;
 
+        let parent = tbl.parentNode;
+        let tblIndex = Array.prototype.indexOf.call(parent.childNodes, tbl);
         tbl.outerHTML = this.sourceTblHtml;
-        //needed to keep reference of table element for future usage
-        this.tf.tbl = elm(tf.id);
+
+        // The restored table takes the replaced table's place among
+        // its siblings, detached container or not.
+        this.tf.tbl = parent.childNodes[tblIndex];
 
         this.initialized = false;
     }
