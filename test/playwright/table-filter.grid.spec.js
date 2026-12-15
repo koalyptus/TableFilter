@@ -245,35 +245,55 @@ test('disconnect destroys the grid cleanly and reconnect re-splits',
         const errors = [];
         page.on('pageerror', (err) => errors.push(err.message));
 
-        const result = await page.evaluate(
-            async ({ component, table }) => {
-                await import(component);
-                const host = document.createElement('div');
-                host.innerHTML =
-                    '<table-filter grid-layout="true">' + table +
-                    '</table-filter>';
-                document.body.appendChild(host);
-                const el = host.querySelector('table-filter');
+        await page.evaluate(async ({ component, table }) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML =
+                '<table-filter grid-layout="true">' + table +
+                '</table-filter>';
+            document.body.appendChild(host);
+            window.__gridHost = host;
+        }, { component: COMPONENT, table: TABLE });
+        await page.waitForFunction(() => {
+            const el = window.__gridHost.querySelector('table-filter');
+            return Boolean(el.tf && el.tf.isInitialized());
+        }, null, { timeout: 15000 });
 
-                host.remove();
-                const afterRemove = { tfNulled: el.tf === null };
+        await page.evaluate(() => {
+            window.__gridHost.remove();
+        });
+        await page.waitForFunction(() => {
+            const el = window.__gridHost.querySelector('table-filter');
+            return el.tf === null;
+        }, null, { timeout: 15000 });
+        const afterRemove = await page.evaluate(() => ({
+            tfNulled: window.__gridHost.querySelector('table-filter')
+                .tf === null
+        }));
 
-                document.body.appendChild(host);
-                const tf = el.tf;
-                const grid = tf && tf.feature('gridLayout');
-                return {
-                    afterRemove,
-                    initialized: Boolean(tf && tf.isInitialized()),
-                    gridInitialized: Boolean(grid && grid.initialized),
-                    mainContCount: el.querySelectorAll('.grd_Cont').length,
-                    headTableCount: el.querySelectorAll(
-                        '.grd_headTblCont table').length,
-                    tableId: el.table && el.table.id
-                };
-            }, { component: COMPONENT, table: TABLE });
+        await page.evaluate(() => {
+            document.body.appendChild(window.__gridHost);
+        });
+        await page.waitForFunction(() => {
+            const el = window.__gridHost.querySelector('table-filter');
+            return Boolean(el.tf && el.tf.isInitialized());
+        }, null, { timeout: 15000 });
+        const result = await page.evaluate(() => {
+            const el = window.__gridHost.querySelector('table-filter');
+            const tf = el.tf;
+            const grid = tf && tf.feature('gridLayout');
+            return {
+                initialized: Boolean(tf && tf.isInitialized()),
+                gridInitialized: Boolean(grid && grid.initialized),
+                mainContCount: el.querySelectorAll('.grd_Cont').length,
+                headTableCount: el.querySelectorAll(
+                    '.grd_headTblCont table').length,
+                tableId: el.table && el.table.id
+            };
+        });
 
         expect(errors).toEqual([]);
-        expect(result.afterRemove.tfNulled).toBe(true);
+        expect(afterRemove.tfNulled).toBe(true);
         expect(result.initialized).toBe(true);
         expect(result.gridInitialized).toBe(true);
         expect(result.mainContCount).toBe(1);
