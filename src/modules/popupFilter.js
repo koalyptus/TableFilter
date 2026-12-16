@@ -6,12 +6,7 @@ import {INPUT, NONE, CHECKLIST, MULTIPLE} from '../const';
 import {root} from '../root';
 import {defaultsStr, defaultsBool, defaultsArr, defaultsFn} from '../settings';
 import {sanitizeHtml} from '../sanitize';
-
-// Focusable trigger controls; non-focusable `image_html` markup is wrapped
-// in a button. Matches FOCUSABLE in components/tf-popup-filter.js.
-const FOCUSABLE_TRIGGER = 'button:not([disabled]), a[href], ' +
-    'input:not([disabled]), select:not([disabled]), ' +
-    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+import {FOCUSABLE as FOCUSABLE_TRIGGER} from '../components/focusable.js';
 
 const FILTER_TRIGGER_TEXT = 'Filter';
 
@@ -532,11 +527,36 @@ export class PopupFilter extends Feature {
      * @param  {Number} colIndex Column index
      */
     toggle(colIndex) {
+        if (!this.isEnabled()) {
+            return;
+        }
         if (!this.isOpen(colIndex)) {
             this.open(colIndex);
         } else {
             this.close(colIndex);
         }
+    }
+
+    /**
+     * Disable popup filters and reflect the state on the
+     * `<tf-popup-filter>` hosts
+     */
+    disable() {
+        super.disable();
+        this.hosts.forEach((host) => {
+            host.setAttribute('disabled', '');
+        });
+    }
+
+    /**
+     * Enable popup filters and reflect the state on the
+     * `<tf-popup-filter>` hosts
+     */
+    enable() {
+        super.enable();
+        this.hosts.forEach((host) => {
+            host.removeAttribute('disabled');
+        });
     }
 
     /**

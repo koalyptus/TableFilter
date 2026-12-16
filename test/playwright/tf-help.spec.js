@@ -468,17 +468,20 @@ test('disabled prevents the trigger from opening the dialog',
             const disabled = trigger.hasAttribute('disabled');
             trigger.click();
             const blocked = dialog.open;
+            el.setOpen(true);
+            const blockedSetOpen = dialog.open;
 
             el.removeAttribute('disabled');
             trigger.click();
             const opened = dialog.open;
 
             el.remove();
-            return { disabled, blocked, opened };
+            return { disabled, blocked, blockedSetOpen, opened };
         }, COMPONENT);
 
         expect(result.disabled).toBe(true);
         expect(result.blocked).toBe(false);
+        expect(result.blockedSetOpen).toBe(false);
         expect(result.opened).toBe(true);
     });
 

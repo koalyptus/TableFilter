@@ -15,15 +15,10 @@
  * importing this module registers the element.
  */
 
+import {FOCUSABLE} from './focusable.js';
+
 const TRIGGER_ID = 'trigger';
 const POPUP_ID = 'popup';
-
-// Controls that take focus, used for the projected filter content and for
-// picking the focus target inside slotted trigger markup. Matches
-// FOCUSABLE_TRIGGER in modules/help.js.
-const FOCUSABLE = 'button:not([disabled]), a[href], ' +
-    'input:not([disabled]), select:not([disabled]), ' +
-    'textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 // Cloned into every instance's shadow root. Structure and `part` hooks
 // only: no class or presentational style is baked in.
@@ -150,9 +145,13 @@ export class TfPopupFilterElement extends HTMLElement {
     /**
      * Open or close the popup. Opening moves focus into the popup; closing
      * restores focus to the trigger when focus is inside the popup.
+     * A disabled element does not open.
      * @param {Boolean} open Whether the popup is open
      */
     setOpen(open) {
+        if (open && this.hasAttribute('disabled')) {
+            return;
+        }
         if (open) {
             this.setAttribute('open', '');
         } else {
@@ -237,8 +236,9 @@ export class TfPopupFilterElement extends HTMLElement {
             if (text) {
                 return text;
             }
-            const image = el.querySelector('img[alt]');
-            const alt = image ? (image.getAttribute('alt') || '').trim() : '';
+            const image = el.matches('img[alt]') ? el :
+                el.querySelector('img[alt]');
+            const alt = image ? image.getAttribute('alt').trim() : '';
             if (alt) {
                 return alt;
             }
@@ -365,7 +365,9 @@ export class TfPopupFilterElement extends HTMLElement {
      * @returns {Boolean} True when a descendant owns focus
      */
     _containsFocus() {
-        const active = this.ownerDocument.activeElement;
+        const root = this.getRootNode();
+        const active = (root && root.activeElement) ||
+            this.ownerDocument.activeElement;
         if (active && this.contains(active)) {
             return true;
         }

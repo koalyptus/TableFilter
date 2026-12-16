@@ -179,6 +179,21 @@ test('Can close all popup filters', function() {
     );
 });
 
+test('Toggle is a no-op while disabled', function() {
+    popupFilter.close(2);
+    popupFilter.disable();
+
+    popupFilter.toggle(2);
+    deepEqual(popupFilter.isOpen(2), false,
+        'Popup filter stays closed while disabled');
+
+    popupFilter.enable();
+    popupFilter.toggle(2);
+    deepEqual(popupFilter.isOpen(2), true,
+        'Popup filter opens once enabled');
+    popupFilter.close(2);
+});
+
 test('Can destroy and reset', function(){
     // setup
     popupFilter.destroy();

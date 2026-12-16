@@ -267,6 +267,8 @@ test('derives the popup name from a slotted icon or falls back',
             return {
                 icon: await mount('<button type="button" slot="trigger">' +
                     '<img alt="Filter column"></button>'),
+                selfIcon: await mount(
+                    '<img slot="trigger" alt="Filter column">'),
                 iconNoAlt: await mount(
                     '<button type="button" slot="trigger">' +
                     '<img alt=""></button>'),
@@ -275,6 +277,10 @@ test('derives the popup name from a slotted icon or falls back',
         }, COMPONENT);
 
         expect(result.icon).toEqual({
+            label: 'Filter column',
+            labelledby: null
+        });
+        expect(result.selfIcon).toEqual({
             label: 'Filter column',
             labelledby: null
         });
@@ -399,6 +405,50 @@ test('projects the filter container and focuses its first control',
             focused: 'INPUT',
             focusLabel: 'Filter value'
         });
+    });
+
+test('opening inside a shadow root focuses the projected control',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const outer = document.createElement('div');
+            document.body.appendChild(outer);
+            const root = outer.attachShadow({ mode: 'open' });
+            const el = document.createElement('tf-popup-filter');
+            el.innerHTML = '<button type="button" slot="trigger">' +
+                'Filter</button>' +
+                '<div><input aria-label="Filter value"></div>';
+            root.appendChild(el);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            const sr = el.shadowRoot;
+            const trigger = el.querySelector('button');
+            const input = el.querySelector('input');
+            const popup = sr.querySelector('[part="popup"]');
+
+            trigger.click();
+            const opened = {
+                focused: root.activeElement === input,
+                hidden: popup.hidden
+            };
+
+            sr.querySelector('[part="popup"]').dispatchEvent(
+                new KeyboardEvent('keydown',
+                    { key: 'Escape', bubbles: true, composed: true }));
+            const closed = {
+                focused: root.activeElement === trigger,
+                hidden: popup.hidden
+            };
+
+            el.remove();
+            outer.remove();
+            return { opened, closed };
+        }, COMPONENT);
+
+        expect(result.opened).toEqual({ focused: true, hidden: false });
+        expect(result.closed).toEqual({ focused: true, hidden: true });
     });
 
 test('focuses the popup when projected content cannot take focus',
@@ -739,17 +789,20 @@ test('disabled blocks both trigger controls', async ({ page }) => {
         const disabled = trigger.hasAttribute('disabled');
         slotted.click();
         const blocked = el.hasAttribute('open');
+        el.setOpen(true);
+        const blockedSetOpen = el.hasAttribute('open');
 
         el.removeAttribute('disabled');
         slotted.click();
         const opened = el.hasAttribute('open');
         el.remove();
-        return { disabled, blocked, opened };
+        return { disabled, blocked, blockedSetOpen, opened };
     }, COMPONENT);
 
     expect(result).toEqual({
         disabled: true,
         blocked: false,
+        blockedSetOpen: false,
         opened: true
     });
 });
