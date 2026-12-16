@@ -9183,3 +9183,413 @@ test('cols visibility legacy manager tolerates a grouped header row',
             checked: [false, true, false, false, false]
         });
     });
+
+// Filters visibility bridge (#1159): with <tf-filters-visibility> loaded
+// the extension renders through the element; without it the legacy span
+// and anchor markup is kept. Interaction reaches the filters row in both
+// paths. Install a page-side filters-visibility waiter with a timeout so
+// a failed init cannot hang the test.
+const addFiltersVisWaiter = (page) => page.addScriptTag({
+    content: `
+        window.waitForFiltersVis = async (tf) => {
+            const ext = tf.extension('filtersVisibility');
+            if (ext && ext.initialized) {
+                return ext;
+            }
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(
+                    () => reject(new Error('filtersVis init timeout')), 3000);
+                tf.emitter.on(['filters-visibility-initialized'], () => {
+                    clearTimeout(timer);
+                    resolve();
+                });
+            });
+            return tf.extension('filtersVisibility');
+        };
+    `
+});
+
+test('filters visibility bridge uses tf-filters-visibility',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addFiltersVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-filters-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-filtersvis';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const events = [];
+            const record = (label) => () => events.push(label);
+            const tf = new TableFilter('ce-filtersvis', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'filtersVisibility',
+                    btn_text: 'Filters',
+                    on_before_show: record('before-show'),
+                    on_after_show: record('after-show'),
+                    on_before_hide: record('before-hide'),
+                    on_after_hide: record('after-hide')
+                }]
+            });
+            tf.emitter.on(['filters-toggled'],
+                (tfArg, extArg, visible) =>
+                    events.push('toggled:' + visible));
+            tf.init();
+
+            const ext = await window.waitForFiltersVis(tf);
+            const host = document.querySelector('tf-filters-visibility');
+            const sr = host.shadowRoot;
+            const button = sr.querySelector('[part="button"]');
+            const icon = sr.querySelector('[part="icon"]');
+            const filtersRow = table.rows[tf.getFiltersRowIndex()];
+            const initial = {
+                isCE: Boolean(host),
+                hostClass: host && host.className,
+                text: sr.querySelector('[part="text"]').textContent,
+                tooltip: button.getAttribute('title'),
+                expanded: host.hasAttribute('expanded'),
+                ariaExpanded: button.getAttribute('aria-expanded'),
+                controls: button.getAttribute('aria-controls'),
+                controlsRowId: filtersRow.id,
+                iconAlt: icon.getAttribute('alt'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            button.click();
+            const collapsed = {
+                expanded: host.hasAttribute('expanded'),
+                ariaExpanded: button.getAttribute('aria-expanded'),
+                iconAlt: icon.getAttribute('alt'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.show(true);
+            const shown = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.toggle();
+            const toggled = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.show(false);
+            const noopHidden = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.disable();
+            ext.show(true);
+            const disabledShown = {
+                expanded: host.hasAttribute('expanded'),
+                disabled: host.hasAttribute('disabled'),
+                buttonDisabled: button.disabled,
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.toggle();
+            const disabledToggled = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+
+            ext.destroy();
+            const hostsAfterDestroy =
+                document.querySelectorAll('tf-filters-visibility').length;
+            tf.destroy();
+            table.remove();
+            return { initial, collapsed, shown, toggled, noopHidden,
+                disabledShown, disabledToggled, hostsAfterDestroy };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.initial.isCE).toBe(true);
+        expect(result.initial.hostClass).toBe('expClpFlt');
+        expect(result.initial.text).toBe('Filters');
+        expect(result.initial.tooltip).toBe('Filters');
+        expect(result.initial.expanded).toBe(true);
+        expect(result.initial.ariaExpanded).toBe('true');
+        expect(result.initial.controls).toBe(result.initial.controlsRowId);
+        expect(result.initial.controlsRowId).toMatch(/-filters-row$/);
+        expect(result.initial.iconAlt).toBe('Collapse filters');
+        expect(result.initial.rowDisplay).toBe('');
+        expect(result.initial.events).toEqual([]);
+        expect(result.collapsed).toEqual({
+            expanded: false,
+            ariaExpanded: 'false',
+            iconAlt: 'Expand filters',
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.shown).toEqual({
+            expanded: true,
+            rowDisplay: '',
+            events: ['before-show', 'after-show', 'toggled:true']
+        });
+        expect(result.toggled).toEqual({
+            expanded: false,
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.noopHidden).toEqual({
+            expanded: false,
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.disabledShown).toEqual({
+            expanded: true,
+            disabled: true,
+            buttonDisabled: true,
+            rowDisplay: '',
+            events: ['before-show', 'after-show', 'toggled:true']
+        });
+        expect(result.disabledToggled).toEqual({
+            expanded: false,
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.hostsAfterDestroy).toBe(0);
+    });
+
+test('filters visibility bridge keeps legacy markup without the element',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addFiltersVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-filtersvis-legacy';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const events = [];
+            const record = (label) => () => events.push(label);
+            const tf = new TableFilter('ce-filtersvis-legacy', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'filtersVisibility',
+                    on_before_show: record('before-show'),
+                    on_after_show: record('after-show'),
+                    on_before_hide: record('before-hide'),
+                    on_after_hide: record('after-hide')
+                }]
+            });
+            tf.emitter.on(['filters-toggled'],
+                (tfArg, extArg, visible) =>
+                    events.push('toggled:' + visible));
+            tf.init();
+
+            const ext = await window.waitForFiltersVis(tf);
+            const host = document.querySelector('tf-filters-visibility');
+            const filtersRow = table.rows[tf.getFiltersRowIndex()];
+            const read = () => ({
+                rowDisplay: filtersRow.style.display,
+                iconAlt: ext.btnEl && ext.btnEl.firstChild &&
+                    ext.btnEl.firstChild.getAttribute('alt'),
+                events: events.slice()
+            });
+            const initial = {
+                isCE: Boolean(host),
+                contTag: ext.contEl && ext.contEl.nodeName,
+                btnTag: ext.btnEl && ext.btnEl.nodeName,
+                btnTitle: ext.btnEl && ext.btnEl.title,
+                ...read()
+            };
+
+            ext.show(false);
+            const hidden = read();
+            events.length = 0;
+
+            ext.show(false);
+            const noopHidden = read();
+            events.length = 0;
+
+            ext.show(true);
+            const shown = read();
+            events.length = 0;
+
+            ext.disable();
+            const disabledFlag = ext.isEnabled();
+            ext.toggle();
+            const disabledToggled = { ...read(), enabled: disabledFlag };
+            events.length = 0;
+            ext.enable();
+            const enabledFlag = ext.isEnabled();
+
+            tf.emitter.emit('show-filters', tf, true);
+            const emittedShow = read();
+            events.length = 0;
+
+            const contDuring = ext.contEl;
+            const btnDuring = ext.btnEl;
+            ext.destroy();
+            const afterDestroy = {
+                cont: ext.contEl, btn: ext.btnEl,
+                initialized: ext.initialized,
+                contInDocument: document.contains(contDuring),
+                btnInDocument: document.contains(btnDuring)
+            };
+            tf.emitter.emit('show-filters', tf, true);
+            const afterDestroyEmit = read();
+            tf.destroy();
+            table.remove();
+            return { initial, hidden, noopHidden, shown, disabledToggled,
+                enabled: enabledFlag, emittedShow, afterDestroy,
+                afterDestroyEmit };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.initial.isCE).toBe(false);
+        expect(result.initial.contTag).toBe('SPAN');
+        expect(result.initial.btnTag).toBe('A');
+        expect(result.initial.btnTitle).toBe('Toggle filters');
+        expect(result.initial.iconAlt).toBe('Collapse filters');
+        expect(result.initial.rowDisplay).toBe('');
+        expect(result.initial.events).toEqual([]);
+        expect(result.hidden).toEqual({
+            rowDisplay: 'none',
+            iconAlt: 'Expand filters',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.noopHidden).toEqual({
+            rowDisplay: 'none',
+            iconAlt: 'Expand filters',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.shown).toEqual({
+            rowDisplay: '',
+            iconAlt: 'Collapse filters',
+            events: ['before-show', 'after-show', 'toggled:true']
+        });
+        expect(result.disabledToggled).toEqual({
+            rowDisplay: 'none',
+            iconAlt: 'Expand filters',
+            events: ['before-hide', 'after-hide', 'toggled:false'],
+            enabled: false
+        });
+        expect(result.enabled).toBe(true);
+        expect(result.emittedShow).toEqual({
+            rowDisplay: '',
+            iconAlt: 'Collapse filters',
+            events: ['before-show', 'after-show', 'toggled:true']
+        });
+        expect(result.afterDestroy).toEqual({
+            cont: null, btn: null, initialized: false,
+            contInDocument: false, btnInDocument: false
+        });
+        expect(result.afterDestroyEmit).toEqual({
+            rowDisplay: '', iconAlt: null, events: []
+        });
+    });
+
+test('filters visibility bridge keeps legacy markup for custom button ' +
+    'config', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await addFiltersVisWaiter(page);
+
+    const result = await page.evaluate(async (tableHtml) => {
+        await import('/src/components/tf-filters-visibility.js');
+
+        const build = async (id, extConfig) => {
+            const table = document.createElement('table');
+            table.id = id;
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+            const tf = new TableFilter(id, {
+                base_path: '/dist/tablefilter/',
+                extensions: [Object.assign(
+                    { name: 'filtersVisibility' }, extConfig)]
+            });
+            tf.init();
+            const ext = await window.waitForFiltersVis(tf);
+            return {
+                tf, ext, table,
+                filtersRow: table.rows[tf.getFiltersRowIndex()]
+            };
+        };
+        const teardown = (built) => {
+            built.ext.destroy();
+            built.tf.destroy();
+            built.table.remove();
+        };
+
+        const customHtml = await build('ce-filtersvis-html', {
+            btn_html: '<button type="button">Custom toggle</button>'
+        });
+        const customHtmlBtn = customHtml.ext.btnEl;
+        const customHtmlInitial = {
+            host: Boolean(document.querySelector(
+                'tf-filters-visibility')),
+            btnTag: customHtmlBtn && customHtmlBtn.nodeName,
+            btnText: customHtmlBtn && customHtmlBtn.textContent,
+            rowDisplay: customHtml.filtersRow.style.display
+        };
+        customHtmlBtn.click();
+        const customHtmlToggled = {
+            rowDisplay: customHtml.filtersRow.style.display
+        };
+        customHtml.ext.show(true);
+        const customHtmlShown = {
+            rowDisplay: customHtml.filtersRow.style.display,
+            btnText: customHtmlBtn.textContent
+        };
+        teardown(customHtml);
+
+        const customClass = await build('ce-filtersvis-class', {
+            btn_css_class: 'myToggleBtn'
+        });
+        const customClassBtn = customClass.ext.btnEl;
+        const customClassInitial = {
+            host: Boolean(document.querySelector(
+                'tf-filters-visibility')),
+            btnTag: customClassBtn && customClassBtn.nodeName,
+            btnClass: customClassBtn && customClassBtn.className,
+            btnTitle: customClassBtn && customClassBtn.title
+        };
+        customClass.ext.toggle();
+        const customClassToggled = {
+            rowDisplay: customClass.filtersRow.style.display
+        };
+        teardown(customClass);
+
+        return { customHtmlInitial, customHtmlToggled, customHtmlShown,
+            customClassInitial, customClassToggled };
+    }, TWO_COLUMN_TABLE_HTML);
+
+    expect(result.customHtmlInitial).toEqual({
+        host: false,
+        btnTag: 'BUTTON',
+        btnText: 'Custom toggle',
+        rowDisplay: ''
+    });
+    expect(result.customHtmlToggled).toEqual({ rowDisplay: 'none' });
+    expect(result.customHtmlShown).toEqual({
+        rowDisplay: '', btnText: 'Custom toggle'
+    });
+    expect(result.customClassInitial).toEqual({
+        host: false,
+        btnTag: 'A',
+        btnClass: 'myToggleBtn',
+        btnTitle: 'Toggle filters'
+    });
+    expect(result.customClassToggled).toEqual({ rowDisplay: 'none' });
+});
+

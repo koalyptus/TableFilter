@@ -1,9 +1,25 @@
 
+var filtersVisibilityEvents = [];
+function recordFiltersVisibilityEvent(label) {
+    return function() {
+        filtersVisibilityEvents.push(label);
+    };
+}
+
 var tf = new TableFilter('demo', {
     base_path: '../dist/tablefilter/',
-    extensions: [{ name: 'filtersVisibility' }]
+    extensions: [{
+        name: 'filtersVisibility',
+        on_before_show: recordFiltersVisibilityEvent('before-show'),
+        on_after_show: recordFiltersVisibilityEvent('after-show'),
+        on_before_hide: recordFiltersVisibilityEvent('before-hide'),
+        on_after_hide: recordFiltersVisibilityEvent('after-hide')
+    }]
 });
 tf.init();
+tf.emitter.on(['filters-toggled'], function(tfArg, extArg, visible) {
+    filtersVisibilityEvents.push('toggled:' + visible);
+});
 
 var extTargetElement = document.createElement('div');
 extTargetElement.setAttribute('id', 'test');
@@ -39,10 +55,78 @@ test('Toggle filters', function() {
     deepEqual(filtersRow.style.display, '', 'Filters displayed');
 });
 
+test('Show filters fires callbacks and emits filters-toggled', function() {
+    var ext = tf.extension('filtersVisibility');
+    var filtersRow = tf.dom().rows[tf.getFiltersRowIndex()];
+    filtersVisibilityEvents.length = 0;
+
+    ext.show(false);
+    deepEqual(filtersRow.style.display, 'none', 'Filters hidden');
+    deepEqual(ext.btnEl.firstChild.alt, 'Expand filters',
+        'Expand icon when hidden');
+    deepEqual(filtersVisibilityEvents,
+        ['before-hide', 'after-hide', 'toggled:false'],
+        'Hide callbacks and event');
+
+    filtersVisibilityEvents.length = 0;
+    ext.show(false);
+    deepEqual(filtersRow.style.display, 'none', 'Filters still hidden');
+    deepEqual(filtersVisibilityEvents,
+        ['before-hide', 'after-hide', 'toggled:false'],
+        'Repeated hide callbacks and event');
+
+    filtersVisibilityEvents.length = 0;
+    ext.show(true);
+    deepEqual(filtersRow.style.display, '', 'Filters displayed');
+    deepEqual(ext.btnEl.firstChild.alt, 'Collapse filters',
+        'Collapse icon when displayed');
+    deepEqual(filtersVisibilityEvents,
+        ['before-show', 'after-show', 'toggled:true'],
+        'Show callbacks and event');
+});
+
+test('Toggle filters while disabled and show-filters emitter', function() {
+    var ext = tf.extension('filtersVisibility');
+    var filtersRow = tf.dom().rows[tf.getFiltersRowIndex()];
+
+    ext.disable();
+    deepEqual(ext.isEnabled(), false, 'Extension disabled');
+    filtersVisibilityEvents.length = 0;
+    ext.toggle();
+    deepEqual(filtersRow.style.display, 'none',
+        'Toggle hides filters while disabled');
+    deepEqual(filtersVisibilityEvents,
+        ['before-hide', 'after-hide', 'toggled:false'],
+        'Hide callbacks and event while disabled');
+    ext.enable();
+    deepEqual(ext.isEnabled(), true, 'Extension enabled');
+
+    filtersVisibilityEvents.length = 0;
+    tf.emitter.emit('show-filters', tf, true);
+    deepEqual(filtersRow.style.display, '', 'show-filters displays filters');
+    deepEqual(filtersVisibilityEvents,
+        ['before-show', 'after-show', 'toggled:true'],
+        'Show callbacks and event from emitter');
+});
+
 test('Remove extension', function() {
     var ext = tf.extension('filtersVisibility');
+    var cont = ext.contEl;
+    var btn = ext.btnEl;
+    var filtersRow = tf.dom().rows[tf.getFiltersRowIndex()];
     ext.destroy();
     deepEqual(ext.contEl, null, 'Container element removed');
     deepEqual(ext.btnEl, null, 'Button element removed');
     deepEqual(ext.initialized, false, 'Extension not initialized');
+    deepEqual(document.contains(cont), false,
+        'Container element removed from document');
+    deepEqual(document.contains(btn), false,
+        'Button element removed from document');
+
+    filtersVisibilityEvents.length = 0;
+    tf.emitter.emit('show-filters', tf, false);
+    deepEqual(filtersRow.style.display, '',
+        'show-filters does nothing after destroy');
+    deepEqual(filtersVisibilityEvents, [],
+        'No callbacks or event after destroy');
 });

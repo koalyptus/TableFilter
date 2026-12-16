@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{NAME} v{VERSION} - Web Components Filters Visibility Demo</title>
+    <!-- @import partials/style.html -->
+    <link rel="stylesheet" type="text/css"
+        href="../dist/tablefilter/style/filtersVisibility.css">
+</head>
+<body>
+<h1>{NAME} v{VERSION}</h1>
+<h2>Web components filters visibility demo</h2>
+<p>
+    Filters row visibility rendered through the
+    <code>&lt;tf-filters-visibility&gt;</code> custom element: a semantic
+    toggle button with <code>aria-expanded</code>.
+</p>
+<p>
+    The buttons below call the extension API; the filters row stays in
+    sync with the toggle.
+</p>
+<p>
+<button onclick="javascript:
+    tf.extension('filtersVisibility').toggle();">Toggle filters</button>
+<button onclick="javascript:
+    tf.extension('filtersVisibility').show(true);">Show filters</button>
+<button onclick="javascript:
+    tf.extension('filtersVisibility').show(false);">Hide filters</button>
+</p>
+
+<!-- @import partials/pre.html -->
+<!-- @import partials/countries-by-continent.html -->
+
+<!-- @import partials/tablefilter-vite-script.html -->
+<!-- TODO(#965): the elements are absent from both published bundles, so
+     the page imports them from source; `type="module"` is deferred, so
+     init waits for the registrations. Both go away once the bundles
+     register the elements. -->
+<script type="module" src="../src/components/tf-clear-button.js"></script>
+<script type="module" src="../src/components/tf-filters-visibility.js"></script>
+<script type="module" src="../src/components/tf-help.js"></script>
+<script data-config>
+    var tfConfig = {
+        base_path: '../dist/tablefilter/',
+        col_types: [
+            'number', 'string', 'string',
+            'formatted-number', 'formatted-number', 'string'
+        ],
+        btn_reset: true,
+        extensions: [{
+            name: 'filtersVisibility'
+        }]
+    };
+
+    var tf;
+
+    Promise.all([
+        customElements.whenDefined('tf-clear-button'),
+        customElements.whenDefined('tf-filters-visibility'),
+        customElements.whenDefined('tf-help')
+    ]).then(function () {
+        tf = new TableFilter('demo', tfConfig);
+        tf.init();
+    });
+</script>
+<!-- @import partials/pre-inline-script.html -->
+</body>
+</html>

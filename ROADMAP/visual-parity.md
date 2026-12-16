@@ -105,6 +105,19 @@ theme (`default`, `mytheme`, `skyblue`,
 `transparent`) carries `colVis` rules, so the extension stylesheet is
 the only shipped look in every theme. Per-theme screenshots are
 recorded under `ROADMAP/evidence/1215/`.
+`<tf-filters-visibility>` carries rules in
+`static/style/extensions/filtersVisibility.styl` (#1223) for the host,
+`button`, `icon` and `text` parts. The `button` part reproduces
+`a.btnExpClpFlt` (the 35px box and hover background) and the `icon`
+part reproduces its `img` padding. The bridge applies the configured
+`cont_css_class` (default `expClpFlt`) to the host (#1159); a
+`btn_css_class` other than the default `btnExpClpFlt`, or a configured
+`btn_html`, selects the legacy renderer, whose markup carries them.
+Each shipped theme (`default`, `mytheme`, `skyblue`, `transparent`)
+recolours the `button` part hover to transparent, matching its
+`a.btnExpClpFlt` rule. The `content-slot` part has no legacy
+equivalent, and parity is not claimed for slotted content. Per-theme
+screenshots are recorded under `ROADMAP/evidence/1223/`.
 
 `<table-filter>` carries no shadow root and no `::part()` surface
 (#1187). The wrapped table stays in the light DOM with the engine
@@ -188,6 +201,7 @@ milestone tracks only post-v1.0.0 work (#943, #944, #945, #969), not parity.
 | `<tf-popup-filter>` | `static/style/filters.styl:98-111` (`.popUpFilter`, `.popUpPlaceholder`) | [#1120](https://github.com/koalyptus/TableFilter/issues/1120) | 3 — Accessible overlays & instructions |
 | `<tf-dropdown>` | `static/style/filters.styl` (`.flt`, `select.flt_multi`) | [#1204](https://github.com/koalyptus/TableFilter/issues/1204) | 2 — Accessibility pass & feature bridges |
 | `<tf-cols-visibility>` | `static/style/extensions/colsVisibility.styl` | [#1215](https://github.com/koalyptus/TableFilter/issues/1215) | Vite pipeline rollout & legacy bundle |
+| `<tf-filters-visibility>` | `static/style/extensions/filtersVisibility.styl` | [#1223](https://github.com/koalyptus/TableFilter/issues/1223) | Vite pipeline rollout & legacy bundle |
 
 The epic [#1049](https://github.com/koalyptus/TableFilter/issues/1049) holds
 only the cross-cutting work (`::part` naming, host-class to part mapping,
