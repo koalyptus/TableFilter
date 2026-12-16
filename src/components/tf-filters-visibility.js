@@ -3,11 +3,13 @@
  * shadow root. The element renders a semantic button carrying an icon,
  * visible text, or consumer markup projected through the default slot.
  *
- * Attributes: `expanded`, `text`, `expand-icon`, `collapse-icon`,
- * `expand-label`, `collapse-label`, `enable-icon`, `controls`,
- * `tooltip`, `disabled`. Methods: `setText()`, `setExpanded()`. The
- * button's `aria-expanded` mirrors the `expanded` attribute; the
- * `controls` attribute renders `aria-controls` on the host. Clicking the button
+ * Attributes: `expanded`, `accessible-label`, `text`, `expand-icon`,
+ * `collapse-icon`, `expand-label`, `collapse-label`, `enable-icon`,
+ * `controls`, `tooltip`, `disabled`. Methods: `setText()`,
+ * `setLabel()`, `setExpanded()`. The button's `aria-expanded` mirrors
+ * the `expanded` attribute; `accessible-label` renders `aria-label`
+ * on the button; the `controls` attribute renders `aria-controls` on
+ * the host. Clicking the button
  * toggles `expanded`; state changes emit composed `expanded-change`
  * with `detail: {expanded}`, preceded by `before-expanded-change` with
  * the same detail while the button still reports the previous state.
@@ -56,9 +58,9 @@ export class TfFiltersVisibilityElement extends HTMLElement {
      * @return {Array<String>}
      */
     static get observedAttributes() {
-        return ['expanded', 'text', 'expand-icon', 'collapse-icon',
-            'expand-label', 'collapse-label', 'enable-icon', 'controls',
-            'tooltip', 'disabled'];
+        return ['accessible-label', 'expanded', 'text', 'expand-icon',
+            'collapse-icon', 'expand-label', 'collapse-label',
+            'enable-icon', 'controls', 'tooltip', 'disabled'];
     }
 
     /**
@@ -89,6 +91,15 @@ export class TfFiltersVisibilityElement extends HTMLElement {
      */
     setText(text) {
         this.setAttribute('text', text == null ? '' : String(text));
+    }
+
+    /**
+     * Set the trigger's accessible name, rendered as `aria-label`.
+     * @param {*} label Accessible name
+     */
+    setLabel(label) {
+        this.setAttribute('accessible-label',
+            label == null ? '' : String(label));
     }
 
     /**
@@ -169,6 +180,12 @@ export class TfFiltersVisibilityElement extends HTMLElement {
      * Render attributes into the shadow parts.
      */
     _update() {
+        const label = this.getAttribute('accessible-label') || '';
+        if (label) {
+            this._button.setAttribute('aria-label', label);
+        } else {
+            this._button.removeAttribute('aria-label');
+        }
         this._text.textContent = this.getAttribute('text') || '';
         const controls = this.getAttribute('controls') || '';
         if (controls) {

@@ -478,9 +478,7 @@ export default class FiltersVisibility extends Feature {
             this.el.setExpanded(!this.el.hasAttribute('expanded'));
             return;
         }
-        let tf = this.tf;
-        let tbl = tf.gridLayout ? tf.feature('gridLayout').headTbl : tf.dom();
-        let fltRow = tbl.rows[this.filtersRowIndex];
+        let fltRow = this._filtersRow();
         let isDisplayed = fltRow.style.display === '';
 
         this.show(!isDisplayed);
@@ -497,8 +495,7 @@ export default class FiltersVisibility extends Feature {
             return;
         }
         let tf = this.tf;
-        let tbl = tf.gridLayout ? tf.feature('gridLayout').headTbl : tf.dom();
-        let fltRow = tbl.rows[this.filtersRowIndex];
+        let fltRow = this._filtersRow();
 
         if (visible) {
             this.onBeforeShow(this);

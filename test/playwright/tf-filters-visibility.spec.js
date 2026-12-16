@@ -236,6 +236,55 @@ test('renders attribute text as text content, markup shown literally',
         expect(result.cleared).toBe('');
     });
 
+test('accessible-label renders aria-label on the button and clears',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-filters-visibility');
+            el.setAttribute('accessible-label', 'Toggle the filters row');
+            document.body.appendChild(el);
+            const button = el.shadowRoot.querySelector('[part="button"]');
+            const set = button.getAttribute('aria-label');
+            el.setLabel(null);
+            const cleared = button.getAttribute('aria-label');
+            el.setLabel('Filters visibility');
+            const reset = button.getAttribute('aria-label');
+            el.remove();
+            return { set, cleared, reset };
+        }, COMPONENT);
+
+        expect(result).toEqual({
+            set: 'Toggle the filters row',
+            cleared: null,
+            reset: 'Filters visibility'
+        });
+    });
+
+test('clicking the button retargets to the host at document level',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-filters-visibility');
+            document.body.appendChild(el);
+            let seen = null;
+            document.addEventListener('click', (event) => {
+                seen = {
+                    targetIsHost: event.target === el,
+                    composed: event.composed
+                };
+            });
+            el.shadowRoot.querySelector('[part="button"]').click();
+            el.remove();
+            return seen;
+        }, COMPONENT);
+
+        expect(result).toEqual({ targetIsHost: true, composed: true });
+    });
+
 test('icon labels and sources come from the expand and collapse attributes',
     async ({ page }) => {
         await page.goto(FIXTURE);
