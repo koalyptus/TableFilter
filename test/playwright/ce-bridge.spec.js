@@ -8324,6 +8324,54 @@ test('cols visibility bridge keeps legacy markup without the element',
         expect(result.destroyed).toBe(true);
     });
 
+test('cols visibility legacy markup rebuilds checkboxes from hidden columns',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy-rebuild';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy-rebuild', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'colsVisibility' }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const checked = () => {
+                const cont = document.querySelector('div.colVisCont');
+                return Array.from(
+                    cont.querySelectorAll('ul.cols_checklist input'))
+                    .filter((input) => /^col_\d/.test(input.id))
+                    .map((input) => input.checked);
+            };
+
+            ext.hideCol(0);
+            const afterHide = checked();
+            ext.destroy();
+            ext.init();
+            const afterRebuild = {
+                checked: checked(),
+                hiddenCols: ext.getHiddenCols().slice()
+            };
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return { afterHide, afterRebuild };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.afterHide).toEqual([true, false, false]);
+        expect(result.afterRebuild).toEqual({
+            checked: [true, false, false],
+            hiddenCols: [0]
+        });
+    });
+
 test('cols visibility bridge wraps non-focusable btn_html',
     async ({ page }) => {
         await page.goto(FIXTURE);
