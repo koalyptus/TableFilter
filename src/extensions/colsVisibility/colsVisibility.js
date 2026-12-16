@@ -244,13 +244,6 @@ export default class ColsVisibility extends Feature {
         this.hiddenCols = [];
 
         /**
-         * Number of columns in the `<tf-cols-visibility>` list
-         * @type {Number}
-         * @private
-         */
-        this._colCount = 0;
-
-        /**
          * Bound mouseup wrapper
          * @private
          */
@@ -574,11 +567,11 @@ export default class ColsVisibility extends Feature {
         }
         const hide = this._hideForChecked(detail.checked);
         if (detail.tickAll) {
-            for (let i = 0; i < this._colCount; i++) {
+            this.tf.eachCol((i) => {
                 if (this.isColHidden(i) !== hide) {
                     this.setHidden(i, hide);
                 }
-            }
+            });
             return;
         }
         const colIndex = parseInt(detail.value, 10);
@@ -709,9 +702,8 @@ export default class ColsVisibility extends Feature {
         const headerIndex = this.headersTbl ?
             this.headersIndex : tf.getHeadersRowIndex();
         const headerRow = tbl.rows[headerIndex];
-        this._colCount = headerRow.cells.length;
         const entries = [];
-        for (let i = 0; i < this._colCount; i++) {
+        tf.eachCol((i) => {
             const cellText = this.headersText[i] ||
                 this._getHeaderText(headerRow.cells[i]);
             entries.push({
@@ -720,7 +712,7 @@ export default class ColsVisibility extends Feature {
                 checked: this.tickToHide ?
                     this.isColHidden(i) : !this.isColHidden(i)
             });
-        }
+        });
         host.setOptions(entries);
 
         this.ceEvt = {
@@ -831,17 +823,17 @@ export default class ColsVisibility extends Feature {
             li.check.checked = !this.tickToHide;
 
             addEvt(li.check, 'click', () => {
-                for (let h = 0; h < headerRow.cells.length; h++) {
+                tf.eachCol((h) => {
                     let itm = elm('col_' + h + '_' + tf.id);
                     if (itm && li.check.checked !== itm.checked) {
                         itm.click();
                         itm.checked = li.check.checked;
                     }
-                }
+                });
             });
         }
 
-        for (let i = 0; i < headerRow.cells.length; i++) {
+        tf.eachCol((i) => {
             let cell = headerRow.cells[i];
             let cellText = this.headersText[i] || this._getHeaderText(cell);
             let liElm = createCheckItem('col_' + i + '_' + tf.id, cellText,
@@ -859,7 +851,7 @@ export default class ColsVisibility extends Feature {
                 let lbl = elm.parentNode;
                 this.checkItem(lbl);
             });
-        }
+        });
 
         //separator
         let p = createElm('p', ['align', 'center']);
