@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{NAME} v{VERSION} - Web Components Active Column Demo</title>
+    <!-- @import partials/style.html -->
+</head>
+<body>
+<h1>{NAME} v{VERSION}</h1>
+<h2>Web components active column demo</h2>
+<p>
+    Filtered columns marked through
+    <code>&lt;tf-active-column&gt;</code> markers in the column headers:
+    filtering a column applies the active classes to its light-DOM
+    header and cells under <code>&lt;table-filter&gt;</code>, and the
+    shipped stylesheet paints them. This page carries no active-column
+    CSS of its own.
+</p>
+<p>
+    Click a column header to sort it; the marker stays on the filtered
+    column while sorting works through the
+    <code>&lt;tf-sort-header&gt;</code> trigger.
+</p>
+
+<table-filter
+    base-path="../dist/tablefilter/"
+    mark-active-columns='{"highlight_column":true}'
+    extensions='[{"name":"sort"}]'
+    col-widths='["150px","100px","100px","100px","100px","100px","100px","70px","60px"]'
+>
+    <!-- @import partials/countries-table.html -->
+</table-filter>
+
+<!--
+    The elements are not part of the legacy bundle yet (see the module
+    headers), so load the module sources: the Vite dev server that
+    serves the demos (npx vite, the server playwright.config.js starts)
+    compiles them. Shipping the elements in a bundle is #965.
+-->
+<script type="module" src="/src/components/tf-active-column.js"></script>
+<script type="module" src="/src/components/tf-sort-header.js"></script>
+<script type="module" src="/src/components/table-filter.js"></script>
+</body>
+</html>
