@@ -9644,6 +9644,7 @@ test('active column bridge uses tf-active-column', async ({ page }) => {
                     host0.getAttribute('cell-css-class'),
                 hostHighlight: host0 &&
                     host0.hasAttribute('highlight-column'),
+                hostColIndex: host0 && host0.getAttribute('col-index'),
                 hostActive: host0 && host0.hasAttribute('active'),
                 events: events.slice()
             };
@@ -9695,6 +9696,7 @@ test('active column bridge uses tf-active-column', async ({ page }) => {
         hostHeaderClass: 'myHeader',
         hostCellClass: 'myCell',
         hostHighlight: true,
+        hostColIndex: '0',
         hostActive: true,
         events: [['before', 0, true], ['after', 0, true]]
     });

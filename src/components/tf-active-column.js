@@ -10,6 +10,8 @@
  * `cell-css-class` tokens (default `activeCell`) to the cells of that
  * column in the body table. The `for` attribute names the body table by
  * id; without it, the closest `<table>` ancestor supplies the cells.
+ * The `col-index` attribute names the logical column index of the
+ * cells; without it, the header's cell index supplies the column.
  * Removing `active`, or disconnecting the element, removes the tokens
  * the element applied. One marker serves one column header.
  *
@@ -63,7 +65,7 @@ export class TfActiveColumnElement extends HTMLElement {
      */
     static get observedAttributes() {
         return ['active', 'header-css-class', 'cell-css-class',
-            'highlight-column', 'for'];
+            'highlight-column', 'for', 'col-index'];
     }
 
     /**
@@ -133,6 +135,19 @@ export class TfActiveColumnElement extends HTMLElement {
     }
 
     /**
+     * Set the logical column index of the highlighted cells. A null
+     * value removes the index; the header cell index then applies.
+     * @param {*} index Logical column index
+     */
+    setColIndex(index) {
+        if (index == null) {
+            this.removeAttribute('col-index');
+        } else {
+            this.setAttribute('col-index', String(index));
+        }
+    }
+
+    /**
      * Render the active state: drop the previously applied classes,
      * then apply the current tokens while `active` is present.
      */
@@ -194,8 +209,11 @@ export class TfActiveColumnElement extends HTMLElement {
         if (!table) {
             return [];
         }
+        const rawIndex = this.getAttribute('col-index');
+        const colIndex = rawIndex !== null && /^\d+$/.test(rawIndex) ?
+            Number(rawIndex) : header.cellIndex;
         return Array.from(table.querySelectorAll(
-            `tbody td:nth-child(${header.cellIndex + 1})`));
+            `tbody td:nth-child(${colIndex + 1})`));
     }
 
     /**

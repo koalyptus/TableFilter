@@ -351,6 +351,70 @@ test('for resolves the body table outside the header table',
         });
     });
 
+test('col-index selects the highlighted column over the cell index',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async ({ component, tableHtml }) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML = tableHtml;
+            document.body.appendChild(host);
+            const table = host.querySelector('table');
+            const header = table.querySelectorAll('th')[0];
+            const marker = document.createElement('tf-active-column');
+            marker.setColIndex(2);
+            marker.setAttribute('highlight-column', '');
+            marker.setAttribute('active', '');
+            header.appendChild(marker);
+
+            const cells = Array.from(table.querySelectorAll('tbody td'))
+                .map((td) => td.className);
+            const headerClass = header.className;
+            host.remove();
+            return { cells, headerClass };
+        }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result).toEqual({
+            cells: ['', '', 'activeCell', '', '', 'activeCell',
+                '', '', 'activeCell'],
+            headerClass: 'activeHeader'
+        });
+    });
+
+test('an invalid col-index falls back to the header cell index',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async ({ component, tableHtml }) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML = tableHtml;
+            document.body.appendChild(host);
+            const table = host.querySelector('table');
+            const header = table.querySelectorAll('th')[1];
+            const marker = document.createElement('tf-active-column');
+            marker.setColIndex('-1');
+            marker.setAttribute('highlight-column', '');
+            marker.setAttribute('active', '');
+            header.appendChild(marker);
+
+            const fallbackCells = Array.from(
+                table.querySelectorAll('tbody td'))
+                .map((td) => td.className);
+            marker.setColIndex(null);
+            const removedAttr = marker.hasAttribute('col-index');
+            host.remove();
+            return { fallbackCells, removedAttr };
+        }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result).toEqual({
+            fallbackCells: ['', 'activeCell', '', '', 'activeCell', '',
+                '', 'activeCell', ''],
+            removedAttr: false
+        });
+    });
+
 test('a marker outside a column header applies nothing',
     async ({ page }) => {
         await page.goto(FIXTURE);

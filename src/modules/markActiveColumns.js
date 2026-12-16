@@ -120,6 +120,7 @@ export class MarkActiveColumns extends Feature {
             typeof El.prototype.setActive !== 'function' ||
             typeof El.prototype.setHeaderCssClass !== 'function' ||
             typeof El.prototype.setCellCssClass !== 'function' ||
+            typeof El.prototype.setColIndex !== 'function' ||
             typeof El.prototype.setHighlightColumn !== 'function') {
             return false;
         }
@@ -152,6 +153,7 @@ export class MarkActiveColumns extends Feature {
             if (!host || !header.contains(host)) {
                 host = document.createElement(ACTIVE_COLUMN_TAG);
                 host.setAttribute('for', tf.dom().id);
+                host.setColIndex(idx);
                 header.appendChild(host);
                 this.ceHosts[idx] = host;
             }
