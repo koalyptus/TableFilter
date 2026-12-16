@@ -8372,6 +8372,87 @@ test('cols visibility legacy markup rebuilds checkboxes from hidden columns',
         });
     });
 
+test('cols visibility legacy tick_to_hide false seeds and toggles checkboxes',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy-show';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy-show', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    tick_to_hide: false,
+                    at_start: [1],
+                    enable_tick_all: true
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const contEl = () => document.querySelector('div.colVisCont');
+            const colInputs = () => Array.from(
+                contEl().querySelectorAll('ul.cols_checklist input'))
+                .filter((input) => /^col_\d/.test(input.id));
+            const state = () => {
+                const inputs = colInputs();
+                return {
+                    checked: inputs.map((input) => input.checked),
+                    selected: inputs.map((input) => input.closest('li')
+                        .classList.contains('cols_checklist_slc_item')),
+                    hiddenCols: ext.getHiddenCols().slice()
+                };
+            };
+            const intro = contEl().querySelector('p').textContent;
+            const initial = state();
+
+            contEl().querySelector('input[id^="col__"]').click();
+            const afterTickAll = state();
+
+            colInputs()[0].click();
+            const afterFirst = Object.assign(state(), {
+                cell0Display: table.rows[1].cells[0].style.display
+            });
+
+            ext.destroy();
+            ext.init();
+            const afterRebuild = state();
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return { intro, initial, afterTickAll, afterFirst, afterRebuild };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.intro).toBe('Show: ');
+        expect(result.initial).toEqual({
+            checked: [true, false, true],
+            selected: [true, false, true],
+            hiddenCols: [1]
+        });
+        expect(result.afterTickAll).toEqual({
+            checked: [false, false, false],
+            selected: [false, false, false],
+            hiddenCols: [1, 0, 2]
+        });
+        expect(result.afterFirst).toEqual({
+            checked: [true, false, false],
+            selected: [true, false, false],
+            hiddenCols: [1, 2],
+            cell0Display: ''
+        });
+        expect(result.afterRebuild).toEqual({
+            checked: [true, false, false],
+            selected: [true, false, false],
+            hiddenCols: [1, 2]
+        });
+    });
+
 test('cols visibility bridge wraps non-focusable btn_html',
     async ({ page }) => {
         await page.goto(FIXTURE);
