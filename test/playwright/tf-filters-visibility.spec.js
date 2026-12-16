@@ -690,7 +690,7 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
     test.setTimeout(60000);
     await page.goto(FIXTURE);
 
-    await page.evaluate(async (component) => {
+    const controls = await page.evaluate(async (component) => {
         await import(component);
         const scope = document.createElement('div');
         scope.id = 'tf-filters-visibility-scope';
@@ -715,19 +715,64 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
         expanded.setText('Filters');
         expanded.setAttribute('expanded', '');
         scope.appendChild(expanded);
+
+        return Array.from(scope.querySelectorAll('tf-filters-visibility'))
+            .map((host) => {
+                const button = host.shadowRoot
+                    .querySelector('[part="button"]');
+                const target = button.getAttribute('aria-controls');
+                return {
+                    controls: target,
+                    expanded: button.getAttribute('aria-expanded'),
+                    targetExists: Boolean(
+                        target && document.getElementById(target))
+                };
+            });
     }, COMPONENT);
+
+    expect(controls).toEqual([
+        { controls: 'demo-filters-row', expanded: 'false',
+            targetExists: true },
+        { controls: 'demo-filters-row', expanded: 'true',
+            targetExists: true }
+    ]);
+
+    // The accessibility tree exposes both toggle buttons with their
+    // expanded state.
+    const axClient = await page.context().newCDPSession(page);
+    await axClient.send('Accessibility.enable');
+    const axTree = await axClient.send('Accessibility.getFullAXTree');
+    const axExpanded = axTree.nodes
+        .filter((node) => node.role && node.role.value === 'button')
+        .map((node) => (node.properties || []).find(
+            (property) => property.name === 'expanded'))
+        .filter(Boolean)
+        .map((property) => property.value.value)
+        .sort();
+    expect(axExpanded).toEqual([false, true]);
 
     const violations = await scanAccessibility(
         page, testInfo, 'tf-filters-visibility',
         { include: '#tf-filters-visibility-scope' }
     );
 
-    // Axe does not resolve IDREFs across shadow boundaries; the
-    // buttons' `aria-controls` targets the light-DOM row in the scope.
+    // Axe does not resolve IDREFs across shadow boundaries. The
+    // buttons' `aria-controls` targets verified above exist in the
+    // light DOM, so `aria-valid-attr-value` reports for exactly
+    // those buttons are excluded; any other report fails the gate.
+    const resolvedIds = new Set(
+        controls.filter((entry) => entry.targetExists)
+            .map((entry) => entry.controls));
+    const isVerifiedControlsNode = (node) => {
+        const html = node.html || '';
+        const match = /aria-controls="([^"]+)"/.exec(html);
+        return html.includes('part="button"') && match !== null &&
+            resolvedIds.has(match[1]) &&
+            /aria-expanded="(true|false)"/.test(html);
+    };
     const unexpected = violations.filter((violation) =>
         violation.id !== 'aria-valid-attr-value' ||
-        violation.nodes.some((node) =>
-            !(node.html || '').includes('aria-controls="demo-filters-row"'))
+        violation.nodes.some((node) => !isVerifiedControlsNode(node))
     );
 
     expect(
