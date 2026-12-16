@@ -1,11 +1,23 @@
 import {Feature} from '../../feature';
 import {createElm, removeElm, elm} from '../../dom';
 import {EMPTY_FN, isNull} from '../../types';
-import {addEvt} from '../../event';
+import {addEvt, removeEvt} from '../../event';
+import {sanitizeHtml} from '../../sanitize';
 import {
     defaultsBool, defaultsStr, defaultsFn, defaultsNb,
 } from '../../settings';
 import {RIGHT} from '../../modules/toolbar';
+
+/**
+ * Default CSS class names of the legacy filters visibility markup. The
+ * element reproduces these looks in its shadow parts, so a configured
+ * button class other than the default keeps the legacy structure.
+ * @type {Object}
+ */
+const LEGACY_CSS_CLASSES = {
+    btn: 'btnExpClpFlt',
+    cont: 'expClpFlt'
+};
 
 /**
  * Filters Visibility extension
@@ -62,6 +74,19 @@ export default class FiltersVisibility extends Feature {
          * @private
          */
         this.btnEl = null;
+
+        /**
+         * `<tf-filters-visibility>` host element
+         * @type {DOMElement}
+         * @private
+         */
+        this.el = null;
+
+        /**
+         * Bound `<tf-filters-visibility>` event handlers
+         * @private
+         */
+        this.ceEvt = null;
 
         /**
          * Expand icon HTML
@@ -127,13 +152,15 @@ export default class FiltersVisibility extends Feature {
          * Css class for expand/collapse filters button
          * @type {String}
          */
-        this.btnCssClass = defaultsStr(f.btn_css_class, 'btnExpClpFlt');
+        this.btnCssClass = defaultsStr(f.btn_css_class,
+            LEGACY_CSS_CLASSES.btn);
 
         /**
          * Css class for main container
          * @type {String}
          */
-        this.contCssClass = defaultsStr(f.cont_css_class, 'expClpFlt');
+        this.contCssClass = defaultsStr(f.cont_css_class,
+            LEGACY_CSS_CLASSES.cont);
 
         /**
          * Filters row index
@@ -178,6 +205,12 @@ export default class FiltersVisibility extends Feature {
          */
         this.onAfterHide = defaultsFn(f.on_after_hide, EMPTY_FN);
 
+        /**
+         * Bound `show-filters` emitter handler
+         * @private
+         */
+        this._onShowFilters = (tf, visible) => this.show(visible);
+
         //Import extension's stylesheet
         tf.import(f.name + 'Style', tf.getStylePath() + this.stylesheet, null,
             'link');
@@ -196,14 +229,181 @@ export default class FiltersVisibility extends Feature {
         this.emitter.emit('initializing-extension', this,
             !isNull(this.targetId));
 
-        this.buildUI();
+        // TODO(#965): remove once the legacy webpack pipeline is retired.
+        if (this.canUseCE()) {
+            this.buildCE();
+        } else {
+            this.buildUI();
+        }
 
         /** @inherited */
         this.initialized = true;
 
-        this.emitter.on(['show-filters'], (tf, visible) => this.show(visible));
+        this.emitter.on(['show-filters'], this._onShowFilters);
         this.emitter.emit('filters-visibility-initialized', this.tf, this);
         this.emitter.emit('extension-initialized', this);
+    }
+
+    /**
+     * Whether the extension renders through `<tf-filters-visibility>`.
+     * A definition is accepted when it exposes the bridge methods and
+     * the shadow parts the bridge renders into. Custom button HTML and
+     * a button CSS class other than the legacy default keep the legacy
+     * structure. The container class is applied to the host, so the
+     * element carries the configured value.
+     * @returns {Boolean} True when the bridge renders through the element
+     * @private
+     */
+    canUseCE() {
+        const El = typeof customElements === 'undefined' ? null :
+            customElements.get('tf-filters-visibility');
+        if (!El ||
+            typeof El.prototype.setExpanded !== 'function' ||
+            typeof El.prototype.setText !== 'function') {
+            return false;
+        }
+        let probe;
+        try {
+            probe = document.createElement('tf-filters-visibility');
+        } catch (e) {
+            return false;
+        }
+        const shadow = probe.shadowRoot;
+        if (!shadow ||
+            !shadow.querySelector('[part="button"]') ||
+            !shadow.querySelector('[part="icon"]') ||
+            !shadow.querySelector('[part="text"]') ||
+            !shadow.querySelector('slot')) {
+            return false;
+        }
+        return !this.btnHtml &&
+            this.btnCssClass === LEGACY_CSS_CLASSES.btn;
+    }
+
+    /**
+     * Read a configured HTML string as text.
+     * @param {String} html Markup
+     * @returns {String} Text content
+     * @private
+     */
+    _htmlText(html) {
+        const temp = createElm('div');
+        temp.innerHTML = sanitizeHtml(html || '');
+        return temp.textContent;
+    }
+
+    /**
+     * The filters row element, from the grid layout header table when
+     * grid layout is active.
+     * @returns {DOMElement} Filters row
+     * @private
+     */
+    _filtersRow() {
+        let tf = this.tf;
+        let tbl = tf.gridLayout ? tf.feature('gridLayout').headTbl : tf.dom();
+        return tbl.rows[this.filtersRowIndex];
+    }
+
+    /**
+     * Drive the `before` bridge callbacks from `<tf-filters-visibility>`
+     * state changes, before the button state changes
+     * @param {CustomEvent} event Element `before-expanded-change` event
+     * @private
+     */
+    _onCEBeforeExpandedChange(event) {
+        if (!event.detail) {
+            return;
+        }
+        if (event.detail.expanded) {
+            this.onBeforeShow(this);
+        } else {
+            this.onBeforeHide(this);
+        }
+    }
+
+    /**
+     * Apply the filters row visibility and drive the `after` bridge
+     * callbacks from `<tf-filters-visibility>` state changes, after the
+     * button state changed
+     * @param {CustomEvent} event Element `expanded-change` event
+     * @private
+     */
+    _onCEExpandedChange(event) {
+        if (!event.detail) {
+            return;
+        }
+        let fltRow = this._filtersRow();
+        if (fltRow) {
+            fltRow.style.display = event.detail.expanded ? '' : 'none';
+        }
+        if (event.detail.expanded) {
+            this.onAfterShow(this);
+        } else {
+            this.onAfterHide(this);
+        }
+        this.emitter.emit('filters-toggled', this.tf, this,
+            event.detail.expanded);
+    }
+
+    /**
+     * Build the toggle UI using `<tf-filters-visibility>`
+     * @private
+     */
+    buildCE() {
+        let tf = this.tf;
+        const host = document.createElement('tf-filters-visibility');
+        host.className = this.contCssClass;
+        if (this.btnText) {
+            host.setText(this._htmlText(this.btnText));
+        } else if (!this.enableIcon) {
+            host.setText(this.defaultText);
+        }
+        if (this.enableIcon) {
+            host.setAttribute('enable-icon', '');
+            host.setAttribute('expand-icon',
+                tf.themesPath + this.icnExpand);
+            host.setAttribute('collapse-icon',
+                tf.themesPath + this.icnCollapse);
+        }
+        host.setAttribute('tooltip', this.btnText || this.defaultText);
+
+        let fltRow = this._filtersRow();
+        if (fltRow) {
+            if (!fltRow.id) {
+                fltRow.id = tf.id + '-filters-row';
+            }
+            host.setAttribute('controls', fltRow.id);
+        }
+        host.setAttribute('expanded', '');
+
+        this.ceEvt = {
+            beforeExpandedChange: (event) =>
+                this._onCEBeforeExpandedChange(event),
+            expandedChange: (event) => this._onCEExpandedChange(event)
+        };
+        addEvt(host, 'before-expanded-change',
+            this.ceEvt.beforeExpandedChange);
+        addEvt(host, 'expanded-change', this.ceEvt.expandedChange);
+
+        // Container element (rdiv or custom element)
+        let targetEl = !this.targetId ?
+            tf.feature('toolbar').container(this.toolbarPosition) :
+            elm(this.targetId);
+
+        if (!this.targetId) {
+            let firstChild = targetEl.firstChild;
+            firstChild.parentNode.insertBefore(host, firstChild);
+        } else {
+            targetEl.appendChild(host);
+        }
+
+        this.el = host;
+        this.contEl = host;
+        this.btnEl = host;
+
+        if (!this.visibleAtStart) {
+            this.toggle();
+        }
     }
 
     /**
@@ -249,9 +449,35 @@ export default class FiltersVisibility extends Feature {
     }
 
     /**
+     * Disable filtersVisibility and reflect the state on the
+     * `<tf-filters-visibility>` host
+     */
+    disable() {
+        super.disable();
+        if (this.el) {
+            this.el.setAttribute('disabled', '');
+        }
+    }
+
+    /**
+     * Enable filtersVisibility and reflect the state on the
+     * `<tf-filters-visibility>` host
+     */
+    enable() {
+        super.enable();
+        if (this.el) {
+            this.el.removeAttribute('disabled');
+        }
+    }
+
+    /**
      * Toggle filters visibility
      */
     toggle() {
+        if (this.el) {
+            this.el.setExpanded(!this.el.hasAttribute('expanded'));
+            return;
+        }
         let tf = this.tf;
         let tbl = tf.gridLayout ? tf.feature('gridLayout').headTbl : tf.dom();
         let fltRow = tbl.rows[this.filtersRowIndex];
@@ -266,6 +492,10 @@ export default class FiltersVisibility extends Feature {
      * @param {boolean} [visible=true] Visibility flag
      */
     show(visible = true) {
+        if (this.el) {
+            this.el.setExpanded(visible);
+            return;
+        }
         let tf = this.tf;
         let tbl = tf.gridLayout ? tf.feature('gridLayout').headTbl : tf.dom();
         let fltRow = tbl.rows[this.filtersRowIndex];
@@ -301,7 +531,23 @@ export default class FiltersVisibility extends Feature {
             return;
         }
 
-        this.emitter.off(['show-filters'], (tf, visible) => this.show(visible));
+        this.emitter.off(['show-filters'], this._onShowFilters);
+
+        if (this.el) {
+            if (this.ceEvt) {
+                removeEvt(this.el, 'before-expanded-change',
+                    this.ceEvt.beforeExpandedChange);
+                removeEvt(this.el, 'expanded-change',
+                    this.ceEvt.expandedChange);
+            }
+            removeElm(this.el);
+            this.el = null;
+            this.ceEvt = null;
+            this.contEl = null;
+            this.btnEl = null;
+            this.initialized = false;
+            return;
+        }
 
         this.btnEl.innerHTML = '';
         removeElm(this.btnEl);

@@ -9183,3 +9183,197 @@ test('cols visibility legacy manager tolerates a grouped header row',
             checked: [false, true, false, false, false]
         });
     });
+
+// Filters visibility bridge (#1159): with <tf-filters-visibility> loaded
+// the extension renders through the element; without it the legacy span
+// and anchor markup is kept. Interaction reaches the filters row in both
+// paths. Install a page-side filters-visibility waiter with a timeout so
+// a failed init cannot hang the test.
+const addFiltersVisWaiter = (page) => page.addScriptTag({
+    content: `
+        window.waitForFiltersVis = async (tf) => {
+            const ext = tf.extension('filtersVisibility');
+            if (ext && ext.initialized) {
+                return ext;
+            }
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(
+                    () => reject(new Error('filtersVis init timeout')), 3000);
+                tf.emitter.on(['filters-visibility-initialized'], () => {
+                    clearTimeout(timer);
+                    resolve();
+                });
+            });
+            return tf.extension('filtersVisibility');
+        };
+    `
+});
+
+test('filters visibility bridge uses tf-filters-visibility',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addFiltersVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-filters-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-filtersvis';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const events = [];
+            const record = (label) => () => events.push(label);
+            const tf = new TableFilter('ce-filtersvis', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'filtersVisibility',
+                    btn_text: 'Filters',
+                    on_before_show: record('before-show'),
+                    on_after_show: record('after-show'),
+                    on_before_hide: record('before-hide'),
+                    on_after_hide: record('after-hide')
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForFiltersVis(tf);
+            const host = document.querySelector('tf-filters-visibility');
+            const sr = host.shadowRoot;
+            const button = sr.querySelector('[part="button"]');
+            const icon = sr.querySelector('[part="icon"]');
+            const filtersRow = table.rows[tf.getFiltersRowIndex()];
+            const initial = {
+                isCE: Boolean(host),
+                hostClass: host && host.className,
+                text: sr.querySelector('[part="text"]').textContent,
+                tooltip: button.getAttribute('title'),
+                expanded: host.hasAttribute('expanded'),
+                ariaExpanded: button.getAttribute('aria-expanded'),
+                controls: host.getAttribute('aria-controls'),
+                controlsRowId: filtersRow.id,
+                iconAlt: icon.getAttribute('alt'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            button.click();
+            const collapsed = {
+                expanded: host.hasAttribute('expanded'),
+                ariaExpanded: button.getAttribute('aria-expanded'),
+                iconAlt: icon.getAttribute('alt'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.show(true);
+            const shown = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.toggle();
+            const toggled = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+
+            ext.destroy();
+            const hostsAfterDestroy =
+                document.querySelectorAll('tf-filters-visibility').length;
+            tf.destroy();
+            table.remove();
+            return { initial, collapsed, shown, toggled, hostsAfterDestroy };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.initial.isCE).toBe(true);
+        expect(result.initial.hostClass).toBe('expClpFlt');
+        expect(result.initial.text).toBe('Filters');
+        expect(result.initial.tooltip).toBe('Filters');
+        expect(result.initial.expanded).toBe(true);
+        expect(result.initial.ariaExpanded).toBe('true');
+        expect(result.initial.controls).toBe(result.initial.controlsRowId);
+        expect(result.initial.controlsRowId).toMatch(/-filters-row$/);
+        expect(result.initial.iconAlt).toBe('Collapse filters');
+        expect(result.initial.rowDisplay).toBe('');
+        expect(result.initial.events).toEqual([]);
+        expect(result.collapsed).toEqual({
+            expanded: false,
+            ariaExpanded: 'false',
+            iconAlt: 'Expand filters',
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide']
+        });
+        expect(result.shown).toEqual({
+            expanded: true,
+            rowDisplay: '',
+            events: ['before-show', 'after-show']
+        });
+        expect(result.toggled).toEqual({
+            expanded: false,
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide']
+        });
+        expect(result.hostsAfterDestroy).toBe(0);
+    });
+
+test('filters visibility bridge keeps legacy markup without the element',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addFiltersVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-filtersvis-legacy';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-filtersvis-legacy', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{ name: 'filtersVisibility' }]
+            });
+            tf.init();
+
+            const ext = await window.waitForFiltersVis(tf);
+            const host = document.querySelector('tf-filters-visibility');
+            const filtersRow = table.rows[tf.getFiltersRowIndex()];
+            const initial = {
+                isCE: Boolean(host),
+                contTag: ext.contEl && ext.contEl.nodeName,
+                btnTag: ext.btnEl && ext.btnEl.nodeName,
+                btnTitle: ext.btnEl && ext.btnEl.title,
+                iconAlt: ext.btnEl && ext.btnEl.firstChild &&
+                    ext.btnEl.firstChild.getAttribute('alt'),
+                rowDisplay: filtersRow.style.display
+            };
+
+            ext.toggle();
+            const toggled = { rowDisplay: filtersRow.style.display };
+
+            ext.destroy();
+            const afterDestroy = {
+                cont: ext.contEl, btn: ext.btnEl,
+                initialized: ext.initialized
+            };
+            tf.destroy();
+            table.remove();
+            return { initial, toggled, afterDestroy };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.initial.isCE).toBe(false);
+        expect(result.initial.contTag).toBe('SPAN');
+        expect(result.initial.btnTag).toBe('A');
+        expect(result.initial.btnTitle).toBe('Toggle filters');
+        expect(result.initial.iconAlt).toBe('Collapse filters');
+        expect(result.initial.rowDisplay).toBe('');
+        expect(result.toggled.rowDisplay).toBe('none');
+        expect(result.afterDestroy).toEqual({
+            cont: null, btn: null, initialized: false
+        });
+    });
+

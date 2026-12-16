@@ -16,3 +16,60 @@ span.expClpFlt
 
     img
         padding                 8px 11px 11px 11px
+
+/**
+ * <tf-filters-visibility> shadow parts (src/components/tf-filters-visibility.js)
+ *
+ * The `button` part reproduces `a.btnExpClpFlt` and the `icon` part
+ * reproduces its `img`. The host carries the `has-content` attribute
+ * while slotted content hides the icon and text parts.
+ */
+
+tf-filters-visibility
+    display                 inline-block
+    vertical-align          top
+
+    &[has-content]::part(icon)
+        display             none
+
+    &[has-content]::part(text)
+        display             none
+
+    &::part(button)
+        width                   $min-width
+        height                  $min-height
+        display                 inline-block
+        margin                  0
+        padding                 0
+        border                  0
+        background              transparent
+        color                   inherit
+        font-family             inherit
+        font-size               inherit
+        font-weight             inherit
+        vertical-align          top
+        cursor                  pointer
+
+        &:hover
+            background-color    $toolbar-hover-color
+
+        &:focus
+            outline             2px solid var(--tf-focus-ring, #66AFE9)
+            outline-offset      2px
+
+    &::part(icon)
+        padding                 8px 11px 11px 11px
+
+    &::part(text)
+        color                   inherit
+        font-family             inherit
+        font-size               inherit
+        font-weight             inherit
+        line-height             inherit
+
+    &::part(content-slot)
+        color                   inherit
+        font-family             inherit
+        font-size               inherit
+        font-weight             inherit
+        line-height             inherit
