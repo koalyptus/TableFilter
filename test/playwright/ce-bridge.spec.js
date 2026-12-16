@@ -7894,6 +7894,22 @@ const COLS_VIS_TABLE_HTML =
     '<tr><td>Perth</td><td>Australia</td><td>PER</td></tr>' +
     '</tbody>';
 
+// Grouped headers: the group rows carry colspans and therefore fewer cells
+// than the data rows.
+const COLS_VIS_GROUPED_HTML =
+    '<thead>' +
+    '<tr><th colspan="5">Group 0</th></tr>' +
+    '<tr><th colspan="3">Group 1</th><th colspan="2">Group 2</th></tr>' +
+    '<tr><th>From</th><th>Destination</th><th>Distance</th>' +
+    '<th>Air</th><th>Rail</th></tr>' +
+    '</thead>' +
+    '<tbody>' +
+    '<tr><td>Sydney</td><td>Adelaide</td><td>1412</td>' +
+    '<td>1.4</td><td>25.3</td></tr>' +
+    '<tr><td>Sydney</td><td>Brisbane</td><td>982</td>' +
+    '<td>1.5</td><td>16</td></tr>' +
+    '</tbody>';
+
 test('cols visibility bridge uses tf-cols-visibility', async ({ page }) => {
     await page.goto(FIXTURE);
     await addColsVisWaiter(page);
@@ -9039,5 +9055,131 @@ test('cols visibility bridge keeps legacy markup for a configured class',
             btnClass: 'myColVis',
             legacySpan: 1,
             contCount: 1
+        });
+    });
+
+test('cols visibility bridge tolerates a grouped header row',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const run = async (id, headersRowIndex, selectSecond) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+
+                const tf = new TableFilter(id, 3, {
+                    base_path: '/dist/tablefilter/',
+                    headers_row_index: headersRowIndex,
+                    filters_row_index: 3,
+                    extensions: [{ name: 'colsVisibility' }]
+                });
+                tf.init();
+
+                const ext = await window.waitForColsVis(tf);
+                const host = document.querySelector('tf-cols-visibility');
+                const state = {
+                    host: Boolean(host),
+                    texts: Array.from(host.shadowRoot.querySelectorAll(
+                        'li:not([data-tick-all]) [part="item-text"]'))
+                        .map((node) => node.textContent),
+                    hiddenCols: ext.getHiddenCols().slice()
+                };
+                if (selectSecond) {
+                    host.shadowRoot.querySelectorAll(
+                        'li:not([data-tick-all]) input')[1].click();
+                    state.hiddenCols = ext.getHiddenCols().slice();
+                    state.checked = host.getCheckedValues();
+                }
+
+                ext.destroy();
+                tf.destroy();
+                table.remove();
+                return state;
+            };
+
+            return {
+                grouped: await run('ce-grouped-short', 1, false),
+                leaf: await run('ce-grouped-leaf', 2, true)
+            };
+        }, COLS_VIS_GROUPED_HTML);
+
+        expect(result.grouped).toEqual({
+            host: true,
+            texts: ['Group 1', 'Group 2'],
+            hiddenCols: []
+        });
+        expect(result.leaf).toEqual({
+            host: true,
+            texts: ['From', 'Destination', 'Distance', 'Air', 'Rail'],
+            hiddenCols: [1],
+            checked: ['1']
+        });
+    });
+
+test('cols visibility legacy manager tolerates a grouped header row',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const run = async (id, headersRowIndex, selectSecond) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+
+                const tf = new TableFilter(id, 3, {
+                    base_path: '/dist/tablefilter/',
+                    headers_row_index: headersRowIndex,
+                    filters_row_index: 3,
+                    extensions: [{ name: 'colsVisibility' }]
+                });
+                tf.init();
+
+                const ext = await window.waitForColsVis(tf);
+                const cont = document.querySelector('div.colVisCont');
+                const state = {
+                    cont: Boolean(cont),
+                    texts: Array.from(
+                        cont.querySelectorAll('ul.cols_checklist li'))
+                        .map((li) => li.textContent.trim()),
+                    hiddenCols: ext.getHiddenCols().slice()
+                };
+                if (selectSecond) {
+                    const inputs = Array.from(
+                        cont.querySelectorAll('ul.cols_checklist input'))
+                        .filter((input) => /^col_\d/.test(input.id));
+                    inputs[1].click();
+                    state.hiddenCols = ext.getHiddenCols().slice();
+                    state.checked = inputs.map((input) => input.checked);
+                }
+
+                ext.destroy();
+                tf.destroy();
+                table.remove();
+                return state;
+            };
+
+            return {
+                grouped: await run('legacy-grouped-short', 1, false),
+                leaf: await run('legacy-grouped-leaf', 2, true)
+            };
+        }, COLS_VIS_GROUPED_HTML);
+
+        expect(result.grouped).toEqual({
+            cont: true,
+            texts: ['Group 1', 'Group 2'],
+            hiddenCols: []
+        });
+        expect(result.leaf).toEqual({
+            cont: true,
+            texts: ['From', 'Destination', 'Distance', 'Air', 'Rail'],
+            hiddenCols: [1],
+            checked: [false, true, false, false, false]
         });
     });

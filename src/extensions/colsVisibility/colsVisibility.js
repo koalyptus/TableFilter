@@ -723,8 +723,11 @@ export default class ColsVisibility extends Feature {
         const headerRow = tbl.rows[headerIndex];
         const entries = [];
         tf.eachCol((i) => {
-            const cellText = this.headersText[i] ||
-                this._getHeaderText(headerRow.cells[i]);
+            const cell = headerRow.cells[i];
+            if (!cell) {
+                return;
+            }
+            const cellText = this.headersText[i] || this._getHeaderText(cell);
             entries.push({
                 value: i,
                 text: cellText,
@@ -854,6 +857,9 @@ export default class ColsVisibility extends Feature {
 
         tf.eachCol((i) => {
             let cell = headerRow.cells[i];
+            if (!cell) {
+                return;
+            }
             let cellText = this.headersText[i] || this._getHeaderText(cell);
             let liElm = createCheckItem('col_' + i + '_' + tf.id, cellText,
                 cellText);
