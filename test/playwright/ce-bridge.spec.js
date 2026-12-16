@@ -8055,6 +8055,144 @@ test('cols visibility bridge uses tf-cols-visibility', async ({ page }) => {
     expect(result.destroyed).toBe(true);
 });
 
+test('cols visibility bridge runs before callbacks while the popover is ' +
+    'still visible', async ({ page }) => {
+    await page.goto(FIXTURE);
+    await addColsVisWaiter(page);
+
+    const result = await page.evaluate(async (tableHtml) => {
+        await import('/src/components/tf-cols-visibility.js');
+
+        const table = document.createElement('table');
+        table.id = 'ce-colsvis-callbacks';
+        table.innerHTML = tableHtml;
+        document.body.appendChild(table);
+
+        const seen = [];
+        const popup = () => document.querySelector('tf-cols-visibility')
+            .shadowRoot.querySelector('[part="popover"]');
+        const record = (label) => () => {
+            const popover = popup();
+            seen.push({
+                label,
+                hidden: popover ? popover.hidden : null
+            });
+        };
+        const tf = new TableFilter('ce-colsvis-callbacks', {
+            base_path: '/dist/tablefilter/',
+            extensions: [{
+                name: 'colsVisibility',
+                on_before_open: record('before-open'),
+                on_after_open: record('after-open'),
+                on_before_close: record('before-close'),
+                on_after_close: record('after-close')
+            }]
+        });
+        tf.init();
+
+        const ext = await window.waitForColsVis(tf);
+        const host = document.querySelector('tf-cols-visibility');
+        const sr = host.shadowRoot;
+
+        sr.querySelector('[part="trigger"]').click();
+        const opened = seen.splice(0);
+        sr.querySelector('[part="close"]').click();
+        const closed = seen.splice(0);
+
+        sr.querySelector('[part="trigger"]').click();
+        seen.length = 0;
+        sr.querySelector('[part="popover"]').dispatchEvent(
+            new KeyboardEvent('keydown',
+                { key: 'Escape', bubbles: true, composed: true }));
+        const escaped = seen.splice(0);
+
+        ext.destroy();
+        tf.destroy();
+        table.remove();
+        return { opened, closed, escaped };
+    }, COLS_VIS_TABLE_HTML);
+
+    expect(result.opened).toEqual([
+        { label: 'before-open', hidden: true },
+        { label: 'after-open', hidden: false }
+    ]);
+    expect(result.closed).toEqual([
+        { label: 'before-close', hidden: false },
+        { label: 'after-close', hidden: true }
+    ]);
+    expect(result.escaped).toEqual([
+        { label: 'before-close', hidden: false },
+        { label: 'after-close', hidden: true }
+    ]);
+});
+
+test('cols visibility bridge rebuilds checkboxes from hidden columns',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const mount = async (id, tickToHide) => {
+                const table = document.createElement('table');
+                table.id = id;
+                table.innerHTML = tableHtml;
+                document.body.appendChild(table);
+                const tf = new TableFilter(id, {
+                    base_path: '/dist/tablefilter/',
+                    extensions: [{
+                        name: 'colsVisibility',
+                        tick_to_hide: tickToHide
+                    }]
+                });
+                tf.init();
+                const ext = await window.waitForColsVis(tf);
+                return { table, tf, ext };
+            };
+            const state = (ext, table) => {
+                const host = document.querySelector('tf-cols-visibility');
+                return {
+                    checked: host.getCheckedValues(),
+                    hiddenCols: ext.getHiddenCols().slice(),
+                    cell0Display: table.rows[1].cells[0].style.display
+                };
+            };
+
+            const show = await mount('ce-colsvis-rebuild-show', true);
+            show.ext.hideCol(0);
+            show.ext.destroy();
+            show.ext.init();
+            const afterRebuild = state(show.ext, show.table);
+            show.ext.showCol(0);
+            const afterShow = state(show.ext, show.table);
+            show.ext.destroy();
+            show.tf.destroy();
+            show.table.remove();
+
+            const hide = await mount('ce-colsvis-rebuild-hide', false);
+            hide.ext.hideCol(1);
+            hide.ext.destroy();
+            hide.ext.init();
+            const afterInverted = state(hide.ext, hide.table);
+            hide.ext.destroy();
+            hide.tf.destroy();
+            hide.table.remove();
+
+            return { afterRebuild, afterShow, afterInverted };
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result.afterRebuild).toEqual({
+            checked: ['0'], hiddenCols: [0], cell0Display: 'none'
+        });
+        expect(result.afterShow).toEqual({
+            checked: [], hiddenCols: [], cell0Display: ''
+        });
+        expect(result.afterInverted).toEqual({
+            checked: ['0', '2'], hiddenCols: [1], cell0Display: ''
+        });
+    });
+
 test('cols visibility bridge honours tick_to_hide false',
     async ({ page }) => {
         await page.goto(FIXTURE);

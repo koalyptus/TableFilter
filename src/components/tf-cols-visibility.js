@@ -12,7 +12,9 @@
  * `setIntroText()`, `setCloseText()`, `setTickAllText()`, `setOpen()`,
  * `setOptions()`, `setCheckedValues()`, `setColumnChecked()`,
  * `getCheckedValues()`. State changes emit composed `open-change` with
- * `detail: {open}`. Toggling a checkbox emits composed
+ * `detail: {open}`, preceded by `before-open-change` with the same detail
+ * while the popover is still in its previous visibility state. Toggling a
+ * checkbox emits composed
  * `selection-change` with `detail: {values, value, checked, tickAll}`;
  * the native `change` event is not composed.
  *
@@ -140,6 +142,7 @@ export class TfColsVisibilityElement extends HTMLElement {
     disconnectedCallback() {
         this.ownerDocument.removeEventListener(
             'pointerdown', this._onOutsidePointerDown, true);
+        this._restoreSlottedTriggers();
     }
 
     /**
@@ -391,8 +394,8 @@ export class TfColsVisibilityElement extends HTMLElement {
             }));
             return;
         }
-        const index = this._options.findIndex(
-            (option) => option.value === box.value);
+        const index = this._optionEls.findIndex(
+            (el) => el && el.querySelector('input') === box);
         if (index === -1 || this._options[index].disabled) {
             return;
         }
@@ -413,7 +416,8 @@ export class TfColsVisibilityElement extends HTMLElement {
 
     /**
      * Apply the open attribute to the popover, report the state and move
-     * focus into or out of the popover.
+     * focus into or out of the popover. `before-open-change` fires before
+     * the popover visibility changes and `open-change` after it.
      * @param {Boolean} moveFocus Whether opening moves focus in
      */
     _applyOpen(moveFocus) {
@@ -422,9 +426,16 @@ export class TfColsVisibilityElement extends HTMLElement {
         }
         const open = this.hasAttribute('open');
         const hadFocus = !open && this._containsFocus();
+        const changed = open !== this._reportedOpen;
+        if (changed) {
+            this._dispatchOpenEvent('before-open-change', open);
+        }
         this._popup.hidden = !open;
         this._syncExpanded();
-        this._reportOpen(open);
+        if (changed) {
+            this._reportedOpen = open;
+            this._dispatchOpenEvent('open-change', open);
+        }
         if (open && moveFocus && this.hasAttribute('open')) {
             this._focusContent();
         } else if (hadFocus) {
@@ -497,22 +508,32 @@ export class TfColsVisibilityElement extends HTMLElement {
      */
     _assignedTriggerName(assigned) {
         for (const el of assigned) {
-            const label = (el.getAttribute('aria-label') || '').trim();
+            const control = this._resolveTriggerControl(el);
+            const label = (control.getAttribute('aria-label') || '').trim();
             if (label) {
                 return label;
             }
-            const text = (el.textContent || '').trim();
+            const text = (control.textContent || '').trim();
             if (text) {
                 return text;
             }
-            const image = el.matches('img[alt]') ? el :
-                el.querySelector('img[alt]');
+            const image = control.matches('img[alt]') ? control :
+                control.querySelector('img[alt]');
             const alt = image ? image.getAttribute('alt').trim() : '';
             if (alt) {
                 return alt;
             }
         }
         return '';
+    }
+
+    /**
+     * Resolve the control inside an assigned trigger element.
+     * @param {Element} el Assigned trigger element
+     * @returns {Element} Focusable control, or the element itself
+     */
+    _resolveTriggerControl(el) {
+        return el.matches(FOCUSABLE) ? el : el.querySelector(FOCUSABLE) || el;
     }
 
     /**
@@ -543,7 +564,8 @@ export class TfColsVisibilityElement extends HTMLElement {
      * @param {Array<Element>} assigned Assigned trigger elements
      */
     _syncSlottedTrigger(assigned) {
-        const current = new Set(assigned);
+        const current = new Set(assigned.map(
+            (el) => this._resolveTriggerControl(el)));
         this._triggerState.forEach((previous, el) => {
             if (current.has(el)) {
                 return;
@@ -553,14 +575,27 @@ export class TfColsVisibilityElement extends HTMLElement {
             this._triggerState.delete(el);
         });
         assigned.forEach((el) => {
-            if (!this._triggerState.has(el)) {
-                this._triggerState.set(el, {
-                    hasPopup: el.getAttribute('aria-haspopup'),
-                    expanded: el.getAttribute('aria-expanded')
+            const control = this._resolveTriggerControl(el);
+            if (!this._triggerState.has(control)) {
+                this._triggerState.set(control, {
+                    hasPopup: control.getAttribute('aria-haspopup'),
+                    expanded: control.getAttribute('aria-expanded')
                 });
             }
-            el.setAttribute('aria-haspopup', 'dialog');
+            control.setAttribute('aria-haspopup', 'dialog');
         });
+    }
+
+    /**
+     * Restore the saved popover state attributes on every trigger control
+     * and forget them.
+     */
+    _restoreSlottedTriggers() {
+        this._triggerState.forEach((previous, el) => {
+            this._restoreAttribute(el, 'aria-haspopup', previous.hasPopup);
+            this._restoreAttribute(el, 'aria-expanded', previous.expanded);
+        });
+        this._triggerState.clear();
     }
 
     /**
@@ -641,7 +676,9 @@ export class TfColsVisibilityElement extends HTMLElement {
      * @returns {Boolean} True when focus is inside the element
      */
     _containsFocus() {
-        const active = this.ownerDocument.activeElement;
+        const root = this.getRootNode();
+        const active = (root && root.activeElement) ||
+            this.ownerDocument.activeElement;
         if (active && this.contains(active)) {
             return true;
         }
@@ -693,15 +730,12 @@ export class TfColsVisibilityElement extends HTMLElement {
     }
 
     /**
-     * Dispatch `open-change` when the popover state changes.
+     * Dispatch an open state event.
+     * @param {String} name Event name
      * @param {Boolean} open Current popover state
      */
-    _reportOpen(open) {
-        if (open === this._reportedOpen) {
-            return;
-        }
-        this._reportedOpen = open;
-        this.dispatchEvent(new CustomEvent('open-change', {
+    _dispatchOpenEvent(name, open) {
+        this.dispatchEvent(new CustomEvent(name, {
             detail: { open },
             bubbles: true,
             composed: true

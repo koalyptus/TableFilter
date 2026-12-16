@@ -529,7 +529,25 @@ export default class ColsVisibility extends Feature {
     }
 
     /**
-     * Drive the bridge callbacks from `<tf-cols-visibility>` state changes
+     * Drive the `before` bridge callbacks from `<tf-cols-visibility>`
+     * state changes, before the popover visibility changes
+     * @param {CustomEvent} event Element `before-open-change` event
+     * @private
+     */
+    _onCEBeforeOpenChange(event) {
+        if (!event.detail) {
+            return;
+        }
+        if (event.detail.open) {
+            this.onBeforeOpen(this);
+        } else {
+            this.onBeforeClose(this);
+        }
+    }
+
+    /**
+     * Drive the `after` bridge callbacks from `<tf-cols-visibility>`
+     * state changes, after the popover visibility changed
      * @param {CustomEvent} event Element `open-change` event
      * @private
      */
@@ -538,10 +556,8 @@ export default class ColsVisibility extends Feature {
             return;
         }
         if (event.detail.open) {
-            this.onBeforeOpen(this);
             this.onAfterOpen(this);
         } else {
-            this.onBeforeClose(this);
             this.onAfterClose(this);
         }
     }
@@ -701,15 +717,19 @@ export default class ColsVisibility extends Feature {
             entries.push({
                 value: i,
                 text: cellText,
-                checked: !this.tickToHide
+                checked: this.tickToHide ?
+                    this.isColHidden(i) : !this.isColHidden(i)
             });
         }
         host.setOptions(entries);
 
         this.ceEvt = {
+            beforeOpenChange: (event) =>
+                this._onCEBeforeOpenChange(event),
             openChange: (event) => this._onCEOpenChange(event),
             selectionChange: (event) => this._onCESelectionChange(event)
         };
+        addEvt(host, 'before-open-change', this.ceEvt.beforeOpenChange);
         addEvt(host, 'open-change', this.ceEvt.openChange);
         addEvt(host, 'selection-change', this.ceEvt.selectionChange);
 
@@ -827,13 +847,12 @@ export default class ColsVisibility extends Feature {
             let liElm = createCheckItem('col_' + i + '_' + tf.id, cellText,
                 cellText);
             addClass(liElm, this.listItemCssClass);
-            if (!this.tickToHide) {
+            liElm.check.checked = this.tickToHide ?
+                this.isColHidden(i) : !this.isColHidden(i);
+            if (liElm.check.checked) {
                 addClass(liElm, this.listSlcItemCssClass);
             }
             ul.appendChild(liElm);
-            if (!this.tickToHide) {
-                liElm.check.checked = true;
-            }
 
             addEvt(liElm.check, 'click', (evt) => {
                 let elm = targetEvt(evt);
@@ -996,6 +1015,8 @@ export default class ColsVisibility extends Feature {
         removeEvt(root, 'mouseup', this.boundMouseup);
         if (this.el) {
             if (this.ceEvt) {
+                removeEvt(this.el, 'before-open-change',
+                    this.ceEvt.beforeOpenChange);
                 removeEvt(this.el, 'open-change', this.ceEvt.openChange);
                 removeEvt(this.el, 'selection-change',
                     this.ceEvt.selectionChange);

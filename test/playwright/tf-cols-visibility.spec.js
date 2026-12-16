@@ -788,6 +788,223 @@ test('the open attribute drives the popover and open-change',
         ]);
     });
 
+test('duplicate option values toggle their own checkbox', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-cols-visibility');
+        el.setOptions([
+            { value: 0, text: 'City' },
+            { value: 0, text: 'City (copy)' },
+            { value: 1, text: 'Country' }
+        ]);
+        document.body.appendChild(el);
+        const items = Array.from(el.shadowRoot.querySelectorAll(
+            'li:not([data-tick-all])'));
+        const boxes = items.map((item) => item.querySelector('input'));
+        boxes[1].click();
+        const duplicate = {
+            values: el.getCheckedValues(),
+            first: { checked: boxes[0].checked,
+                part: items[0].getAttribute('part') },
+            second: { checked: boxes[1].checked,
+                part: items[1].getAttribute('part') }
+        };
+        boxes[1].click();
+        const cleared = el.getCheckedValues();
+        el.remove();
+        return { duplicate, cleared };
+    }, COMPONENT);
+
+    expect(result.duplicate).toEqual({
+        values: ['0'],
+        first: { checked: false, part: 'item' },
+        second: { checked: true, part: 'item item-checked' }
+    });
+    expect(result.cleared).toEqual([]);
+});
+
+test('duplicate option values ignore a disabled sibling', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const el = document.createElement('tf-cols-visibility');
+        el.setOptions([
+            { value: 0, text: 'City', disabled: true },
+            { value: 0, text: 'City (copy)' }
+        ]);
+        document.body.appendChild(el);
+        const items = Array.from(el.shadowRoot.querySelectorAll(
+            'li:not([data-tick-all])'));
+        const boxes = items.map((item) => item.querySelector('input'));
+        boxes[1].click();
+        const state = {
+            values: el.getCheckedValues(),
+            disabledBox: boxes[0].disabled,
+            first: items[0].getAttribute('part'),
+            second: items[1].getAttribute('part')
+        };
+        el.remove();
+        return state;
+    }, COMPONENT);
+
+    expect(result).toEqual({
+        values: ['0'],
+        disabledBox: true,
+        first: 'item',
+        second: 'item item-checked'
+    });
+});
+
+test('applies popover state to a nested slotted trigger control',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-cols-visibility');
+            el.innerHTML = '<span slot="trigger">' +
+                '<button type="button" aria-label="Choose columns">' +
+                '<img alt=""></button></span>';
+            document.body.appendChild(el);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            const sr = el.shadowRoot;
+            const wrapper = el.querySelector('span');
+            const button = el.querySelector('button');
+            const popup = sr.querySelector('[part="popover"]');
+            const before = {
+                wrapperPopup: wrapper.getAttribute('aria-haspopup'),
+                wrapperExpanded: wrapper.getAttribute('aria-expanded'),
+                buttonPopup: button.getAttribute('aria-haspopup'),
+                buttonExpanded: button.getAttribute('aria-expanded'),
+                popupLabel: popup.getAttribute('aria-label'),
+                labelledby: popup.getAttribute('aria-labelledby')
+            };
+
+            button.click();
+            const opened = {
+                buttonExpanded: button.getAttribute('aria-expanded'),
+                wrapperExpanded: wrapper.getAttribute('aria-expanded')
+            };
+
+            el.remove();
+            const restored = {
+                buttonPopup: button.getAttribute('aria-haspopup'),
+                buttonExpanded: button.getAttribute('aria-expanded')
+            };
+            return { before, opened, restored };
+        }, COMPONENT);
+
+        expect(result.before).toEqual({
+            wrapperPopup: null,
+            wrapperExpanded: null,
+            buttonPopup: 'dialog',
+            buttonExpanded: 'false',
+            popupLabel: 'Choose columns',
+            labelledby: null
+        });
+        expect(result.opened).toEqual({
+            buttonExpanded: 'true', wrapperExpanded: null
+        });
+        expect(result.restored).toEqual({
+            buttonPopup: null, buttonExpanded: null
+        });
+    });
+
+test('opening inside a shadow root focuses the first checkbox',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const outer = document.createElement('div');
+            document.body.appendChild(outer);
+            const root = outer.attachShadow({ mode: 'open' });
+            const el = document.createElement('tf-cols-visibility');
+            el.innerHTML = '<button type="button" slot="trigger">' +
+                'Columns</button>';
+            el.setOptions([
+                { value: 0, text: 'City' },
+                { value: 1, text: 'Country' }
+            ]);
+            root.appendChild(el);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            const sr = el.shadowRoot;
+            const trigger = el.querySelector('button');
+            const first = sr.querySelector('li:not([data-tick-all]) input');
+            sr.querySelector('[part="trigger"]');
+
+            trigger.click();
+            const opened = {
+                focused: sr.activeElement === first,
+                hidden: sr.querySelector('[part="popover"]').hidden
+            };
+
+            sr.querySelector('[part="close"]').click();
+            const closed = {
+                focused: root.activeElement === trigger,
+                hidden: sr.querySelector('[part="popover"]').hidden
+            };
+
+            el.remove();
+            outer.remove();
+            return { opened, closed };
+        }, COMPONENT);
+
+        expect(result.opened).toEqual({ focused: true, hidden: false });
+        expect(result.closed).toEqual({ focused: true, hidden: true });
+    });
+
+test('before-open-change fires before the popover visibility changes',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-cols-visibility');
+            el.setOptions([{ value: 0, text: 'City' }]);
+            document.body.appendChild(el);
+            const popup = el.shadowRoot.querySelector('[part="popover"]');
+
+            const seen = [];
+            document.addEventListener('before-open-change', (event) => {
+                seen.push({
+                    name: 'before',
+                    open: event.detail.open,
+                    hidden: popup.hidden,
+                    bubbles: event.bubbles,
+                    composed: event.composed
+                });
+            });
+            document.addEventListener('open-change', (event) => {
+                seen.push({
+                    name: 'after',
+                    open: event.detail.open,
+                    hidden: popup.hidden
+                });
+            });
+
+            el.setOpen(true);
+            el.setOpen(false);
+            el.setOpen(false);
+            el.remove();
+            return seen;
+        }, COMPONENT);
+
+        expect(result).toEqual([
+            { name: 'before', open: true, hidden: true,
+                bubbles: true, composed: true },
+            { name: 'after', open: true, hidden: false },
+            { name: 'before', open: false, hidden: false,
+                bubbles: true, composed: true },
+            { name: 'after', open: false, hidden: true }
+        ]);
+    });
+
 test('disabled blocks the triggers and the checkboxes', async ({ page }) => {
     await page.goto(FIXTURE);
 
@@ -895,9 +1112,11 @@ test('selection-change ignores unknown and disabled checkboxes',
                 new Event('change', { bubbles: true }));
             boxes[1].checked = true;
             boxes[1].dispatchEvent(new Event('change', { bubbles: true }));
-            boxes[0].value = 'unknown';
-            boxes[0].checked = true;
-            boxes[0].dispatchEvent(new Event('change', { bubbles: true }));
+            const stray = document.createElement('input');
+            stray.type = 'checkbox';
+            stray.checked = true;
+            sr.querySelector('[part="list"]').appendChild(stray);
+            stray.dispatchEvent(new Event('change', { bubbles: true }));
             const values = el.getCheckedValues();
             el.remove();
             return { seen, values };

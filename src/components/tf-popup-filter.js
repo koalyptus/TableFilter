@@ -365,7 +365,9 @@ export class TfPopupFilterElement extends HTMLElement {
      * @returns {Boolean} True when a descendant owns focus
      */
     _containsFocus() {
-        const active = this.ownerDocument.activeElement;
+        const root = this.getRootNode();
+        const active = (root && root.activeElement) ||
+            this.ownerDocument.activeElement;
         if (active && this.contains(active)) {
             return true;
         }
