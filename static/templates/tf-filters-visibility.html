@@ -32,11 +32,13 @@
 <!-- @import partials/countries-by-continent.html -->
 
 <!-- @import partials/tablefilter-vite-script.html -->
-<!-- TODO(#965): the element is absent from both published bundles, so
-     the page imports it from source; `type="module"` is deferred, so
-     init waits for the registration. Both go away once the bundle
-     registers the element. -->
+<!-- TODO(#965): the elements are absent from both published bundles, so
+     the page imports them from source; `type="module"` is deferred, so
+     init waits for the registrations. Both go away once the bundles
+     register the elements. -->
+<script type="module" src="../src/components/tf-clear-button.js"></script>
 <script type="module" src="../src/components/tf-filters-visibility.js"></script>
+<script type="module" src="../src/components/tf-help.js"></script>
 <script data-config>
     var tfConfig = {
         base_path: '../dist/tablefilter/',
@@ -44,6 +46,7 @@
             'number', 'string', 'string',
             'formatted-number', 'formatted-number', 'string'
         ],
+        btn_reset: true,
         extensions: [{
             name: 'filtersVisibility'
         }]
@@ -52,7 +55,9 @@
     var tf;
 
     Promise.all([
-        customElements.whenDefined('tf-filters-visibility')
+        customElements.whenDefined('tf-clear-button'),
+        customElements.whenDefined('tf-filters-visibility'),
+        customElements.whenDefined('tf-help')
     ]).then(function () {
         tf = new TableFilter('demo', tfConfig);
         tf.init();
