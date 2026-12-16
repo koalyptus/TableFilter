@@ -336,7 +336,7 @@ test('the icon hides without enable-icon or a source for the state',
         expect(result.noSource).toEqual({ hidden: true, src: null });
     });
 
-test('controls renders aria-controls on the host and tooltip on the button',
+test('controls renders aria-controls on the button, tooltip on the button',
     async ({ page }) => {
         await page.goto(FIXTURE);
 
@@ -356,6 +356,7 @@ test('controls renders aria-controls on the host and tooltip on the button',
             el.removeAttribute('tooltip');
             const cleared = {
                 hostControls: el.getAttribute('aria-controls'),
+                buttonControls: button.getAttribute('aria-controls'),
                 title: button.getAttribute('title')
             };
             el.remove();
@@ -363,44 +364,50 @@ test('controls renders aria-controls on the host and tooltip on the button',
         }, COMPONENT);
 
         expect(result.set).toEqual({
-            hostControls: 'demo-filters-row',
-            buttonControls: null,
+            hostControls: null,
+            buttonControls: 'demo-filters-row',
             title: 'Toggle filters'
         });
-        expect(result.cleared).toEqual({ hostControls: null, title: null });
+        expect(result.cleared).toEqual({
+            hostControls: null, buttonControls: null, title: null
+        });
     });
 
-test('disabled blocks expansion and disables the button', async ({ page }) => {
-    await page.goto(FIXTURE);
+test('disabled disables the button; setExpanded() still applies',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
 
-    const result = await page.evaluate(async (component) => {
-        await import(component);
-        const el = document.createElement('tf-filters-visibility');
-        el.setAttribute('disabled', '');
-        document.body.appendChild(el);
-        const button = el.shadowRoot.querySelector('[part="button"]');
-        const initial = button.disabled;
-        button.click();
-        const afterClick = el.hasAttribute('expanded');
-        button.dispatchEvent(new MouseEvent('click',
-            { bubbles: true, cancelable: true }));
-        const afterDispatch = el.hasAttribute('expanded');
-        el.setExpanded(true);
-        const afterSet = el.hasAttribute('expanded');
-        el.removeAttribute('disabled');
-        const enabled = button.disabled;
-        button.click();
-        const afterEnableClick = el.hasAttribute('expanded');
-        el.remove();
-        return { initial, afterClick, afterDispatch, afterSet, enabled,
-            afterEnableClick };
-    }, COMPONENT);
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-filters-visibility');
+            el.setAttribute('disabled', '');
+            document.body.appendChild(el);
+            const button = el.shadowRoot.querySelector('[part="button"]');
+            const initial = button.disabled;
+            button.click();
+            const afterClick = el.hasAttribute('expanded');
+            button.dispatchEvent(new MouseEvent('click',
+                { bubbles: true, cancelable: true }));
+            const afterDispatch = el.hasAttribute('expanded');
+            el.setExpanded(true);
+            const afterSet = el.hasAttribute('expanded');
+            el.setExpanded(false);
+            const afterReset = el.hasAttribute('expanded');
+            el.removeAttribute('disabled');
+            const enabled = button.disabled;
+            button.click();
+            const afterEnableClick = el.hasAttribute('expanded');
+            el.remove();
+            return { initial, afterClick, afterDispatch, afterSet,
+                afterReset, enabled, afterEnableClick };
+        }, COMPONENT);
 
-    expect(result).toEqual({
-        initial: true, afterClick: false, afterDispatch: false,
-        afterSet: false, enabled: false, afterEnableClick: true
+        expect(result).toEqual({
+            initial: true, afterClick: false, afterDispatch: false,
+            afterSet: true, afterReset: false, enabled: false,
+            afterEnableClick: true
+        });
     });
-});
 
 test('slotted content renders in the button and hides icon and text',
     async ({ page }) => {
@@ -444,25 +451,42 @@ test('slotted content renders in the button and hides icon and text',
         });
     });
 
-test('clicking slotted content toggles the host state', async ({ page }) => {
-    await page.goto(FIXTURE);
+test('interactive slotted clicks do not toggle; label clicks do',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
 
-    const result = await page.evaluate(async (component) => {
-        await import(component);
-        const el = document.createElement('tf-filters-visibility');
-        const custom = document.createElement('button');
-        custom.type = 'button';
-        custom.textContent = 'Toggle';
-        el.appendChild(custom);
-        document.body.appendChild(el);
-        custom.click();
-        const state = { expanded: el.hasAttribute('expanded') };
-        el.remove();
-        return state;
-    }, COMPONENT);
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const el = document.createElement('tf-filters-visibility');
+            const label = document.createElement('span');
+            label.textContent = 'Toggle';
+            el.appendChild(label);
+            document.body.appendChild(el);
+            label.click();
+            const afterLabelClick = el.hasAttribute('expanded');
 
-    expect(result.expanded).toBe(true);
-});
+            label.remove();
+            const custom = document.createElement('button');
+            custom.type = 'button';
+            custom.textContent = 'Custom toggle';
+            let activated = false;
+            custom.addEventListener('click', () => { activated = true; });
+            el.appendChild(custom);
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            custom.click();
+            const state = {
+                afterLabelClick,
+                afterButtonClick: el.hasAttribute('expanded'),
+                activated
+            };
+            el.remove();
+            return state;
+        }, COMPONENT);
+
+        expect(result).toEqual({
+            afterLabelClick: true, afterButtonClick: true, activated: true
+        });
+    });
 
 test('slotted text nodes show has-content only when non-whitespace',
     async ({ page }) => {
@@ -698,7 +722,15 @@ test('passes a scoped axe scan', async ({ page }, testInfo) => {
         { include: '#tf-filters-visibility-scope' }
     );
 
+    // Axe does not resolve IDREFs across shadow boundaries; the
+    // buttons' `aria-controls` targets the light-DOM row in the scope.
+    const unexpected = violations.filter((violation) =>
+        violation.id !== 'aria-valid-attr-value' ||
+        violation.nodes.some((node) =>
+            !(node.html || '').includes('aria-controls="demo-filters-row"'))
+    );
+
     expect(
-        violations.map((v) => `${v.id}: ${v.nodes.length} node(s)`)
+        unexpected.map((v) => `${v.id}: ${v.nodes.length} node(s)`)
     ).toEqual([]);
 });

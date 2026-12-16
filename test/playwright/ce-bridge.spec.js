@@ -9235,6 +9235,9 @@ test('filters visibility bridge uses tf-filters-visibility',
                     on_after_hide: record('after-hide')
                 }]
             });
+            tf.emitter.on(['filters-toggled'],
+                (tfArg, extArg, visible) =>
+                    events.push('toggled:' + visible));
             tf.init();
 
             const ext = await window.waitForFiltersVis(tf);
@@ -9250,7 +9253,7 @@ test('filters visibility bridge uses tf-filters-visibility',
                 tooltip: button.getAttribute('title'),
                 expanded: host.hasAttribute('expanded'),
                 ariaExpanded: button.getAttribute('aria-expanded'),
-                controls: host.getAttribute('aria-controls'),
+                controls: button.getAttribute('aria-controls'),
                 controlsRowId: filtersRow.id,
                 iconAlt: icon.getAttribute('alt'),
                 rowDisplay: filtersRow.style.display,
@@ -9282,13 +9285,41 @@ test('filters visibility bridge uses tf-filters-visibility',
                 rowDisplay: filtersRow.style.display,
                 events: events.slice()
             };
+            events.length = 0;
+
+            ext.show(false);
+            const noopHidden = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.disable();
+            ext.show(true);
+            const disabledShown = {
+                expanded: host.hasAttribute('expanded'),
+                disabled: host.hasAttribute('disabled'),
+                buttonDisabled: button.disabled,
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            ext.toggle();
+            const disabledToggled = {
+                expanded: host.hasAttribute('expanded'),
+                rowDisplay: filtersRow.style.display,
+                events: events.slice()
+            };
 
             ext.destroy();
             const hostsAfterDestroy =
                 document.querySelectorAll('tf-filters-visibility').length;
             tf.destroy();
             table.remove();
-            return { initial, collapsed, shown, toggled, hostsAfterDestroy };
+            return { initial, collapsed, shown, toggled, noopHidden,
+                disabledShown, disabledToggled, hostsAfterDestroy };
         }, TWO_COLUMN_TABLE_HTML);
 
         expect(result.initial.isCE).toBe(true);
@@ -9307,17 +9338,34 @@ test('filters visibility bridge uses tf-filters-visibility',
             ariaExpanded: 'false',
             iconAlt: 'Expand filters',
             rowDisplay: 'none',
-            events: ['before-hide', 'after-hide']
+            events: ['before-hide', 'after-hide', 'toggled:false']
         });
         expect(result.shown).toEqual({
             expanded: true,
             rowDisplay: '',
-            events: ['before-show', 'after-show']
+            events: ['before-show', 'after-show', 'toggled:true']
         });
         expect(result.toggled).toEqual({
             expanded: false,
             rowDisplay: 'none',
-            events: ['before-hide', 'after-hide']
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.noopHidden).toEqual({
+            expanded: false,
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide', 'toggled:false']
+        });
+        expect(result.disabledShown).toEqual({
+            expanded: true,
+            disabled: true,
+            buttonDisabled: true,
+            rowDisplay: '',
+            events: ['before-show', 'after-show', 'toggled:true']
+        });
+        expect(result.disabledToggled).toEqual({
+            expanded: false,
+            rowDisplay: 'none',
+            events: ['before-hide', 'after-hide', 'toggled:false']
         });
         expect(result.hostsAfterDestroy).toBe(0);
     });

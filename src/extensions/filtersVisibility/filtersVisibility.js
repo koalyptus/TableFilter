@@ -314,7 +314,16 @@ export default class FiltersVisibility extends Feature {
         if (!event.detail) {
             return;
         }
-        if (event.detail.expanded) {
+        this._beforeShowHide(event.detail.expanded);
+    }
+
+    /**
+     * Fire the `on_before_show`/`on_before_hide` callback for a state.
+     * @param {Boolean} visible Whether the filters row is shown
+     * @private
+     */
+    _beforeShowHide(visible) {
+        if (visible) {
             this.onBeforeShow(this);
         } else {
             this.onBeforeHide(this);
@@ -332,17 +341,27 @@ export default class FiltersVisibility extends Feature {
         if (!event.detail) {
             return;
         }
+        this._afterShowHide(event.detail.expanded);
+    }
+
+    /**
+     * Apply the filters row display for a state, fire the
+     * `on_after_show`/`on_after_hide` callback, and emit
+     * `filters-toggled`.
+     * @param {Boolean} visible Whether the filters row is shown
+     * @private
+     */
+    _afterShowHide(visible) {
         let fltRow = this._filtersRow();
         if (fltRow) {
-            fltRow.style.display = event.detail.expanded ? '' : 'none';
+            fltRow.style.display = visible ? '' : 'none';
         }
-        if (event.detail.expanded) {
+        if (visible) {
             this.onAfterShow(this);
         } else {
             this.onAfterHide(this);
         }
-        this.emitter.emit('filters-toggled', this.tf, this,
-            event.detail.expanded);
+        this.emitter.emit('filters-toggled', this.tf, this, visible);
     }
 
     /**
@@ -491,18 +510,18 @@ export default class FiltersVisibility extends Feature {
      */
     show(visible = true) {
         if (this.el) {
-            this.el.setExpanded(visible);
+            const target = Boolean(visible);
+            if (target === this.el.hasAttribute('expanded')) {
+                this._beforeShowHide(target);
+                this._afterShowHide(target);
+                return;
+            }
+            this.el.setExpanded(target);
             return;
         }
-        let tf = this.tf;
         let fltRow = this._filtersRow();
 
-        if (visible) {
-            this.onBeforeShow(this);
-        }
-        if (!visible) {
-            this.onBeforeHide(this);
-        }
+        this._beforeShowHide(visible);
 
         fltRow.style.display = visible ? '' : 'none';
         if (this.enableIcon && !this.btnHtml) {
@@ -510,14 +529,7 @@ export default class FiltersVisibility extends Feature {
                 this.collapseBtnHtml : this.expandBtnHtml;
         }
 
-        if (visible) {
-            this.onAfterShow(this);
-        }
-        if (!visible) {
-            this.onAfterHide(this);
-        }
-
-        this.emitter.emit('filters-toggled', tf, this, visible);
+        this._afterShowHide(visible);
     }
 
     /**

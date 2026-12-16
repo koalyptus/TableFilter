@@ -9,10 +9,13 @@
  * `setLabel()`, `setExpanded()`. The button's `aria-expanded` mirrors
  * the `expanded` attribute; `accessible-label` renders `aria-label`
  * on the button; the `controls` attribute renders `aria-controls` on
- * the host. Clicking the button
- * toggles `expanded`; state changes emit composed `expanded-change`
- * with `detail: {expanded}`, preceded by `before-expanded-change` with
- * the same detail while the button still reports the previous state.
+ * the button. Clicking the button toggles `expanded`; a click on
+ * interactive slotted content activates that content without toggling.
+ * `setExpanded()` applies the state while the element is disabled;
+ * button activation does not. State changes emit composed
+ * `expanded-change` with `detail: {expanded}`, preceded by
+ * `before-expanded-change` with the same detail while the button
+ * still reports the previous state.
  * The icon renders the `collapse-icon` source and `collapse-label` alt
  * while expanded and the `expand-icon` source and `expand-label` alt
  * while collapsed; the icon hides without `enable-icon` or while the
@@ -23,6 +26,8 @@
  * Importing this module registers the element. It is not part of the
  * legacy webpack bundle; consumers load it as a module.
  */
+
+import {FOCUSABLE} from './focusable.js';
 
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `
@@ -49,7 +54,8 @@ export class TfFiltersVisibilityElement extends HTMLElement {
         this._reportedExpanded = false;
         this._hasContent = false;
 
-        this._button.addEventListener('click', () => this._toggle());
+        this._button.addEventListener('click', (event) =>
+            this._onButtonClick(event));
         this._slot.addEventListener('slotchange', () => this._syncLayout());
     }
 
@@ -103,18 +109,31 @@ export class TfFiltersVisibilityElement extends HTMLElement {
     }
 
     /**
-     * Set the expanded state. A disabled element does not expand.
+     * Set the expanded state.
      * @param {Boolean} expanded Whether the filters row is shown
      */
     setExpanded(expanded) {
-        if (expanded && this.hasAttribute('disabled')) {
-            return;
-        }
         if (expanded) {
             this.setAttribute('expanded', '');
         } else {
             this.removeAttribute('expanded');
         }
+    }
+
+    /**
+     * Toggle the expanded state on button activation. A click whose
+     * composed path carries interactive slotted content ahead of the
+     * slot activates that content without toggling.
+     * @param {MouseEvent} event Button click event
+     */
+    _onButtonClick(event) {
+        const path = event.composedPath();
+        const slotIndex = path.indexOf(this._slot);
+        const slottedPath = slotIndex < 0 ? [] : path.slice(0, slotIndex);
+        if (slottedPath.some((node) => node.matches(FOCUSABLE))) {
+            return;
+        }
+        this._toggle();
     }
 
     /**
@@ -189,9 +208,9 @@ export class TfFiltersVisibilityElement extends HTMLElement {
         this._text.textContent = this.getAttribute('text') || '';
         const controls = this.getAttribute('controls') || '';
         if (controls) {
-            this.setAttribute('aria-controls', controls);
+            this._button.setAttribute('aria-controls', controls);
         } else {
-            this.removeAttribute('aria-controls');
+            this._button.removeAttribute('aria-controls');
         }
         const tooltip = this.getAttribute('tooltip') || '';
         if (tooltip) {
