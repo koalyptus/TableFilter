@@ -17,6 +17,21 @@ import {
 } from '../../components/focusable.js';
 
 /**
+ * Default CSS class names of the legacy columns manager markup. The
+ * element reproduces these looks in its shadow parts, so a configured
+ * value other than the default keeps the legacy structure.
+ * @type {Object}
+ */
+const LEGACY_CSS_CLASSES = {
+    btn: 'colVis',
+    span: 'colVisSpan',
+    cont: 'colVisCont',
+    list: 'cols_checklist',
+    item: 'cols_checklist_item',
+    selectedItem: 'cols_checklist_slc_item'
+};
+
+/**
  * Columns Visibility extension
  */
 export default class ColsVisibility extends Feature {
@@ -139,7 +154,8 @@ export default class ColsVisibility extends Feature {
          * Css class for button
          * @type {String}
          */
-        this.btnCssClass = defaultsStr(f.btn_css_class, 'colVis');
+        this.btnCssClass = defaultsStr(f.btn_css_class,
+            LEGACY_CSS_CLASSES.btn);
 
         /**
          * Columns manager UI close link text, defaults to 'Close'
@@ -170,26 +186,29 @@ export default class ColsVisibility extends Feature {
          * Css for columns manager UI span
          * @type {String}
          */
-        this.spanCssClass = defaultsStr(f.span_css_class, 'colVisSpan');
+        this.spanCssClass = defaultsStr(f.span_css_class,
+            LEGACY_CSS_CLASSES.span);
 
         /**
          * Css for columns manager UI main container
          * @type {String}
          */
-        this.contCssClass = defaultsStr(f.cont_css_class, 'colVisCont');
+        this.contCssClass = defaultsStr(f.cont_css_class,
+            LEGACY_CSS_CLASSES.cont);
 
         /**
          * Css for columns manager UI checklist (ul)
          * @type {String}
          */
-        this.listCssClass = defaultsStr(cfg.list_css_class, 'cols_checklist');
+        this.listCssClass = defaultsStr(cfg.list_css_class,
+            LEGACY_CSS_CLASSES.list);
 
         /**
          * Css for columns manager UI checklist item (li)
          * @type {String}
          */
         this.listItemCssClass = defaultsStr(cfg.checklist_item_css_class,
-            'cols_checklist_item');
+            LEGACY_CSS_CLASSES.item);
 
         /**
          * Css for columns manager UI checklist item selected state (li)
@@ -197,7 +216,7 @@ export default class ColsVisibility extends Feature {
          */
         this.listSlcItemCssClass = defaultsStr(
             cfg.checklist_selected_item_css_class,
-            'cols_checklist_slc_item'
+            LEGACY_CSS_CLASSES.selectedItem
         );
 
         /**
@@ -450,9 +469,10 @@ export default class ColsVisibility extends Feature {
     /**
      * Whether the extension renders through `<tf-cols-visibility>`.
      * A definition is accepted when it exposes the bridge methods and
-     * the shadow parts the bridge renders into. Custom targets, hover
-     * mode, custom close HTML and custom CSS classes keep the legacy
-     * structure.
+     * the shadow parts the bridge renders into. Targets, hover mode,
+     * custom close HTML and a CSS class other than the legacy default
+     * keep the legacy structure. The span class is applied to the host,
+     * so the element carries the configured value.
      * @returns {Boolean} True when the bridge renders through the element
      * @private
      */
@@ -489,13 +509,12 @@ export default class ColsVisibility extends Feature {
         }
         return !this.btnTgtId && !this.contElTgtId && !this.enableHover &&
             !this.btnCloseHtml &&
-            this.btnCssClass === 'colVis' &&
-            this.btnCloseCssClass === 'colVis' &&
-            this.spanCssClass === 'colVisSpan' &&
-            this.contCssClass === 'colVisCont' &&
-            this.listCssClass === 'cols_checklist' &&
-            this.listItemCssClass === 'cols_checklist_item' &&
-            this.listSlcItemCssClass === 'cols_checklist_slc_item';
+            this.btnCssClass === LEGACY_CSS_CLASSES.btn &&
+            this.btnCloseCssClass === this.btnCssClass &&
+            this.contCssClass === LEGACY_CSS_CLASSES.cont &&
+            this.listCssClass === LEGACY_CSS_CLASSES.list &&
+            this.listItemCssClass === LEGACY_CSS_CLASSES.item &&
+            this.listSlcItemCssClass === LEGACY_CSS_CLASSES.selectedItem;
     }
 
     /**

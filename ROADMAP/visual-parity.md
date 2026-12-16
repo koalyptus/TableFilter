@@ -97,7 +97,11 @@ legacy `::before`/`::after` rules. The list parts reproduce
 element button while a slotted trigger carries the trigger look. The
 bridge applies the configured `span_css_class` (default `colVisSpan`)
 to the host (#1158); a custom class replaces the default name on the
-host. No shipped theme (`default`, `mytheme`, `skyblue`,
+host. The remaining legacy class options (`btn_css_class`,
+`btn_close_css_class`, `cont_css_class`, `list_css_class`,
+`checklist_item_css_class`, `checklist_selected_item_css_class`)
+select the legacy renderer, whose markup carries them. No shipped
+theme (`default`, `mytheme`, `skyblue`,
 `transparent`) carries `colVis` rules, so the extension stylesheet is
 the only shipped look in every theme. Per-theme screenshots are
 recorded under `ROADMAP/evidence/1215/`.

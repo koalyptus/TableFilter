@@ -8865,3 +8865,98 @@ test('cols visibility legacy destroy removes the root mouseup listener',
             hiddenCols: []
         });
     });
+
+test('cols visibility bridge applies a configured span class to the host',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-host-class';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-host-class', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    span_css_class: 'myColVis'
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const host = document.querySelector('tf-cols-visibility');
+            const markup = {
+                hasHost: Boolean(host),
+                className: host && host.className,
+                legacySpans:
+                    document.querySelectorAll('span.colVisSpan').length,
+                legacyConts: document.querySelectorAll('div.colVisCont').length
+            };
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return markup;
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result).toEqual({
+            hasHost: true,
+            className: 'myColVis',
+            legacySpans: 0,
+            legacyConts: 0
+        });
+    });
+
+test('cols visibility bridge keeps legacy markup for a configured class',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addColsVisWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-cols-visibility.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-colsvis-legacy-class';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-colsvis-legacy-class', {
+                base_path: '/dist/tablefilter/',
+                extensions: [{
+                    name: 'colsVisibility',
+                    btn_css_class: 'myColVis'
+                }]
+            });
+            tf.init();
+
+            const ext = await window.waitForColsVis(tf);
+            const span = document.querySelector('span.colVisSpan');
+            const btn = span && span.querySelector(':scope > a.myColVis');
+            const legacySpan =
+                document.querySelectorAll('span.colVisSpan').length;
+            const markup = {
+                hostCount: document.querySelectorAll(
+                    'tf-cols-visibility').length,
+                btnClass: btn && btn.className,
+                legacySpan,
+                contCount: document.querySelectorAll('div.colVisCont').length
+            };
+
+            ext.destroy();
+            tf.destroy();
+            table.remove();
+            return markup;
+        }, COLS_VIS_TABLE_HTML);
+
+        expect(result).toEqual({
+            hostCount: 0,
+            btnClass: 'myColVis',
+            legacySpan: 1,
+            contCount: 1
+        });
+    });
