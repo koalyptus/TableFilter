@@ -56,7 +56,6 @@ export class TfActiveColumnElement extends HTMLElement {
         this._appliedHeader = null;
         this._appliedHeaderTokens = [];
         this._appliedCells = [];
-        this._appliedCellTokens = [];
     }
 
     /**
@@ -164,21 +163,34 @@ export class TfActiveColumnElement extends HTMLElement {
 
         const headerTokens = classTokens(
             this.getAttribute('header-css-class') || DEFAULT_HEADER_CLASS);
-        headerTokens.forEach((token) => header.classList.add(token));
+        this._appliedHeaderTokens = this._addTokens(header, headerTokens);
         this._appliedHeader = header;
-        this._appliedHeaderTokens = headerTokens;
 
         if (!this.hasAttribute('highlight-column')) {
             return;
         }
         const cellTokens = classTokens(
             this.getAttribute('cell-css-class') || DEFAULT_CELL_CLASS);
-        const cells = this._columnCells(header);
-        cells.forEach((cell) => {
-            cellTokens.forEach((token) => cell.classList.add(token));
-        });
-        this._appliedCells = cells;
-        this._appliedCellTokens = cellTokens;
+        this._appliedCells = this._columnCells(header)
+            .map((cell) => ({
+                cell,
+                tokens: this._addTokens(cell, cellTokens)
+            }))
+            .filter((entry) => entry.tokens.length);
+    }
+
+    /**
+     * Add the tokens missing from an element and return the added ones.
+     * @param {Element} el Target element
+     * @param {Array<String>} tokens Class tokens to apply
+     * @return {Array<String>} Tokens added to the element
+     */
+    _addTokens(el, tokens) {
+        return tokens.filter((token) => !el.classList.contains(token))
+            .map((token) => {
+                el.classList.add(token);
+                return token;
+            });
     }
 
     /**
@@ -191,12 +203,10 @@ export class TfActiveColumnElement extends HTMLElement {
             this._appliedHeader = null;
             this._appliedHeaderTokens = [];
         }
-        this._appliedCells.forEach((cell) => {
-            this._appliedCellTokens.forEach((token) =>
-                cell.classList.remove(token));
+        this._appliedCells.forEach(({cell, tokens}) => {
+            tokens.forEach((token) => cell.classList.remove(token));
         });
         this._appliedCells = [];
-        this._appliedCellTokens = [];
     }
 
     /**

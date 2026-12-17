@@ -351,6 +351,85 @@ test('for resolves the body table outside the header table',
         });
     });
 
+test('deactivating keeps pre-existing tokens on header and cells',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async ({ component, tableHtml }) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML = tableHtml;
+            document.body.appendChild(host);
+            const table = host.querySelector('table');
+            const header = table.querySelectorAll('th')[0];
+            const marker = document.createElement('tf-active-column');
+            marker.setAttribute('highlight-column', '');
+            header.appendChild(marker);
+
+            // Pre-existing class before activation.
+            header.classList.add('preExistingHeader');
+            table.querySelector('tbody td').classList.add('preExistingCell');
+
+            marker.setActive(true);
+            const activeState = {
+                headerClass: header.className,
+                cellClass: table.querySelector('tbody td').className
+            };
+
+            marker.setActive(false);
+            const clearedState = {
+                headerClass: header.className,
+                cellClass: table.querySelector('tbody td').className
+            };
+            host.remove();
+            return { activeState, clearedState };
+        }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result.activeState).toEqual({
+            headerClass: 'preExistingHeader activeHeader',
+            cellClass: 'preExistingCell activeCell'
+        });
+        expect(result.clearedState).toEqual({
+            headerClass: 'preExistingHeader',
+            cellClass: 'preExistingCell'
+        });
+    });
+
+test('deactivating keeps a pre-existing active token', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async ({ component, tableHtml }) => {
+        await import(component);
+        const host = document.createElement('div');
+        host.innerHTML = tableHtml;
+        document.body.appendChild(host);
+        const table = host.querySelector('table');
+        const header = table.querySelectorAll('th')[0];
+        const cell = table.querySelector('tbody td');
+        const marker = document.createElement('tf-active-column');
+        marker.setAttribute('highlight-column', '');
+        header.appendChild(marker);
+
+        // The token is already present before the marker activates.
+        header.classList.add('activeHeader');
+        cell.classList.add('activeCell');
+
+        marker.setActive(true);
+        marker.setActive(false);
+        const clearedState = {
+            headerClass: header.className,
+            cellClass: cell.className
+        };
+        host.remove();
+        return clearedState;
+    }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+    expect(result).toEqual({
+        headerClass: 'activeHeader',
+        cellClass: 'activeCell'
+    });
+});
+
 test('col-index selects the highlighted column over the cell index',
     async ({ page }) => {
         await page.goto(FIXTURE);
