@@ -16,6 +16,7 @@ const { legacyOverlayProbe } = require('./legacyOverlayProbe');
 const DEMO_PAGE = 'demos/tf-theme-roller.html';
 
 const COMPONENTS = [
+    'tf-active-column',
     'tf-checklist',
     'tf-clear-button',
     'tf-dropdown',
@@ -46,13 +47,15 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
 
         // Singleton features render exactly one host each; the pop-up
         // filter element stays out of this demo (inline filters).
+        // Column features render one host per column.
         for (const tag of COMPONENTS) {
-            if (tag === 'tf-checklist' || tag === 'tf-dropdown' ||
-                tag === 'tf-sort-header') {
+            if (tag === 'tf-active-column' || tag === 'tf-checklist' ||
+                tag === 'tf-dropdown' || tag === 'tf-sort-header') {
                 continue;
             }
             await expect(page.locator(tag)).toHaveCount(1);
         }
+        await expect(page.locator('tf-active-column')).toHaveCount(0);
         await expect(page.locator('tf-checklist')).toHaveCount(1);
         await expect(page.locator('tf-dropdown')).toHaveCount(2);
         await expect(page.locator('tf-popup-filter')).toHaveCount(0);
@@ -243,6 +246,30 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
         expect(shownNoResults.slotTextAlign)
             .toBe(shownNoResults.hostTextAlign);
 
+        // Filtering the Title column marks it through <tf-active-column>.
+        const activeColumn = await page.evaluate(() => {
+            const markers = Array.from(
+                document.querySelectorAll('#books tf-active-column'));
+            const active = markers.filter(
+                (marker) => marker.hasAttribute('active'));
+            const header = active[0] && active[0].closest('th');
+            return {
+                markerCount: markers.length,
+                activeCount: active.length,
+                activeFor: active[0] && active[0].getAttribute('for'),
+                headerText: header && header.textContent.trim(),
+                headerClass: header && header.className,
+                activeCells: document.querySelectorAll(
+                    '#books tbody td.activeCell').length
+            };
+        });
+        expect(activeColumn.markerCount).toBe(6);
+        expect(activeColumn.activeCount).toBe(1);
+        expect(activeColumn.activeFor).toBe('books');
+        expect(activeColumn.headerText).toBe('Title');
+        expect(activeColumn.headerClass).toContain('activeHeader');
+        expect(activeColumn.activeCells).toBeGreaterThan(0);
+
         await page.evaluate(() => {
             document.querySelector('tf-clear-button').shadowRoot
                 .querySelector('[part="button"]').click();
@@ -255,6 +282,23 @@ test(`theme roller mounts the tf components: ${DEMO_PAGE}`,
                 rows.filter((row) => row.offsetParent !== null)
                     .length === 10;
         }, null, { timeout: 8000 });
+
+        const clearedActiveColumn = await page.evaluate(() => ({
+            markers: document.querySelectorAll('#books tf-active-column')
+                .length,
+            active: document.querySelectorAll(
+                '#books tf-active-column[active]').length,
+            headerClass: document.querySelector('#books th.activeHeader') ?
+                'activeHeader' : '',
+            activeCells: document.querySelectorAll(
+                '#books tbody td.activeCell').length
+        }));
+        expect(clearedActiveColumn).toEqual({
+            markers: 6,
+            active: 0,
+            headerClass: '',
+            activeCells: 0
+        });
 
         // Paging puts the status message in the toolbar slot and
         // shows the loader over the table: the status host stays
