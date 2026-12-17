@@ -1,7 +1,5 @@
-/**
- * Shared active-column defaults and body cell selector used by the
- * `<tf-active-column>` marker and its MarkActiveColumns bridge (#1162).
- */
+// Shared active-column defaults and body-cell selector for
+// `<tf-active-column>` and the MarkActiveColumns bridge (#1162).
 
 /**
  * Default class applied to an active column header.
