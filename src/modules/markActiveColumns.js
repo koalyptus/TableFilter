@@ -62,7 +62,8 @@ export class MarkActiveColumns extends Feature {
             EMPTY_FN);
 
         /**
-         * `<tf-active-column>` hosts, keyed by column index.
+         * `<tf-active-column>` markers, keyed by column index. Each
+         * entry lists every marker handled for the column.
          * @type {Array}
          * @private
          */
@@ -171,19 +172,9 @@ export class MarkActiveColumns extends Feature {
     }
 
     /**
-     * Find an existing `<tf-active-column>` marker in a header cell.
-     * @param {Element} header Header cell
-     * @returns {?Element} Existing marker in the header, or null
-     * @private
-     */
-    findCEHost(header) {
-        return this.findCEHosts(header)[0] || null;
-    }
-
-    /**
-     * Create or reuse the `<tf-active-column>` host of each column and
-     * sync every host from the current configuration. Headers resolve
-     * through `getHeaderElement()`.
+     * Create or reuse the `<tf-active-column>` markers of each column
+     * and sync every marker from the current configuration. Headers
+     * resolve through `getHeaderElement()`.
      * @private
      */
     ensureCEHosts() {
@@ -193,25 +184,30 @@ export class MarkActiveColumns extends Feature {
             if (!header) {
                 return;
             }
-            let host = this.ceHosts[idx];
-            if (!host || !header.contains(host)) {
-                if (host && host.parentNode) {
+            let previous = this.ceHosts[idx] || [];
+            let found = this.findCEHosts(header);
+            previous.forEach((host) => {
+                if (found.indexOf(host) < 0 && host.parentNode) {
                     removeElm(host);
                 }
-                host = this.findCEHost(header);
-                if (host) {
-                    host.setActive(false);
-                } else {
-                    host = document.createElement(ACTIVE_COLUMN_TAG);
-                    header.appendChild(host);
-                }
-                host.setAttribute('for', tf.dom().id);
-                host.setColIndex(idx);
-                this.ceHosts[idx] = host;
+            });
+            let hosts = found;
+            if (hosts.length === 0) {
+                let host = document.createElement(ACTIVE_COLUMN_TAG);
+                header.appendChild(host);
+                hosts = [host];
             }
-            host.setHeaderCssClass(this.headerCssClass);
-            host.setCellCssClass(this.cellCssClass);
-            host.setHighlightColumn(this.highlightColumn);
+            hosts.forEach((host) => {
+                if (previous.indexOf(host) < 0) {
+                    host.setActive(false);
+                    host.setAttribute('for', tf.dom().id);
+                    host.setColIndex(idx);
+                }
+                host.setHeaderCssClass(this.headerCssClass);
+                host.setCellCssClass(this.cellCssClass);
+                host.setHighlightColumn(this.highlightColumn);
+            });
+            this.ceHosts[idx] = hosts;
         });
         this._ceSyncedConfig = this._ceConfigKey();
     }
@@ -232,10 +228,12 @@ export class MarkActiveColumns extends Feature {
      * @private
      */
     clearCEActiveColumns() {
-        this.ceHosts.forEach((host) => {
-            if (host) {
-                host.setActive(false);
-            }
+        this.ceHosts.forEach((hosts) => {
+            hosts.forEach((host) => {
+                if (host) {
+                    host.setActive(false);
+                }
+            });
         });
         this.tf.eachCol((idx) => {
             const header = this.tf.getHeaderElement(idx);
@@ -280,19 +278,21 @@ export class MarkActiveColumns extends Feature {
      * @private
      */
     markCEActiveColumn(colIndex) {
-        let host = this.ceHosts[colIndex];
+        let hosts = this.ceHosts[colIndex] || [];
         const header = this.tf.getHeaderElement(colIndex);
         const synced = this._ceSyncedConfig === this._ceConfigKey();
-        if (!host || !host.isConnected || !header ||
-            !header.contains(host) || !synced) {
+        if (!hosts.length || !header || !synced ||
+            hosts.some((host) =>
+                !host.isConnected || !header.contains(host))) {
             this.ensureCEHosts();
-            host = this.ceHosts[colIndex];
+            hosts = this.ceHosts[colIndex] || [];
         }
-        if (!host || host.hasAttribute('active')) {
+        if (!hosts.length ||
+            hosts.every((host) => host.hasAttribute('active'))) {
             return;
         }
         this.onBeforeActiveColumn(this, colIndex);
-        host.setActive(true);
+        hosts.forEach((host) => host.setActive(true));
         this.onAfterActiveColumn(this, colIndex);
     }
 
@@ -347,10 +347,12 @@ export class MarkActiveColumns extends Feature {
         this.emitter.off(['cell-processed'], this._onCellProcessed);
 
         if (this.useCE) {
-            this.ceHosts.forEach((host) => {
-                if (host && host.parentNode) {
-                    removeElm(host);
-                }
+            this.ceHosts.forEach((hosts) => {
+                hosts.forEach((host) => {
+                    if (host && host.parentNode) {
+                        removeElm(host);
+                    }
+                });
             });
             this.ceHosts = [];
             this._ceSyncedConfig = null;

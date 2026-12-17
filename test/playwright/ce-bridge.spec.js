@@ -9594,10 +9594,10 @@ test('filters visibility bridge keeps legacy markup for custom button ' +
 });
 
 // Active column bridge (#1162): with <tf-active-column> loaded the
-// MarkActiveColumns feature marks columns through one marker per
-// header; without it the legacy classes are applied directly.
-// Callbacks, custom classes and highlight_column behave the same in
-// both paths, and destroy() removes the markers and unsubscribes.
+// MarkActiveColumns feature marks columns through their markers;
+// without it the legacy classes are applied directly. Callbacks,
+// custom classes and highlight_column behave the same in both paths,
+// and destroy() removes the markers and unsubscribes.
 test('active column bridge uses tf-active-column', async ({ page }) => {
     await page.goto(FIXTURE);
 
@@ -10157,6 +10157,75 @@ test('active column bridge reuses a declarative marker',
             hostActive: true,
             headerClass: 'activeHeader'
         });
+        expect(result.afterDestroy).toBe(0);
+    });
+
+test('active column bridge tracks every declarative marker in a header',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-active-column.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-active-multi';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const header = table.querySelector('th');
+            const first = document.createElement('tf-active-column');
+            const second = document.createElement('tf-active-column');
+            header.appendChild(first);
+            header.appendChild(second);
+
+            const tf = new TableFilter('ce-active-multi', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: { highlight_column: true }
+            });
+            tf.init();
+            tf.setFilterValue(0, 'Syd');
+            tf.filter();
+
+            const read = () => {
+                const markers = header.querySelectorAll('tf-active-column');
+                return Array.from(markers).map((marker) => ({
+                    active: marker.hasAttribute('active'),
+                    colIndex: marker.getAttribute('col-index'),
+                    forId: marker.getAttribute('for'),
+                    headerClass: marker.getAttribute('header-css-class'),
+                    cellClass: marker.getAttribute('cell-css-class'),
+                    highlight: marker.hasAttribute('highlight-column')
+                }));
+            };
+            const filtered = read();
+            const headerClass = header.className;
+            const markedCells = table.querySelectorAll('tbody td.activeCell')
+                .length;
+
+            tf.clearFilters();
+            const cleared = read();
+
+            tf.destroy();
+            const afterDestroy = document.querySelectorAll(
+                'tf-active-column').length;
+            table.remove();
+            return { filtered, cleared, headerClass, markedCells,
+                afterDestroy };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        const expectedMarker = {
+            active: true,
+            colIndex: '0',
+            forId: 'ce-active-multi',
+            headerClass: 'activeHeader',
+            cellClass: 'activeCell',
+            highlight: true
+        };
+        expect(result.filtered).toEqual([expectedMarker, expectedMarker]);
+        expect(result.cleared.map((marker) => marker.active))
+            .toEqual([false, false]);
+        expect(result.headerClass).toBe('activeHeader');
+        expect(result.markedCells).toBe(2);
         expect(result.afterDestroy).toBe(0);
     });
 
