@@ -118,6 +118,18 @@ recolours the `button` part hover to transparent, matching its
 `a.btnExpClpFlt` rule. The `content-slot` part has no legacy
 equivalent, and parity is not claimed for slotted content. Per-theme
 screenshots are recorded under `ROADMAP/evidence/1223/`.
+`<tf-active-column>` carries no shipped `::part()` rules: the marker
+renders no control, and the bridge applies the configured
+`header_css_class` (default `activeHeader`) and `cell_css_class`
+(default `activeCell`) tokens to the light-DOM header and cells
+(#1162). The `.activeHeader` and `.activeCell` rules in
+`static/style/active-header.styl` paint them in the shipped main
+stylesheet, and each shipped theme (`default`, `mytheme`, `skyblue`,
+`transparent`) recolours `.activeHeader` with its own rule. A custom
+class replaces the default name on the header and cells. The
+`content-slot` part has no legacy equivalent, and parity is not
+claimed for slotted content. Per-theme screenshots are recorded under
+`ROADMAP/evidence/1226/`.
 
 `<table-filter>` carries no shadow root and no `::part()` surface
 (#1187). The wrapped table stays in the light DOM with the engine
@@ -202,6 +214,7 @@ milestone tracks only post-v1.0.0 work (#943, #944, #945, #969), not parity.
 | `<tf-dropdown>` | `static/style/filters.styl` (`.flt`, `select.flt_multi`) | [#1204](https://github.com/koalyptus/TableFilter/issues/1204) | 2 — Accessibility pass & feature bridges |
 | `<tf-cols-visibility>` | `static/style/extensions/colsVisibility.styl` | [#1215](https://github.com/koalyptus/TableFilter/issues/1215) | Vite pipeline rollout & legacy bundle |
 | `<tf-filters-visibility>` | `static/style/extensions/filtersVisibility.styl` | [#1223](https://github.com/koalyptus/TableFilter/issues/1223) | Vite pipeline rollout & legacy bundle |
+| `<tf-active-column>` | `static/style/active-header.styl` | [#1226](https://github.com/koalyptus/TableFilter/issues/1226) | 2 — Accessibility pass & feature bridges |
 
 The epic [#1049](https://github.com/koalyptus/TableFilter/issues/1049) holds
 only the cross-cutting work (`::part` naming, host-class to part mapping,

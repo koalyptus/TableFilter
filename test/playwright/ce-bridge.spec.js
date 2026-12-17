@@ -9593,3 +9593,435 @@ test('filters visibility bridge keeps legacy markup for custom button ' +
     expect(result.customClassToggled).toEqual({ rowDisplay: 'none' });
 });
 
+// Active column bridge (#1162): with <tf-active-column> loaded the
+// MarkActiveColumns feature marks columns through one marker per
+// header; without it the legacy classes are applied directly.
+// Callbacks, custom classes and highlight_column behave the same in
+// both paths, and destroy() removes the markers and unsubscribes.
+test('active column bridge uses tf-active-column', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (tableHtml) => {
+        await import('/src/components/tf-active-column.js');
+
+        const table = document.createElement('table');
+        table.id = 'ce-active-col';
+        table.innerHTML = tableHtml;
+        document.body.appendChild(table);
+
+        const events = [];
+        const record = (label) => (feature, colIndex) =>
+            events.push([label, colIndex,
+                feature === tf.feature('markActiveColumns')]);
+        const tf = new TableFilter('ce-active-col', {
+            base_path: '/dist/tablefilter/',
+            mark_active_columns: {
+                header_css_class: 'myHeader',
+                cell_css_class: 'myCell',
+                highlight_column: true,
+                on_before_active_column: record('before'),
+                on_after_active_column: record('after')
+            }
+        });
+        tf.init();
+        const feature = tf.feature('markActiveColumns');
+
+        const read = () => {
+            const host0 = tf.getHeaderElement(0)
+                .querySelector('tf-active-column');
+            return {
+                useCE: feature.useCE,
+                markers: document.querySelectorAll('tf-active-column')
+                    .length,
+                header0: tf.getHeaderElement(0).className,
+                header1: tf.getHeaderElement(1).className,
+                markedCells: table.querySelectorAll('tbody td.myCell')
+                    .length,
+                hostFor: host0 && host0.getAttribute('for'),
+                hostHeaderClass: host0 &&
+                    host0.getAttribute('header-css-class'),
+                hostCellClass: host0 &&
+                    host0.getAttribute('cell-css-class'),
+                hostHighlight: host0 &&
+                    host0.hasAttribute('highlight-column'),
+                hostColIndex: host0 && host0.getAttribute('col-index'),
+                hostActive: host0 && host0.hasAttribute('active'),
+                events: events.slice()
+            };
+        };
+        const initial = read();
+
+        tf.setFilterValue(0, 'Syd');
+        tf.filter();
+        const filtered = read();
+        events.length = 0;
+
+        // A second mark of the same column fires no callbacks.
+        feature.markActiveColumn(0);
+        const remarkedEvents = events.slice();
+
+        tf.clearFilters();
+        const cleared = read();
+        events.length = 0;
+
+        // Mutated feature options are synced onto the hosts.
+        feature.highlightColumn = false;
+        feature.headerCssClass = 'altHeader';
+        tf.setFilterValue(1, 'Fra');
+        tf.filter();
+        const mutated = read();
+        events.length = 0;
+
+        feature.destroy();
+        const afterDestroy = { ...read(), events: events.slice() };
+        tf.emitter.emit('cell-processed', tf, 0);
+        const afterEmit = read();
+
+        tf.destroy();
+        table.remove();
+        return { initial, filtered, remarkedEvents, cleared, mutated,
+            afterDestroy, afterEmit };
+    }, TWO_COLUMN_TABLE_HTML);
+
+    expect(result.initial.useCE).toBe(true);
+    expect(result.initial.markers).toBe(0);
+    expect(result.initial.header0).toBe('');
+    expect(result.filtered).toEqual({
+        useCE: true,
+        markers: 2,
+        header0: 'myHeader',
+        header1: '',
+        markedCells: 2,
+        hostFor: 'ce-active-col',
+        hostHeaderClass: 'myHeader',
+        hostCellClass: 'myCell',
+        hostHighlight: true,
+        hostColIndex: '0',
+        hostActive: true,
+        events: [['before', 0, true], ['after', 0, true]]
+    });
+    expect(result.remarkedEvents).toEqual([]);
+    expect(result.cleared.header0).toBe('');
+    expect(result.cleared.markedCells).toBe(0);
+    expect(result.cleared.hostActive).toBe(false);
+    expect(result.cleared.markers).toBe(2);
+    expect(result.mutated.header0).toBe('');
+    expect(result.mutated.header1).toBe('altHeader');
+    expect(result.mutated.markedCells).toBe(0);
+    expect(result.mutated.hostHeaderClass).toBe('altHeader');
+    expect(result.mutated.hostHighlight).toBe(false);
+    expect(result.mutated.events).toEqual(
+        [['before', 1, true], ['after', 1, true]]);
+    expect(result.afterDestroy.markers).toBe(0);
+    expect(result.afterDestroy.header1).toBe('');
+    expect(result.afterEmit.markers).toBe(0);
+    expect(result.afterEmit.header0).toBe('');
+});
+
+test('active column bridge does not reapply already active columns',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-active-column.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-active-repeat';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const events = [];
+            const tf = new TableFilter('ce-active-repeat', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: {
+                    highlight_column: true,
+                    on_before_active_column: (feature, colIndex) =>
+                        events.push(colIndex)
+                }
+            });
+            tf.init();
+            const feature = tf.feature('markActiveColumns');
+
+            tf.setFilterValue(0, 'Syd');
+            tf.filter();
+            events.length = 0;
+
+            const originalQuery = table.querySelectorAll.bind(table);
+            let cellQueries = 0;
+            table.querySelectorAll = (selector) => {
+                if (String(selector).indexOf('tbody td:nth-child') === 0) {
+                    cellQueries++;
+                }
+                return originalQuery(selector);
+            };
+            for (let i = 0; i < 100; i++) {
+                tf.emitter.emit('cell-processed', tf, 0);
+                feature.markActiveColumn(0);
+            }
+            table.querySelectorAll = originalQuery;
+            const state = {
+                cellQueries,
+                events: events.slice(),
+                headerClass: tf.getHeaderElement(0).className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length
+            };
+
+            const activeHost = tf.getHeaderElement(0)
+                .querySelector('tf-active-column');
+            activeHost.remove();
+            tf.emitter.emit('cell-processed', tf, 0);
+            const recreated = {
+                markers: table.querySelectorAll('tf-active-column').length,
+                headerClass: tf.getHeaderElement(0).className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length,
+                hostActive: tf.getHeaderElement(0)
+                    .querySelector('tf-active-column')
+                    .hasAttribute('active')
+            };
+
+            tf.destroy();
+            table.remove();
+            return { state, recreated };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.state).toEqual({
+            cellQueries: 0,
+            events: [],
+            headerClass: 'activeHeader',
+            markedCells: 2
+        });
+        expect(result.recreated).toEqual({
+            markers: 2,
+            headerClass: 'activeHeader',
+            markedCells: 2,
+            hostActive: true
+        });
+    });
+
+test('active column bridge keeps legacy classes without the element',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            const table = document.createElement('table');
+            table.id = 'ce-active-col-legacy';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const events = [];
+            const record = (label) => (feature, colIndex) =>
+                events.push([label, colIndex]);
+            const tf = new TableFilter('ce-active-col-legacy', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: {
+                    header_css_class: 'myHeader',
+                    cell_css_class: 'myCell',
+                    highlight_column: true,
+                    on_before_active_column: record('before'),
+                    on_after_active_column: record('after')
+                }
+            });
+            tf.init();
+            const feature = tf.feature('markActiveColumns');
+
+            tf.setFilterValue(0, 'Syd');
+            tf.filter();
+            const filtered = {
+                useCE: feature.useCE,
+                markers: document.querySelectorAll('tf-active-column')
+                    .length,
+                header0: tf.getHeaderElement(0).className,
+                header1: tf.getHeaderElement(1).className,
+                markedCells: table.querySelectorAll('tbody td.myCell')
+                    .length,
+                events: events.slice()
+            };
+            events.length = 0;
+
+            tf.clearFilters();
+            const cleared = {
+                header0: tf.getHeaderElement(0).className,
+                markedCells: table.querySelectorAll('tbody td.myCell')
+                    .length
+            };
+
+            feature.destroy();
+            tf.emitter.emit('cell-processed', tf, 0);
+            const afterEmit = {
+                header0: tf.getHeaderElement(0).className,
+                events: events.slice()
+            };
+
+            tf.destroy();
+            table.remove();
+            return { filtered, cleared, afterEmit };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.filtered).toEqual({
+            useCE: false,
+            markers: 0,
+            header0: 'myHeader',
+            header1: '',
+            markedCells: 2,
+            events: [['before', 0], ['after', 0]]
+        });
+        expect(result.cleared).toEqual({
+            header0: '', markedCells: 0
+        });
+        expect(result.afterEmit).toEqual({
+            header0: '', events: []
+        });
+    });
+
+test('active column bridge works with the sort bridge',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+        await addSortWaiter(page);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-active-column.js');
+            await import('/src/components/tf-sort-header.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-active-sort';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-active-sort', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: { highlight_column: true },
+                extensions: [{
+                    name: 'sort',
+                    types: ['string', 'string', 'number']
+                }]
+            });
+            tf.init();
+            await window.waitForSort(tf);
+
+            tf.setFilterValue(0, 'Sydney');
+            tf.filter();
+            const filteredHeader = tf.getHeaderElement(0);
+            const filtered = {
+                markers: document.querySelectorAll('tf-active-column')
+                    .length,
+                sortHeaders: document.querySelectorAll('tf-sort-header')
+                    .length,
+                headerClass: filteredHeader.className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length
+            };
+
+            const sortHost = tf.getHeaderElement(2)
+                .querySelector('tf-sort-header');
+            const trigger = sortHost.shadowRoot
+                .querySelector('[part="trigger"]');
+            trigger.click();
+            await new Promise((resolve) => setTimeout(resolve, 30));
+            const sorted = {
+                header0Class: tf.getHeaderElement(0).className,
+                ariaSort2: tf.getHeaderElement(2).getAttribute('aria-sort'),
+                firstDistance: tf.getColValues(2)[0],
+                markers: document.querySelectorAll('tf-active-column')
+                    .length,
+                hostInHeader0: Boolean(tf.getHeaderElement(0)
+                    .querySelector('tf-active-column'))
+            };
+
+            tf.destroy();
+            const afterDestroy = {
+                markers: document.querySelectorAll('tf-active-column')
+                    .length,
+                sortHeaders: document.querySelectorAll('tf-sort-header')
+                    .length
+            };
+            table.remove();
+            return { filtered, sorted, afterDestroy };
+        }, SORT_TABLE_HTML);
+
+        expect(result.filtered).toEqual({
+            markers: 3,
+            sortHeaders: 3,
+            headerClass: 'activeHeader',
+            markedCells: 4
+        });
+        expect(result.sorted).toEqual({
+            header0Class: 'activeHeader',
+            ariaSort2: 'ascending',
+            firstDistance: '286',
+            markers: 3,
+            hostInHeader0: true
+        });
+        expect(result.afterDestroy).toEqual({
+            markers: 0, sortHeaders: 0
+        });
+    });
+
+test('active column bridge works with grid layout and paging',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-active-column.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-active-grid';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-active-grid', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: { highlight_column: true },
+                grid_layout: true,
+                paging: { length: 1 }
+            });
+            tf.init();
+
+            tf.setFilterValue(0, 'Syd');
+            tf.filter();
+            const headTbl = tf.feature('gridLayout').headTbl;
+            const header = tf.getHeaderElement(0);
+            const host = header.querySelector('tf-active-column');
+            const filtered = {
+                headerInHeadTable: headTbl.contains(header),
+                headerClass: header.className,
+                hostFor: host && host.getAttribute('for'),
+                hostActive: host && host.hasAttribute('active'),
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length,
+                markers: document.querySelectorAll('tf-active-column')
+                    .length
+            };
+
+            tf.feature('paging').setPage(2);
+            const paged = {
+                headerClass: tf.getHeaderElement(0).className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length
+            };
+
+            tf.destroy();
+            const afterDestroy = {
+                markers: document.querySelectorAll('tf-active-column')
+                    .length
+            };
+            table.remove();
+            return { filtered, paged, afterDestroy };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.filtered).toEqual({
+            headerInHeadTable: true,
+            headerClass: 'activeHeader',
+            hostFor: 'ce-active-grid',
+            hostActive: true,
+            markedCells: 2,
+            markers: 2
+        });
+        expect(result.paged).toEqual({
+            headerClass: 'activeHeader',
+            markedCells: 2
+        });
+        expect(result.afterDestroy.markers).toBe(0);
+    });
+
