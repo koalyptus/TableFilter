@@ -617,6 +617,81 @@ test('two markers keep independent state', async ({ page }) => {
     expect(result.secondOnly).toEqual(['', 'activeHeader']);
 });
 
+test('repeating the same state does not reapply the column classes',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async ({ component, tableHtml }) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML = tableHtml;
+            document.body.appendChild(host);
+            const table = host.querySelector('table');
+            const header = table.querySelectorAll('th')[0];
+            const marker = document.createElement('tf-active-column');
+            header.appendChild(marker);
+
+            marker.setHeaderCssClass('myHeader');
+            marker.setCellCssClass('myCell');
+            marker.setHighlightColumn(true);
+            marker.setColIndex(1);
+            marker.setActive(true);
+
+            const originalQuery = table.querySelectorAll.bind(table);
+            let cellQueries = 0;
+            table.querySelectorAll = (selector) => {
+                if (String(selector).indexOf('tbody td:nth-child') === 0) {
+                    cellQueries++;
+                }
+                return originalQuery(selector);
+            };
+
+            marker.setActive(true);
+            marker.setHeaderCssClass('myHeader');
+            marker.setCellCssClass('myCell');
+            marker.setHighlightColumn(true);
+            marker.setColIndex(1);
+            marker.setAttribute('active', '');
+            marker.setAttribute('header-css-class', 'myHeader');
+            const repeated = {
+                headerClass: header.className,
+                cellClass: table.querySelector('tbody td:nth-child(2)')
+                    .className,
+                cellQueries
+            };
+
+            marker.setActive(false);
+            marker.setActive(false);
+            marker.setHighlightColumn(false);
+            marker.setHighlightColumn(false);
+            marker.setColIndex(null);
+            marker.setColIndex(null);
+            const afterOff = {
+                headerClass: header.className,
+                cellClass: table.querySelector('tbody td:nth-child(2)')
+                    .className,
+                active: marker.hasAttribute('active'),
+                highlight: marker.hasAttribute('highlight-column'),
+                colIndex: marker.getAttribute('col-index')
+            };
+            host.remove();
+            return { repeated, afterOff };
+        }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result.repeated).toEqual({
+            headerClass: 'myHeader',
+            cellClass: 'myCell',
+            cellQueries: 0
+        });
+        expect(result.afterOff).toEqual({
+            headerClass: '',
+            cellClass: '',
+            active: false,
+            highlight: false,
+            colIndex: null
+        });
+    });
+
 test('exposes ::part() styling hooks for theming', async ({ page }) => {
     await page.goto(FIXTURE);
 

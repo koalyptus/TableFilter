@@ -9718,6 +9718,88 @@ test('active column bridge uses tf-active-column', async ({ page }) => {
     expect(result.afterEmit.header0).toBe('');
 });
 
+test('active column bridge does not reapply already active columns',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-active-column.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-active-repeat';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const events = [];
+            const tf = new TableFilter('ce-active-repeat', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: {
+                    highlight_column: true,
+                    on_before_active_column: (feature, colIndex) =>
+                        events.push(colIndex)
+                }
+            });
+            tf.init();
+            const feature = tf.feature('markActiveColumns');
+
+            tf.setFilterValue(0, 'Syd');
+            tf.filter();
+            events.length = 0;
+
+            const originalQuery = table.querySelectorAll.bind(table);
+            let cellQueries = 0;
+            table.querySelectorAll = (selector) => {
+                if (String(selector).indexOf('tbody td:nth-child') === 0) {
+                    cellQueries++;
+                }
+                return originalQuery(selector);
+            };
+            for (let i = 0; i < 100; i++) {
+                tf.emitter.emit('cell-processed', tf, 0);
+                feature.markActiveColumn(0);
+            }
+            table.querySelectorAll = originalQuery;
+            const state = {
+                cellQueries,
+                events: events.slice(),
+                headerClass: tf.getHeaderElement(0).className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length
+            };
+
+            const activeHost = tf.getHeaderElement(0)
+                .querySelector('tf-active-column');
+            activeHost.remove();
+            tf.emitter.emit('cell-processed', tf, 0);
+            const recreated = {
+                markers: table.querySelectorAll('tf-active-column').length,
+                headerClass: tf.getHeaderElement(0).className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length,
+                hostActive: tf.getHeaderElement(0)
+                    .querySelector('tf-active-column')
+                    .hasAttribute('active')
+            };
+
+            tf.destroy();
+            table.remove();
+            return { state, recreated };
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result.state).toEqual({
+            cellQueries: 0,
+            events: [],
+            headerClass: 'activeHeader',
+            markedCells: 2
+        });
+        expect(result.recreated).toEqual({
+            markers: 2,
+            headerClass: 'activeHeader',
+            markedCells: 2,
+            hostActive: true
+        });
+    });
+
 test('active column bridge keeps legacy classes without the element',
     async ({ page }) => {
         await page.goto(FIXTURE);

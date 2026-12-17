@@ -39,7 +39,9 @@ test(`active columns mark through the bridge: ${DEMO_PAGE}`,
         await page.evaluate(() => {
             const tf = document.querySelector('table-filter').tf;
             tf.setFilterValue(0, 'Angola');
+            const started = performance.now();
             tf.filter();
+            window.__activeColumnFilterMs = performance.now() - started;
         });
 
         const filtered = await page.evaluate(() => {
@@ -48,6 +50,7 @@ test(`active columns mark through the bridge: ${DEMO_PAGE}`,
             const other = tf.getHeaderElement(1);
             const host = header.querySelector('tf-active-column');
             return {
+                filterMs: window.__activeColumnFilterMs,
                 headerClass: header.className,
                 otherHeaderClass: other.className,
                 hostActive: host.hasAttribute('active'),
@@ -63,6 +66,7 @@ test(`active columns mark through the bridge: ${DEMO_PAGE}`,
         });
 
         expect(filtered.headerClass).toContain('activeHeader');
+        expect(filtered.filterMs).toBeLessThan(1000);
         expect(filtered.otherHeaderClass).toBe('');
         expect(filtered.hostActive).toBe(true);
         expect(filtered.hostFor).toBe(filtered.bodyTableId);

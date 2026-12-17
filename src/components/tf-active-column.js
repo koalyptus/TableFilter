@@ -83,8 +83,14 @@ export class TfActiveColumnElement extends HTMLElement {
 
     /**
      * Render the changed host attributes as column classes.
+     * @param {String} name Attribute name
+     * @param {?String} oldValue Previous attribute value
+     * @param {?String} newValue New attribute value
      */
-    attributeChangedCallback() {
+    attributeChangedCallback(name, oldValue, newValue) {
+        if (oldValue === newValue) {
+            return;
+        }
         this._update();
     }
 
@@ -95,8 +101,10 @@ export class TfActiveColumnElement extends HTMLElement {
      */
     setActive(active) {
         if (active) {
-            this.setAttribute('active', '');
-        } else {
+            if (this.getAttribute('active') !== '') {
+                this.setAttribute('active', '');
+            }
+        } else if (this.hasAttribute('active')) {
             this.removeAttribute('active');
         }
     }
@@ -107,8 +115,10 @@ export class TfActiveColumnElement extends HTMLElement {
      * @param {*} tokens Header class tokens
      */
     setHeaderCssClass(tokens) {
-        this.setAttribute('header-css-class',
-            tokens == null ? '' : String(tokens));
+        const value = tokens == null ? '' : String(tokens);
+        if (this.getAttribute('header-css-class') !== value) {
+            this.setAttribute('header-css-class', value);
+        }
     }
 
     /**
@@ -117,8 +127,10 @@ export class TfActiveColumnElement extends HTMLElement {
      * @param {*} tokens Cell class tokens
      */
     setCellCssClass(tokens) {
-        this.setAttribute('cell-css-class',
-            tokens == null ? '' : String(tokens));
+        const value = tokens == null ? '' : String(tokens);
+        if (this.getAttribute('cell-css-class') !== value) {
+            this.setAttribute('cell-css-class', value);
+        }
     }
 
     /**
@@ -127,8 +139,10 @@ export class TfActiveColumnElement extends HTMLElement {
      */
     setHighlightColumn(highlight) {
         if (highlight) {
-            this.setAttribute('highlight-column', '');
-        } else {
+            if (this.getAttribute('highlight-column') !== '') {
+                this.setAttribute('highlight-column', '');
+            }
+        } else if (this.hasAttribute('highlight-column')) {
             this.removeAttribute('highlight-column');
         }
     }
@@ -140,9 +154,14 @@ export class TfActiveColumnElement extends HTMLElement {
      */
     setColIndex(index) {
         if (index == null) {
-            this.removeAttribute('col-index');
+            if (this.hasAttribute('col-index')) {
+                this.removeAttribute('col-index');
+            }
         } else {
-            this.setAttribute('col-index', String(index));
+            const value = String(index);
+            if (this.getAttribute('col-index') !== value) {
+                this.setAttribute('col-index', value);
+            }
         }
     }
 

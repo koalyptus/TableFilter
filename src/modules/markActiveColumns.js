@@ -72,6 +72,13 @@ export class MarkActiveColumns extends Feature {
         this.useCE = false;
 
         /**
+         * Host configuration key last synced onto the markers.
+         * @type {?String}
+         * @private
+         */
+        this._ceSyncedConfig = null;
+
+        /**
          * Bound `before-filtering` handler
          * @type {Function}
          * @private
@@ -137,6 +144,16 @@ export class MarkActiveColumns extends Feature {
     }
 
     /**
+     * Key of the configuration synced onto the marker attributes.
+     * @returns {String} Current configuration key
+     * @private
+     */
+    _ceConfigKey() {
+        return `${this.headerCssClass}\u0000${this.cellCssClass}` +
+            `\u0000${this.highlightColumn}`;
+    }
+
+    /**
      * Create the `<tf-active-column>` host of each column that lacks
      * one in its header, and sync every host from the current
      * configuration. Headers resolve through `getHeaderElement()`.
@@ -161,6 +178,7 @@ export class MarkActiveColumns extends Feature {
             host.setCellCssClass(this.cellCssClass);
             host.setHighlightColumn(this.highlightColumn);
         });
+        this._ceSyncedConfig = this._ceConfigKey();
     }
 
     /**
@@ -193,8 +211,12 @@ export class MarkActiveColumns extends Feature {
      */
     markActiveColumn(colIndex) {
         if (this.useCE) {
-            this.ensureCEHosts();
-            const host = this.ceHosts[colIndex];
+            let host = this.ceHosts[colIndex];
+            const synced = this._ceSyncedConfig === this._ceConfigKey();
+            if (!host || !host.isConnected || !synced) {
+                this.ensureCEHosts();
+                host = this.ceHosts[colIndex];
+            }
             if (!host || host.hasAttribute('active')) {
                 return;
             }
@@ -255,6 +277,7 @@ export class MarkActiveColumns extends Feature {
                 }
             });
             this.ceHosts = [];
+            this._ceSyncedConfig = null;
         }
 
         /** @inherited */
