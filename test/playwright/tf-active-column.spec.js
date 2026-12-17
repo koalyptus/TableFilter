@@ -226,6 +226,55 @@ test('a marker in a header outside any table marks the header only',
         expect(result).toBe('activeHeader');
     });
 
+test('active applies the classes to a td header cell', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const host = document.createElement('div');
+        host.innerHTML =
+            '<table id="ac-td"><tbody>' +
+            '<tr><td>City</td><td>Code</td></tr>' +
+            '<tr><td>Sydney</td><td>SYD</td></tr>' +
+            '</tbody></table>';
+        document.body.appendChild(host);
+        const table = host.querySelector('table');
+        const header = table.querySelector('tbody tr td');
+        const dataCell = table.querySelector('tbody tr:nth-child(2) td');
+        const otherHeader = table.querySelector(
+            'tbody tr td:nth-child(2)');
+        const marker = document.createElement('tf-active-column');
+        marker.setAttribute('highlight-column', '');
+        marker.setAttribute('active', '');
+        header.appendChild(marker);
+
+        const active = {
+            headerHasHeaderClass: header.classList.contains('activeHeader'),
+            headerHasCellClass: header.classList.contains('activeCell'),
+            dataCellClass: dataCell.className,
+            otherHeaderClass: otherHeader.className
+        };
+        marker.setActive(false);
+        const cleared = {
+            headerClass: header.className,
+            dataCellClass: dataCell.className
+        };
+        host.remove();
+        return { active, cleared };
+    }, COMPONENT);
+
+    expect(result.active).toEqual({
+        headerHasHeaderClass: true,
+        headerHasCellClass: true,
+        dataCellClass: 'activeCell',
+        otherHeaderClass: ''
+    });
+    expect(result.cleared).toEqual({
+        headerClass: '',
+        dataCellClass: ''
+    });
+});
+
 test('custom classes from attributes and setters replace the defaults',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -350,6 +399,90 @@ test('for resolves the body table outside the header table',
             headerClass: 'activeHeader'
         });
     });
+
+test('an unresolved or non-table for marks the header only',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(
+            async ({ component, tableHtml }) => {
+                await import(component);
+                const host = document.createElement('div');
+                host.innerHTML = tableHtml +
+                    '<div id="ac-not-table"></div>';
+                document.body.appendChild(host);
+                const table = host.querySelector('table');
+                const header = table.querySelectorAll('th')[0];
+                const marker = document.createElement('tf-active-column');
+                marker.setAttribute('for', 'ac-missing');
+                marker.setAttribute('highlight-column', '');
+                marker.setAttribute('active', '');
+                header.appendChild(marker);
+
+                const missing = {
+                    headerClass: header.className,
+                    markedCells: table.querySelectorAll('.activeCell').length
+                };
+                marker.setAttribute('for', 'ac-not-table');
+                const notTable = {
+                    headerClass: header.className,
+                    markedCells: table.querySelectorAll('.activeCell').length
+                };
+                host.remove();
+                return { missing, notTable };
+            }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result.missing).toEqual({
+            headerClass: 'activeHeader',
+            markedCells: 0
+        });
+        expect(result.notTable).toEqual(result.missing);
+    });
+
+test('changing for while active moves the cell classes', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const host = document.createElement('div');
+        host.innerHTML =
+            '<table id="ac-head"><thead><tr><th>City</th></tr></thead>' +
+            '</table>' +
+            '<table id="ac-body-a"><tbody>' +
+            '<tr><td>Sydney</td></tr></tbody></table>' +
+            '<table id="ac-body-b"><tbody>' +
+            '<tr><td>Perth</td></tr></tbody></table>';
+        document.body.appendChild(host);
+        const header = host.querySelector('th');
+        const marker = document.createElement('tf-active-column');
+        marker.setAttribute('for', 'ac-body-a');
+        marker.setAttribute('highlight-column', '');
+        marker.setAttribute('active', '');
+        header.appendChild(marker);
+
+        const read = () => ({
+            headerClass: header.className,
+            a: host.querySelector('#ac-body-a td').className,
+            b: host.querySelector('#ac-body-b td').className
+        });
+        const initial = read();
+        marker.setAttribute('for', 'ac-body-b');
+        const moved = read();
+        host.remove();
+        return { initial, moved };
+    }, COMPONENT);
+
+    expect(result.initial).toEqual({
+        headerClass: 'activeHeader',
+        a: 'activeCell',
+        b: ''
+    });
+    expect(result.moved).toEqual({
+        headerClass: 'activeHeader',
+        a: '',
+        b: 'activeCell'
+    });
+});
 
 test('deactivating keeps pre-existing tokens on header and cells',
     async ({ page }) => {
@@ -478,19 +611,147 @@ test('an invalid col-index falls back to the header cell index',
             marker.setAttribute('active', '');
             header.appendChild(marker);
 
-            const fallbackCells = Array.from(
+            const readCells = () => Array.from(
                 table.querySelectorAll('tbody td'))
                 .map((td) => td.className);
+            const fallbackCells = readCells();
+            marker.setColIndex(2);
+            const overrideCells = readCells();
             marker.setColIndex(null);
             const removedAttr = marker.hasAttribute('col-index');
+            const restoredCells = readCells();
             host.remove();
-            return { fallbackCells, removedAttr };
+            return { fallbackCells, overrideCells, removedAttr, restoredCells };
         }, { component: COMPONENT, tableHtml: TABLE_HTML });
 
-        expect(result).toEqual({
-            fallbackCells: ['', 'activeCell', '', '', 'activeCell', '',
-                '', 'activeCell', ''],
-            removedAttr: false
+        expect(result.fallbackCells).toEqual(
+            ['', 'activeCell', '', '', 'activeCell', '',
+                '', 'activeCell', '']);
+        expect(result.overrideCells).toEqual(
+            ['', '', 'activeCell', '', '', 'activeCell',
+                '', '', 'activeCell']);
+        expect(result.removedAttr).toBe(false);
+        expect(result.restoredCells).toEqual(result.fallbackCells);
+    });
+
+test('changing col-index while active moves the cell classes',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(
+            async ({ component, tableHtml }) => {
+                await import(component);
+                const host = document.createElement('div');
+                host.innerHTML = tableHtml;
+                document.body.appendChild(host);
+                const table = host.querySelector('table');
+                const header = table.querySelectorAll('th')[0];
+                const marker = document.createElement('tf-active-column');
+                marker.setAttribute('highlight-column', '');
+                marker.setAttribute('active', '');
+                header.appendChild(marker);
+
+                const read = () => ({
+                    headerClass: header.className,
+                    cells: Array.from(
+                        table.querySelectorAll('tbody td'))
+                        .map((td) => td.className)
+                });
+                const initial = read();
+                marker.setColIndex(1);
+                const moved = read();
+                host.remove();
+                return { initial, moved };
+            }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result.initial).toEqual({
+            headerClass: 'activeHeader',
+            cells: ['activeCell', '', '', 'activeCell', '', '',
+                'activeCell', '', '']
+        });
+        expect(result.moved).toEqual({
+            headerClass: 'activeHeader',
+            cells: ['', 'activeCell', '', '', 'activeCell', '',
+                '', 'activeCell', '']
+        });
+    });
+
+test('a shared header and cell token is removed once', async ({ page }) => {
+    await page.goto(FIXTURE);
+
+    const result = await page.evaluate(async (component) => {
+        await import(component);
+        const host = document.createElement('div');
+        host.innerHTML =
+            '<table><tbody>' +
+            '<tr><td>City</td><td>Code</td></tr>' +
+            '<tr><td>Sydney</td><td>SYD</td></tr>' +
+            '</tbody></table>';
+        document.body.appendChild(host);
+        const table = host.querySelector('table');
+        const header = table.querySelector('tbody tr td');
+        const marker = document.createElement('tf-active-column');
+        marker.setAttribute('header-css-class', 'shared');
+        marker.setAttribute('cell-css-class', 'shared');
+        marker.setAttribute('highlight-column', '');
+        marker.setAttribute('active', '');
+        header.appendChild(marker);
+
+        const active = header.className;
+        marker.setActive(false);
+        const cleared = {
+            headerClass: header.className,
+            cellClass: table.querySelector(
+                'tbody tr:nth-child(2) td').className
+        };
+        host.remove();
+        return { active, cleared };
+    }, COMPONENT);
+
+    expect(result.active).toBe('shared');
+    expect(result.cleared).toEqual({
+        headerClass: '',
+        cellClass: ''
+    });
+});
+
+test('overlapping header and cell tokens release cleanly',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (component) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML =
+                '<table><tbody>' +
+                '<tr><td>City</td><td>Code</td></tr>' +
+                '<tr><td>Sydney</td><td>SYD</td></tr>' +
+                '</tbody></table>';
+            document.body.appendChild(host);
+            const table = host.querySelector('table');
+            const header = table.querySelector('tbody tr td');
+            const marker = document.createElement('tf-active-column');
+            marker.setAttribute('header-css-class', 'shared headerOnly');
+            marker.setAttribute('cell-css-class', 'shared cellOnly');
+            marker.setAttribute('highlight-column', '');
+            marker.setAttribute('active', '');
+            header.appendChild(marker);
+
+            const active = header.classList.contains('cellOnly');
+            marker.setActive(false);
+            const cleared = {
+                headerClass: header.className,
+                cellClass: table.querySelector(
+                    'tbody tr:nth-child(2) td').className
+            };
+            host.remove();
+            return { active, cleared };
+        }, COMPONENT);
+
+        expect(result.active).toBe(true);
+        expect(result.cleared).toEqual({
+            headerClass: '',
+            cellClass: ''
         });
     });
 
@@ -616,6 +877,50 @@ test('two markers keep independent state', async ({ page }) => {
     expect(result.firstOnly).toEqual(['activeHeader', '']);
     expect(result.secondOnly).toEqual(['', 'activeHeader']);
 });
+
+test('markers on one header keep the classes until the last deactivates',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async ({ component, tableHtml }) => {
+            await import(component);
+            const host = document.createElement('div');
+            host.innerHTML = tableHtml;
+            document.body.appendChild(host);
+            const table = host.querySelector('table');
+            const header = table.querySelectorAll('th')[0];
+            const first = document.createElement('tf-active-column');
+            const second = document.createElement('tf-active-column');
+            [first, second].forEach((marker) => {
+                marker.setAttribute('highlight-column', '');
+                header.appendChild(marker);
+            });
+
+            first.setActive(true);
+            second.setActive(true);
+            first.setActive(false);
+            const remaining = {
+                headerClass: header.className,
+                markedCells: table.querySelectorAll('.activeCell').length
+            };
+            second.setActive(false);
+            const cleared = {
+                headerClass: header.className,
+                markedCells: table.querySelectorAll('.activeCell').length
+            };
+            host.remove();
+            return { remaining, cleared };
+        }, { component: COMPONENT, tableHtml: TABLE_HTML });
+
+        expect(result.remaining).toEqual({
+            headerClass: 'activeHeader',
+            markedCells: 3
+        });
+        expect(result.cleared).toEqual({
+            headerClass: '',
+            markedCells: 0
+        });
+    });
 
 test('repeating the same state does not reapply the column classes',
     async ({ page }) => {

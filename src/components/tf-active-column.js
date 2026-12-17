@@ -6,12 +6,13 @@
  * renders no control of its own: consumer markup projects through the
  * default slot. While the `active` attribute is present, the element
  * applies the `header-css-class` tokens (default `activeHeader`) to the
- * closest `<th>` ancestor and, with `highlight-column` present, the
- * `cell-css-class` tokens (default `activeCell`) to the cells of that
- * column in the body table. The `for` attribute names the body table by
- * id; without it, the closest `<table>` ancestor supplies the cells.
- * The `col-index` attribute names the logical column index of the
- * cells; without it, the header's cell index supplies the column.
+ * closest `<th>` or `<td>` header cell ancestor and, with
+ * `highlight-column` present, the `cell-css-class` tokens (default
+ * `activeCell`) to the cells of that column in the body table. The `for`
+ * attribute names the body table by id; without it, the closest
+ * `<table>` ancestor supplies the cells. The `col-index` attribute names
+ * the logical column index of the cells; without it, the header's cell
+ * index supplies the column.
  * Removing `active`, or disconnecting the element, removes the tokens
  * the element applied. One marker serves one column header.
  *
@@ -27,8 +28,76 @@
  * legacy webpack bundle; consumers load it as a module.
  */
 
-const DEFAULT_HEADER_CLASS = 'activeHeader';
-const DEFAULT_CELL_CLASS = 'activeCell';
+import {
+    ACTIVE_HEADER_CLASS,
+    ACTIVE_CELL_CLASS,
+    activeColumnCellSelector
+} from './active-column-contract.js';
+
+// Elements whose class tokens are applied by active-column markers,
+// keyed by element. Each entry maps a token to the markers that applied
+// it.
+const TOKEN_OWNERS = new WeakMap();
+
+/**
+ * Add a marker's configured tokens to an element and return the managed
+ * tokens. Tokens already present before any marker applied them stay
+ * unmanaged.
+ * @param {Element} el Target element
+ * @param {Array<String>} tokens Class tokens to apply
+ * @param {TfActiveColumnElement} owner Marker applying the tokens
+ * @return {Array<String>} Managed tokens
+ */
+function applyTokens(el, tokens, owner) {
+    const managed = [];
+    let owners = TOKEN_OWNERS.get(el);
+    tokens.forEach((token) => {
+        if (owners && owners.has(token)) {
+            owners.get(token).add(owner);
+            managed.push(token);
+            return;
+        }
+        if (el.classList.contains(token)) {
+            return;
+        }
+        if (!owners) {
+            owners = new Map();
+            TOKEN_OWNERS.set(el, owners);
+        }
+        owners.set(token, new Set([owner]));
+        el.classList.add(token);
+        managed.push(token);
+    });
+    return managed;
+}
+
+/**
+ * Release a marker's claim on the tokens it applied. A token is removed
+ * from the element when no marker owns it.
+ * @param {Element} el Target element
+ * @param {Array<String>} tokens Managed tokens to release
+ * @param {TfActiveColumnElement} owner Marker releasing the tokens
+ */
+function releaseTokens(el, tokens, owner) {
+    const owners = TOKEN_OWNERS.get(el);
+    if (!owners) {
+        return;
+    }
+    tokens.forEach((token) => {
+        const tokenOwners = owners.get(token);
+        if (!tokenOwners) {
+            return;
+        }
+        tokenOwners.delete(owner);
+        if (tokenOwners.size === 0) {
+            owners.delete(token);
+            el.classList.remove(token);
+        }
+    });
+    if (owners.size === 0) {
+        TOKEN_OWNERS.delete(el);
+    }
+}
 
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `
@@ -41,7 +110,7 @@ TEMPLATE.innerHTML = `
  * @return {Array<String>} Class tokens
  */
 function classTokens(value) {
-    return value.split(/\s+/).filter(Boolean);
+    return Array.from(new Set(value.split(/\s+/).filter(Boolean)));
 }
 
 /**
@@ -175,41 +244,31 @@ export class TfActiveColumnElement extends HTMLElement {
             return;
         }
 
-        const header = this.closest('th');
+        const header = this.closest('th, td');
         if (!header) {
             return;
         }
 
         const headerTokens = classTokens(
-            this.getAttribute('header-css-class') || DEFAULT_HEADER_CLASS);
-        this._appliedHeaderTokens = this._addTokens(header, headerTokens);
-        this._appliedHeader = header;
+            this.getAttribute('header-css-class') ||
+                ACTIVE_HEADER_CLASS);
+        const managedHeader = applyTokens(header, headerTokens, this);
+        if (managedHeader.length) {
+            this._appliedHeader = header;
+            this._appliedHeaderTokens = managedHeader;
+        }
 
         if (!this.hasAttribute('highlight-column')) {
             return;
         }
         const cellTokens = classTokens(
-            this.getAttribute('cell-css-class') || DEFAULT_CELL_CLASS);
+            this.getAttribute('cell-css-class') || ACTIVE_CELL_CLASS);
         this._appliedCells = this._columnCells(header)
             .map((cell) => ({
                 cell,
-                tokens: this._addTokens(cell, cellTokens)
+                tokens: applyTokens(cell, cellTokens, this)
             }))
             .filter((entry) => entry.tokens.length);
-    }
-
-    /**
-     * Add the tokens missing from an element and return the added ones.
-     * @param {Element} el Target element
-     * @param {Array<String>} tokens Class tokens to apply
-     * @return {Array<String>} Tokens added to the element
-     */
-    _addTokens(el, tokens) {
-        return tokens.filter((token) => !el.classList.contains(token))
-            .map((token) => {
-                el.classList.add(token);
-                return token;
-            });
     }
 
     /**
@@ -217,13 +276,13 @@ export class TfActiveColumnElement extends HTMLElement {
      */
     _clearApplied() {
         if (this._appliedHeader) {
-            this._appliedHeaderTokens.forEach((token) =>
-                this._appliedHeader.classList.remove(token));
+            releaseTokens(this._appliedHeader,
+                this._appliedHeaderTokens, this);
             this._appliedHeader = null;
             this._appliedHeaderTokens = [];
         }
         this._appliedCells.forEach(({cell, tokens}) => {
-            tokens.forEach((token) => cell.classList.remove(token));
+            releaseTokens(cell, tokens, this);
         });
         this._appliedCells = [];
     }
@@ -242,20 +301,19 @@ export class TfActiveColumnElement extends HTMLElement {
         const colIndex = rawIndex !== null && /^\d+$/.test(rawIndex) ?
             Number(rawIndex) : header.cellIndex;
         return Array.from(table.querySelectorAll(
-            `tbody td:nth-child(${colIndex + 1})`));
+            activeColumnCellSelector(colIndex)));
     }
 
     /**
      * The table holding the body cells: the table named by `for`, or
-     * the closest `<table>` ancestor.
+     * the closest `<table>` ancestor when `for` is absent.
      * @return {?Element} Body table or null
      */
     _bodyTable() {
         const forId = this.getAttribute('for');
-        const byId = forId ?
-            this.ownerDocument.getElementById(forId) : null;
-        if (byId && byId.tagName === 'TABLE') {
-            return byId;
+        if (forId) {
+            const byId = this.ownerDocument.getElementById(forId);
+            return byId && byId.tagName === 'TABLE' ? byId : null;
         }
         return this.closest('table');
     }
