@@ -32,7 +32,7 @@ import {
     ACTIVE_HEADER_CLASS,
     ACTIVE_CELL_CLASS,
     activeColumnCellSelector
-} from './active-column-contract.js';
+} from './active-columns.js';
 
 // Elements whose class tokens are applied by active-column markers,
 // keyed by element. Each entry maps a token to the markers that applied

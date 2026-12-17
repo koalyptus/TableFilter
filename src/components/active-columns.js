@@ -1,6 +1,6 @@
 /**
- * Shared contract of the active-column marker and its MarkActiveColumns
- * bridge (#1162): default class tokens and the body cell selector.
+ * Shared active-column defaults and body cell selector used by the
+ * `<tf-active-column>` marker and its MarkActiveColumns bridge (#1162).
  */
 
 /**

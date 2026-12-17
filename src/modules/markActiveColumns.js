@@ -6,7 +6,7 @@ import {
     ACTIVE_HEADER_CLASS,
     ACTIVE_CELL_CLASS,
     activeColumnCellSelector
-} from '../components/active-column-contract.js';
+} from '../components/active-columns.js';
 
 const ACTIVE_COLUMN_TAG = 'tf-active-column';
 
