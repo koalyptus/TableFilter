@@ -160,6 +160,19 @@ export class MarkActiveColumns extends Feature {
     }
 
     /**
+     * Return the table's column header cells.
+     * @returns {Array<Element>} Column header cells
+     * @private
+     */
+    columnHeaders() {
+        let headers = [];
+        this.tf.eachCol((idx) => {
+            headers[idx] = this.tf.getHeaderElement(idx);
+        });
+        return headers;
+    }
+
+    /**
      * Find the `<tf-active-column>` markers in a header cell.
      * @param {Element} header Header cell
      * @returns {Array<Element>} Markers in the header
@@ -178,10 +191,7 @@ export class MarkActiveColumns extends Feature {
      */
     ensureCEHosts() {
         let tf = this.tf;
-        let headers = [];
-        tf.eachCol((idx) => {
-            headers[idx] = tf.getHeaderElement(idx);
-        });
+        let headers = this.columnHeaders();
         this.ceHosts = this.ceHosts.filter((host) => {
             if (headers.indexOf(host.closest('th, td')) >= 0) {
                 return true;
@@ -284,10 +294,12 @@ export class MarkActiveColumns extends Feature {
             return;
         }
         let hosts = this.findCEHosts(header);
+        const headers = this.columnHeaders();
         const synced = this._ceSyncedConfig === this._ceConfigKey();
         if (!hosts.length || !synced ||
             hosts.some((host) => this.ceHosts.indexOf(host) < 0) ||
-            this.ceHosts.some((host) => !host.closest('th, td'))) {
+            this.ceHosts.some((host) =>
+                headers.indexOf(host.closest('th, td')) < 0)) {
             this.ensureCEHosts();
             hosts = this.findCEHosts(header);
         }

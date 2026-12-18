@@ -10301,18 +10301,23 @@ test('active column bridge prunes a marker moved into a body cell',
             feature.markActiveColumn(0);
 
             const header = tf.getHeaderElement(0);
-            const oldHost = header.querySelector('tf-active-column');
-            const bodyCell = table.querySelector('tbody td');
-            bodyCell.appendChild(oldHost);
+            const other = document.createElement('tf-active-column');
+            header.appendChild(other);
             feature.markActiveColumn(0);
 
-            const newHost = header.querySelector('tf-active-column');
+            const bodyCell = table.querySelector('tbody td');
+            bodyCell.appendChild(other);
+            feature.markActiveColumn(0);
+
+            const remaining = header.querySelector('tf-active-column');
             const state = {
-                oldConnected: oldHost.isConnected,
-                oldParent: oldHost.parentNode,
+                oldConnected: other.isConnected,
+                oldParent: other.parentNode,
                 bodyMarkers: bodyCell.querySelectorAll(
                     'tf-active-column').length,
-                replaced: newHost !== oldHost,
+                headerMarkers: header.querySelectorAll(
+                    'tf-active-column').length,
+                remainingActive: remaining.hasAttribute('active'),
                 headerClass: header.className,
                 markedCells: table.querySelectorAll('tbody td.activeCell')
                     .length,
@@ -10328,7 +10333,8 @@ test('active column bridge prunes a marker moved into a body cell',
             oldConnected: false,
             oldParent: null,
             bodyMarkers: 0,
-            replaced: true,
+            headerMarkers: 1,
+            remainingActive: true,
             headerClass: 'activeHeader',
             markedCells: 2,
             markers: 2
