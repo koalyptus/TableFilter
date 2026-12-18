@@ -2,6 +2,11 @@ import {Feature} from '../feature';
 import {addClass, removeClass, hasClass, removeElm} from '../dom';
 import {EMPTY_FN} from '../types';
 import {defaultsStr, defaultsFn} from '../settings';
+import {
+    ACTIVE_HEADER_CLASS,
+    ACTIVE_CELL_CLASS,
+    activeColumnCellSelector
+} from '../components/active-columns.js';
 
 const ACTIVE_COLUMN_TAG = 'tf-active-column';
 
@@ -27,14 +32,14 @@ export class MarkActiveColumns extends Feature {
          * @type {String}
          */
         this.headerCssClass = defaultsStr(config.header_css_class,
-            'activeHeader');
+            ACTIVE_HEADER_CLASS);
 
         /**
          * Css class for filtered (active) column cells
          * @type {String}
          */
         this.cellCssClass = defaultsStr(config.cell_css_class,
-            'activeCell');
+            ACTIVE_CELL_CLASS);
 
         /**
          * Enable/disable column highlighting
@@ -57,7 +62,7 @@ export class MarkActiveColumns extends Feature {
             EMPTY_FN);
 
         /**
-         * `<tf-active-column>` hosts, keyed by column index.
+         * `<tf-active-column>` hosts handled by the bridge.
          * @type {Array}
          * @private
          */
@@ -102,8 +107,9 @@ export class MarkActiveColumns extends Feature {
             return;
         }
 
-        // TODO(#965): drop the legacy class path once `<tf-active-column>`
-        // is part of the published bundle.
+        // TODO(#965): drop `clearLegacyActiveColumns`,
+        // `markLegacyActiveColumn` and `eachColumnCell` once
+        // `<tf-active-column>` is part of the published bundle.
         this.useCE = this.canUseCE();
 
         this.emitter.on(['before-filtering'], this._onBeforeFiltering);
@@ -154,29 +160,68 @@ export class MarkActiveColumns extends Feature {
     }
 
     /**
-     * Create the `<tf-active-column>` host of each column that lacks
-     * one in its header, and sync every host from the current
-     * configuration. Headers resolve through `getHeaderElement()`.
+     * Return the table's column header cells.
+     * @returns {Array<Element>} Column header cells
+     * @private
+     */
+    columnHeaders() {
+        let headers = [];
+        this.tf.eachCol((idx) => {
+            headers[idx] = this.tf.getHeaderElement(idx);
+        });
+        return headers;
+    }
+
+    /**
+     * Find the `<tf-active-column>` markers in a header cell.
+     * @param {Element} header Header cell
+     * @returns {Array<Element>} Markers in the header
+     * @private
+     */
+    findCEHosts(header) {
+        return Array.from(header.querySelectorAll(ACTIVE_COLUMN_TAG))
+            .filter((marker) => marker.closest('th, td') === header);
+    }
+
+    /**
+     * Create or reuse the `<tf-active-column>` markers of each column
+     * and sync every marker from the current configuration. Headers
+     * resolve through `getHeaderElement()`.
      * @private
      */
     ensureCEHosts() {
         let tf = this.tf;
-        tf.eachCol((idx) => {
-            let header = tf.getHeaderElement(idx);
+        let headers = this.columnHeaders();
+        this.ceHosts = this.ceHosts.filter((host) => {
+            if (headers.indexOf(host.closest('th, td')) >= 0) {
+                return true;
+            }
+            if (host.parentNode) {
+                removeElm(host);
+            }
+            return false;
+        });
+        headers.forEach((header, idx) => {
             if (!header) {
                 return;
             }
-            let host = this.ceHosts[idx];
-            if (!host || !header.contains(host)) {
-                host = document.createElement(ACTIVE_COLUMN_TAG);
+            let hosts = this.findCEHosts(header);
+            if (hosts.length === 0) {
+                let host = document.createElement(ACTIVE_COLUMN_TAG);
+                header.appendChild(host);
+                hosts = [host];
+            }
+            hosts.forEach((host) => {
+                if (this.ceHosts.indexOf(host) < 0) {
+                    host.setActive(false);
+                    this.ceHosts.push(host);
+                }
                 host.setAttribute('for', tf.dom().id);
                 host.setColIndex(idx);
-                header.appendChild(host);
-                this.ceHosts[idx] = host;
-            }
-            host.setHeaderCssClass(this.headerCssClass);
-            host.setCellCssClass(this.cellCssClass);
-            host.setHighlightColumn(this.highlightColumn);
+                host.setHeaderCssClass(this.headerCssClass);
+                host.setCellCssClass(this.cellCssClass);
+                host.setHighlightColumn(this.highlightColumn);
+            });
         });
         this._ceSyncedConfig = this._ceConfigKey();
     }
@@ -186,14 +231,35 @@ export class MarkActiveColumns extends Feature {
      */
     clearActiveColumns() {
         if (this.useCE) {
-            this.ceHosts.forEach((host) => {
-                if (host) {
-                    host.setActive(false);
-                }
-            });
-            return;
+            this.clearCEActiveColumns();
+        } else {
+            this.clearLegacyActiveColumns();
         }
+    }
 
+    /**
+     * Clear active column markers.
+     * @private
+     */
+    clearCEActiveColumns() {
+        this.ceHosts.forEach((host) => host.setActive(false));
+        this.tf.eachCol((idx) => {
+            const header = this.tf.getHeaderElement(idx);
+            if (header) {
+                this.findCEHosts(header).forEach((host) => {
+                    if (this.ceHosts.indexOf(host) < 0) {
+                        host.setActive(false);
+                    }
+                });
+            }
+        });
+    }
+
+    /**
+     * Clear active column classes from headers and cells.
+     * @private
+     */
+    clearLegacyActiveColumns() {
         let tf = this.tf;
         tf.eachCol((idx) => {
             removeClass(tf.getHeaderElement(idx), this.headerCssClass);
@@ -211,21 +277,47 @@ export class MarkActiveColumns extends Feature {
      */
     markActiveColumn(colIndex) {
         if (this.useCE) {
-            let host = this.ceHosts[colIndex];
-            const synced = this._ceSyncedConfig === this._ceConfigKey();
-            if (!host || !host.isConnected || !synced) {
-                this.ensureCEHosts();
-                host = this.ceHosts[colIndex];
-            }
-            if (!host || host.hasAttribute('active')) {
-                return;
-            }
-            this.onBeforeActiveColumn(this, colIndex);
-            host.setActive(true);
-            this.onAfterActiveColumn(this, colIndex);
+            this.markCEActiveColumn(colIndex);
+        } else {
+            this.markLegacyActiveColumn(colIndex);
+        }
+    }
+
+    /**
+     * Mark a filtered column through its `<tf-active-column>` marker.
+     * @param {Number} colIndex Column index
+     * @private
+     */
+    markCEActiveColumn(colIndex) {
+        const header = this.tf.getHeaderElement(colIndex);
+        if (!header) {
             return;
         }
+        let hosts = this.findCEHosts(header);
+        const headers = this.columnHeaders();
+        const synced = this._ceSyncedConfig === this._ceConfigKey();
+        if (!hosts.length || !synced ||
+            hosts.some((host) => this.ceHosts.indexOf(host) < 0) ||
+            this.ceHosts.some((host) =>
+                headers.indexOf(host.closest('th, td')) < 0)) {
+            this.ensureCEHosts();
+            hosts = this.findCEHosts(header);
+        }
+        if (!hosts.length ||
+            hosts.every((host) => host.hasAttribute('active'))) {
+            return;
+        }
+        this.onBeforeActiveColumn(this, colIndex);
+        hosts.forEach((host) => host.setActive(true));
+        this.onAfterActiveColumn(this, colIndex);
+    }
 
+    /**
+     * Mark a filtered column directly on the header and cell classes.
+     * @param {Number} colIndex Column index
+     * @private
+     */
+    markLegacyActiveColumn(colIndex) {
         let tf = this.tf;
         let header = tf.getHeaderElement(colIndex);
         if (hasClass(header, this.headerCssClass)) {
@@ -255,7 +347,7 @@ export class MarkActiveColumns extends Feature {
     eachColumnCell(colIndex, fn = EMPTY_FN, tbl = this.tf.dom()) {
         // TODO: remove [].forEach when polyfill for PhanthomJs is available
         [].forEach.call(
-            tbl.querySelectorAll(`tbody td:nth-child(${colIndex + 1})`), fn);
+            tbl.querySelectorAll(activeColumnCellSelector(colIndex)), fn);
     }
 
     /**
@@ -272,7 +364,7 @@ export class MarkActiveColumns extends Feature {
 
         if (this.useCE) {
             this.ceHosts.forEach((host) => {
-                if (host && host.parentNode) {
+                if (host.parentNode) {
                     removeElm(host);
                 }
             });
