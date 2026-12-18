@@ -178,8 +178,12 @@ export class MarkActiveColumns extends Feature {
      */
     ensureCEHosts() {
         let tf = this.tf;
+        let headers = [];
+        tf.eachCol((idx) => {
+            headers[idx] = tf.getHeaderElement(idx);
+        });
         this.ceHosts = this.ceHosts.filter((host) => {
-            if (host.closest('th, td')) {
+            if (headers.indexOf(host.closest('th, td')) >= 0) {
                 return true;
             }
             if (host.parentNode) {
@@ -187,8 +191,7 @@ export class MarkActiveColumns extends Feature {
             }
             return false;
         });
-        tf.eachCol((idx) => {
-            let header = tf.getHeaderElement(idx);
+        headers.forEach((header, idx) => {
             if (!header) {
                 return;
             }

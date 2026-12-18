@@ -10280,6 +10280,61 @@ test('active column bridge removes a replaced marker host',
         });
     });
 
+test('active column bridge prunes a marker moved into a body cell',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-active-column.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-active-body-cell';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            const tf = new TableFilter('ce-active-body-cell', {
+                base_path: '/dist/tablefilter/',
+                mark_active_columns: { highlight_column: true }
+            });
+            tf.init();
+            const feature = tf.feature('markActiveColumns');
+            feature.markActiveColumn(0);
+
+            const header = tf.getHeaderElement(0);
+            const oldHost = header.querySelector('tf-active-column');
+            const bodyCell = table.querySelector('tbody td');
+            bodyCell.appendChild(oldHost);
+            feature.markActiveColumn(0);
+
+            const newHost = header.querySelector('tf-active-column');
+            const state = {
+                oldConnected: oldHost.isConnected,
+                oldParent: oldHost.parentNode,
+                bodyMarkers: bodyCell.querySelectorAll(
+                    'tf-active-column').length,
+                replaced: newHost !== oldHost,
+                headerClass: header.className,
+                markedCells: table.querySelectorAll('tbody td.activeCell')
+                    .length,
+                markers: document.querySelectorAll('tf-active-column').length
+            };
+
+            tf.destroy();
+            table.remove();
+            return state;
+        }, TWO_COLUMN_TABLE_HTML);
+
+        expect(result).toEqual({
+            oldConnected: false,
+            oldParent: null,
+            bodyMarkers: 0,
+            replaced: true,
+            headerClass: 'activeHeader',
+            markedCells: 2,
+            markers: 2
+        });
+    });
+
 test('active column bridge handles pre-existing tokens per path',
     async ({ page }) => {
         await page.goto(FIXTURE);
