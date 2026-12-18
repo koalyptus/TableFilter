@@ -13,6 +13,8 @@ const EVENTS = [
     'after-page-length-change'
 ];
 
+const SORT_EVENT = 'column-sorted';
+
 const SUM = 'sum';
 const MEAN = 'mean';
 const MIN = 'min';
@@ -116,11 +118,22 @@ export default class ColOps extends Feature {
         }
         // subscribe to events
         this.emitter.on(EVENTS, bound(this.calcAll, this));
+        this.emitter.on([SORT_EVENT], bound(this.calcOnSort, this));
 
         this.calcAll();
 
         /** @inherited */
         this.initialized = true;
+    }
+
+    /**
+     * Recalculates after sorting when paging is disabled.
+     * @private
+     */
+    calcOnSort() {
+        if (!this.tf.paging) {
+            this.calcAll();
+        }
     }
 
     /**
@@ -252,6 +265,7 @@ export default class ColOps extends Feature {
      * @returns {Number}
      */
     columnCalc(colIndex, operation = SUM, precision) {
+        let tf = this.tf;
         let excludeRows = this.excludeRows || [];
         let colValues = tf.getVisibleColumnData(colIndex, false, excludeRows);
 
@@ -418,6 +432,9 @@ export default class ColOps extends Feature {
             return;
         }
 
+        labelElm.setAttribute('aria-live', 'polite');
+        labelElm.setAttribute('aria-atomic', 'true');
+
         result = formatNumberValue(result.toFixed(precision), format);
 
         switch (writeType.toLowerCase()) {
@@ -467,6 +484,7 @@ export default class ColOps extends Feature {
         }
         // unsubscribe to events
         this.emitter.off(EVENTS, bound(this.calcAll, this));
+        this.emitter.off([SORT_EVENT], bound(this.calcOnSort, this));
 
         this.initialized = false;
     }
