@@ -286,6 +286,28 @@ test('recalculates after sorting without paging and exposes columnCalc',
         expect(result.columnCalc).toBe(35);
     });
 
+test('unsubscribes sort recalculation on destroy', async ({ page }) => {
+    await mount(page, buildAttributes({ sort: true }));
+    const result = await page.evaluate(() => {
+        const el = document.querySelector('table-filter');
+        const tf = el.tf;
+        const colOps = tf.extension('colOps');
+        const units = el.querySelector('#units-total');
+        const firstUnits = el.querySelector(
+            '#sales-demo tbody tr td:nth-child(3)');
+        tf.destroy();
+        firstUnits.textContent = '10';
+        tf.emitter.emit('column-sorted', tf);
+        return {
+            units: units.textContent,
+            initialized: colOps.initialized
+        };
+    });
+
+    expect(result.units).toBe('27 units');
+    expect(result.initialized).toBe(false);
+});
+
 test('colOps demo page renders with zero consumer CSS', async ({ page }) => {
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
