@@ -133,8 +133,8 @@ test('calculates light-DOM cells and marks only result cells as live',
         ]);
 
         const options = await page.evaluate(() => {
-            const colOps = document.querySelector('table-filter')
-                .tf.extension('colOps');
+            const tf = document.querySelector('table-filter').tf;
+            const colOps = tf.extension('colOps');
             return {
                 labelIds: colOps.labelIds,
                 colIndexes: colOps.colIndexes,
@@ -143,7 +143,9 @@ test('calculates light-DOM cells and marks only result cells as live',
                 excludeRows: colOps.excludeRows,
                 decimalPrecisions: colOps.decimalPrecisions,
                 totRowIndexes: colOps.totRowIndexes,
-                formatResults: colOps.formatResults
+                formatResults: colOps.formatResults,
+                unitsMean: colOps.columnCalc(2, 'mean', 2),
+                footerRowIndex: tf.dom().tFoot.rows[0].rowIndex
             };
         });
 
@@ -158,7 +160,9 @@ test('calculates light-DOM cells and marks only result cells as live',
             formatResults: [
                 { suffix: ' units', decimal: '', integerSeparator: '' },
                 { prefix: '$' }
-            ]
+            ],
+            unitsMean: 4.5,
+            footerRowIndex: 8
         });
     });
 
