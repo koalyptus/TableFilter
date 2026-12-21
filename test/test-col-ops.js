@@ -119,6 +119,8 @@ test('Column operations', function() {
         'Result cell is a polite live region');
     equal(id('sum1').getAttribute('aria-atomic'), 'true',
         'Result cell announces its full value');
+    equal(id('sum1').getAttribute('role'), null,
+        'Result cell keeps its implicit role');
     equal(id('mean1').getAttribute('aria-live'), 'polite',
         'Every written result cell is a live region');
     equal(id('demo').getAttribute('aria-live'), null,

@@ -6,6 +6,7 @@ import {FORMATTED_NUMBER} from '../../const';
 import {formatNumberValue} from '../../number';
 import {defaultsFn, defaultsArr} from '../../settings';
 import {bound} from '../../event';
+import {applyPoliteLiveRegion} from '../../components/attributes';
 
 const EVENTS = [
     'after-filtering',
@@ -432,8 +433,7 @@ export default class ColOps extends Feature {
             return;
         }
 
-        labelElm.setAttribute('aria-live', 'polite');
-        labelElm.setAttribute('aria-atomic', 'true');
+        applyPoliteLiveRegion(labelElm);
 
         result = formatNumberValue(result.toFixed(precision), format);
 
