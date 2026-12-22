@@ -115,6 +115,16 @@ test('Column operations', function() {
     equal(id('q1-2').innerHTML, 1.10, 'Q1 result');
     equal(id('q3-1').innerHTML, 2045, 'Q3 result');
     equal(id('q3-2').innerHTML, 2.15, 'Q3 result');
+    equal(id('sum1').getAttribute('aria-live'), 'polite',
+        'Result cell is a polite live region');
+    equal(id('sum1').getAttribute('aria-atomic'), 'true',
+        'Result cell announces its full value');
+    equal(id('sum1').getAttribute('role'), null,
+        'Result cell keeps its implicit role');
+    equal(id('mean1').getAttribute('aria-live'), 'polite',
+        'Every written result cell is a live region');
+    equal(id('demo').getAttribute('aria-live'), null,
+        'Table is not a live region');
     tf.clearFilters();
 });
 
@@ -137,6 +147,27 @@ test('Column operations after filtering', function() {
     equal(id('q3-1').innerHTML, 1197, 'Q3 result');
     equal(id('q3-2').innerHTML, 1.45, 'Q3 result');
     tf.clearFilters();
+});
+
+test('Column operations after column-sorted event', function() {
+    // setup
+    var rows = Array.prototype.slice.call(id('demo').tBodies[0].rows);
+    var row = rows.filter(function(r) {
+        return r.cells[2] && r.cells[2].textContent === '1412';
+    })[0];
+    ok(row, 'Found data row to modify');
+    row.cells[2].textContent = '10';
+
+    // act
+    tf.emitter.emit('column-sorted', tf, 2, true);
+
+    // assert
+    equal(id('sum1').innerHTML, 8509, 'Sum recalculated after sorting');
+
+    // restore
+    row.cells[2].textContent = '1412';
+    tf.emitter.emit('column-sorted', tf, 2, true);
+    equal(id('sum1').innerHTML, 9911, 'Sum restored');
 });
 
 test('Can make column calculations', function() {
@@ -405,6 +436,19 @@ test('Can format results using format and column type options', function() {
 
 module('Tear-down');
 test('can destroy', function() {
+    var events = [
+        'column-sorted',
+        'after-filtering',
+        'after-page-change',
+        'after-page-length-change'
+    ];
+    var before = events.map(function(evt) {
+        return (tf.emitter.events[evt] || []).length;
+    });
     tf.destroy();
     deepEqual(tf.isInitialized(), false, 'Filters removed');
+    events.forEach(function(evt, i) {
+        equal((tf.emitter.events[evt] || []).length, before[i] - 1,
+            '`' + evt + '` event handler removed');
+    });
 });

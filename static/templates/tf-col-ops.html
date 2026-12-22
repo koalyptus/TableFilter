@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{NAME} v{VERSION} - Web Components Column Operations Demo</title>
+    <!-- @import partials/style.html -->
+</head>
+<body>
+<h1>{NAME} v{VERSION}</h1>
+<h2>Web Components column operations demo</h2>
+<p>
+    Column calculations through the <code>colOps</code> extension on the
+    light-DOM table wrapped by <code>&lt;table-filter&gt;</code>. The
+    totals below recalculate when the table is filtered, sorted or paged,
+    and each result cell is a polite live region.
+</p>
+<p>
+    Every resulting value is written into the table's
+    <code>&lt;tfoot&gt;</code> as plain light-DOM markup. The shipped
+    stylesheet paints the table, filter row and pager; this page carries
+    no column-operations CSS of its own.
+</p>
+
+<table-filter
+    base-path="../dist/tablefilter/"
+    col-types='["string","string","number","formatted-number"]'
+    paging='{"length":3}'
+    btn-reset="true"
+    extensions='[
+        {"name":"sort"},
+        {
+            "name":"colOps",
+            "id":["units-total","revenue-total"],
+            "col":[2,3],
+            "operation":["sum","sum"],
+            "write_method":["innerhtml","innerhtml"],
+            "exclude_row":[8],
+            "decimal_precision":[0,2],
+            "tot_row_index":[8,8],
+            "format_result":[{"suffix":" units"},{"prefix":"$"}]
+        }
+    ]'
+>
+    <table id="sales-demo">
+        <thead>
+            <tr>
+                <th>Region</th>
+                <th>Product</th>
+                <th>Units</th>
+                <th>Revenue</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>North</td>
+                <td>Widget</td>
+                <td>2</td>
+                <td>125.50</td>
+            </tr>
+            <tr>
+                <td>North</td>
+                <td>Gadget</td>
+                <td>3</td>
+                <td>240.25</td>
+            </tr>
+            <tr>
+                <td>South</td>
+                <td>Widget</td>
+                <td>4</td>
+                <td>410.00</td>
+            </tr>
+            <tr>
+                <td>South</td>
+                <td>Gadget</td>
+                <td>5</td>
+                <td>625.10</td>
+            </tr>
+            <tr>
+                <td>West</td>
+                <td>Widget</td>
+                <td>6</td>
+                <td>730.20</td>
+            </tr>
+            <tr>
+                <td>West</td>
+                <td>Gadget</td>
+                <td>7</td>
+                <td>840.30</td>
+            </tr>
+        </tbody>
+        <tfoot>
+            <tr>
+                <td>Total</td>
+                <td></td>
+                <td id="units-total"></td>
+                <td id="revenue-total"></td>
+            </tr>
+        </tfoot>
+    </table>
+</table-filter>
+
+<!--
+    The element is not part of the legacy bundle yet (see the module
+    header), so load the module source: the Vite dev server that serves
+    the demos (npx vite, the server playwright.config.js starts)
+    compiles it. Shipping the element in a bundle is #965.
+-->
+<script type="module" src="/src/components/tf-clear-button.js"></script>
+<script type="module" src="/src/components/tf-help.js"></script>
+<script type="module" src="/src/components/tf-pager.js"></script>
+<script type="module" src="/src/components/tf-sort-header.js"></script>
+<script type="module" src="/src/components/table-filter.js"></script>
+</body>
+</html>

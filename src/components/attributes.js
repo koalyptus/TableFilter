@@ -6,8 +6,9 @@
 // - the skip rule for the `<table-filter>` attribute -> config
 //   normalization (`PRESENTATION_ATTRIBUTES`, `FORBIDDEN_KEYS`,
 //   `isSkippedAttribute()`), and
-// - the live-region contract the announcing components enforce
-//   (`LIVE_REGION_ATTRIBUTES`, `applyLiveRegion()`).
+// - the live-region contracts the announcing components enforce
+//   (`LIVE_REGION_ATTRIBUTES`, `applyLiveRegion()`,
+//   `POLITE_LIVE_REGION_ATTRIBUTES`, `applyPoliteLiveRegion()`).
 
 /**
  * HTML presentation attributes that are never component configuration.
@@ -41,6 +42,16 @@ export function isSkippedAttribute(name, extraSkips) {
         FORBIDDEN_KEYS.indexOf(name) !== -1;
 }
 
+/**
+ * ARIA attributes that make an element a polite, atomic live region while
+ * keeping its implicit role.
+ * @type {Object}
+ */
+export const POLITE_LIVE_REGION_ATTRIBUTES = {
+    'aria-live': 'polite',
+    'aria-atomic': 'true'
+};
+
 // `role` `status` already implies polite and atomic, but they are set
 // (not merely defaulted) on connect so a wrong consumer value is
 // corrected; the host is the region and the shadow parts stay ARIA-free
@@ -51,16 +62,33 @@ export function isSkippedAttribute(name, extraSkips) {
  */
 export const LIVE_REGION_ATTRIBUTES = {
     role: 'status',
-    'aria-live': 'polite',
-    'aria-atomic': 'true'
+    'aria-live': POLITE_LIVE_REGION_ATTRIBUTES['aria-live'],
+    'aria-atomic': POLITE_LIVE_REGION_ATTRIBUTES['aria-atomic']
 };
+
+/**
+ * Set the attributes on an element.
+ * @param {HTMLElement} el Target element
+ * @param {Object} attributes Attribute name/value pairs
+ */
+function applyAttributes(el, attributes) {
+    Object.keys(attributes).forEach((name) => {
+        el.setAttribute(name, attributes[name]);
+    });
+}
 
 /**
  * Enforce the live-region contract on a host element.
  * @param {HTMLElement} el Host element to turn into a live region
  */
 export function applyLiveRegion(el) {
-    Object.keys(LIVE_REGION_ATTRIBUTES).forEach((name) => {
-        el.setAttribute(name, LIVE_REGION_ATTRIBUTES[name]);
-    });
+    applyAttributes(el, LIVE_REGION_ATTRIBUTES);
+}
+
+/**
+ * Mark an element as a polite, atomic live region without changing its role.
+ * @param {HTMLElement} el Element to turn into a live region
+ */
+export function applyPoliteLiveRegion(el) {
+    applyAttributes(el, POLITE_LIVE_REGION_ATTRIBUTES);
 }

@@ -6,12 +6,15 @@ import {FORMATTED_NUMBER} from '../../const';
 import {formatNumberValue} from '../../number';
 import {defaultsFn, defaultsArr} from '../../settings';
 import {bound} from '../../event';
+import {applyPoliteLiveRegion} from '../../components/attributes';
 
 const EVENTS = [
     'after-filtering',
     'after-page-change',
     'after-page-length-change'
 ];
+
+const SORT_EVENT = 'column-sorted';
 
 const SUM = 'sum';
 const MEAN = 'mean';
@@ -116,11 +119,22 @@ export default class ColOps extends Feature {
         }
         // subscribe to events
         this.emitter.on(EVENTS, bound(this.calcAll, this));
+        this.emitter.on([SORT_EVENT], bound(this.calcOnSort, this));
 
         this.calcAll();
 
         /** @inherited */
         this.initialized = true;
+    }
+
+    /**
+     * Recalculates after sorting when paging is disabled.
+     * @private
+     */
+    calcOnSort() {
+        if (!this.tf.paging) {
+            this.calcAll();
+        }
     }
 
     /**
@@ -252,6 +266,7 @@ export default class ColOps extends Feature {
      * @returns {Number}
      */
     columnCalc(colIndex, operation = SUM, precision) {
+        let tf = this.tf;
         let excludeRows = this.excludeRows || [];
         let colValues = tf.getVisibleColumnData(colIndex, false, excludeRows);
 
@@ -418,6 +433,8 @@ export default class ColOps extends Feature {
             return;
         }
 
+        applyPoliteLiveRegion(labelElm);
+
         result = formatNumberValue(result.toFixed(precision), format);
 
         switch (writeType.toLowerCase()) {
@@ -467,6 +484,7 @@ export default class ColOps extends Feature {
         }
         // unsubscribe to events
         this.emitter.off(EVENTS, bound(this.calcAll, this));
+        this.emitter.off([SORT_EVENT], bound(this.calcOnSort, this));
 
         this.initialized = false;
     }
