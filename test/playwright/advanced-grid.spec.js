@@ -2032,6 +2032,44 @@ test('ezEditTable dependency config routes to legacy and retains options',
         });
     });
 
+test('legacy reset clears toggled selection and editing when configured off',
+    async ({ page }) => {
+        await mountLegacy(page, { selection: false, editable: false });
+
+        const result = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const et = window.__editTable;
+            const calls = window.__editTableCalls;
+            const read = () => ({
+                selection: ext.selection,
+                editable: ext.editable
+            });
+            const initial = read();
+            const toggleStart = calls.length;
+            ext.toggle();
+            const toggleCalls = calls.slice(toggleStart);
+            const toggled = read();
+            const resetStart = calls.length;
+            ext.reset();
+            const resetCalls = calls.slice(resetStart);
+            const reset = read();
+            return {
+                legacyInstance: ext._ezEditTable === et,
+                initial, toggleCalls, toggled, resetCalls, reset
+            };
+        });
+
+        expect(result).toEqual({
+            legacyInstance: true,
+            initial: { selection: false, editable: false },
+            toggleCalls: ['Editable.Set', 'Selection.Set'],
+            toggled: { selection: true, editable: true },
+            resetCalls: ['Selection.Remove', 'Editable.Remove'],
+            reset: { selection: false, editable: false }
+        });
+    });
+
 test('startRow: 0 selects legacy mode and reaches ezEditTable',
     async ({ page }) => {
         await mountLegacy(page, { startRow: 0, actions: undefined });

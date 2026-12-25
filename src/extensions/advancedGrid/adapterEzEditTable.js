@@ -433,10 +433,18 @@ export default class AdapterEzEditTable extends Feature {
                 /* eslint-disable */
                 ezEditTable.Selection.Set();
                 /* eslint-enable */
+            } else {
+                /* eslint-disable */
+                ezEditTable.Selection.Remove();
+                /* eslint-enable */
             }
             if (this.cfg.editable) {
                 /* eslint-disable */
                 ezEditTable.Editable.Set();
+                /* eslint-enable */
+            } else {
+                /* eslint-disable */
+                ezEditTable.Editable.Remove();
                 /* eslint-enable */
             }
         }
