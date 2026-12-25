@@ -114,6 +114,7 @@ export default class ApgDataGrid {
             GetSelectedValues: () => this.getSelectedValues(),
             GetRowValues: (row) => this.getRowValues(row),
             SelectRowByIndex: (index) => this.selectRow(index),
+            // Selects each row in order; single selection keeps the last.
             SelectRowsByIndexes: (indexes) => {
                 if (isArray(indexes)) {
                     indexes.forEach((index) => this.selectRow(index));
@@ -303,24 +304,38 @@ export default class ApgDataGrid {
     }
 
     /**
-     * Clears selection from a row.
+     * Clears selection from a row and its paired cell.
      * @param {HTMLTableRowElement} row Row to deselect
      */
     deselectRow(row) {
-        if (row && this.selectedRow === row) {
+        if (!row) {
+            return;
+        }
+        if (this.selectedRow === row) {
             this._clearRowSelection(row);
             this.selectedRow = null;
+        }
+        if (this.selectedCell &&
+            this.selectedCell.parentNode === row) {
+            this._clearCellSelection(this.selectedCell);
+            this.selectedCell = null;
         }
     }
 
     /**
-     * Clears selection from a cell.
+     * Clears selection from a cell and its paired row in both mode.
      * @param {HTMLTableCellElement} cell Cell to deselect
      */
     deselectCell(cell) {
-        if (cell && this.selectedCell === cell) {
-            this._clearCellSelection(cell);
-            this.selectedCell = null;
+        if (!cell || this.selectedCell !== cell) {
+            return;
+        }
+        this._clearCellSelection(cell);
+        this.selectedCell = null;
+        if (this.defaultSelection === 'both' &&
+            this.selectedRow === cell.parentNode) {
+            this._clearRowSelection(this.selectedRow);
+            this.selectedRow = null;
         }
     }
 
@@ -330,7 +345,8 @@ export default class ApgDataGrid {
      * @returns {Boolean} Whether the row is selected
      */
     isRowSelected(row) {
-        return Boolean(row && this.selectedRow === row);
+        return Boolean(row &&
+            this.getSelectedRows().indexOf(row) !== -1);
     }
 
     /**

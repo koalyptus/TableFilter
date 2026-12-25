@@ -964,9 +964,16 @@ test('native Selection facade exposes legacy row and cell helpers',
             deselectRow(row);
             const rowDeselected = {
                 rowSelected: isRowSelected(row),
-                cellSelected: isCellSelected(row.cells[0])
+                cellSelected: isCellSelected(row.cells[0]),
+                rowAria: row.getAttribute('aria-selected'),
+                cellAria: row.cells[0].getAttribute('aria-selected'),
+                rowSelectedClass: row.classList.contains(
+                    'ezSelectedRow'),
+                cellSelectedClass: row.cells[0].classList.contains(
+                    'ezETSelectedCell')
             };
 
+            // Single selection keeps the last row in the list.
             selectRowsByIndexes([rows[1].rowIndex, rows[2].rowIndex]);
             const multipleRows = {
                 firstSelected: isRowSelected(rows[1]),
@@ -988,7 +995,13 @@ test('native Selection facade exposes legacy row and cell helpers',
             deselectCell(targetCell);
             const cellDeselected = {
                 cellSelected: isCellSelected(targetCell),
-                rowSelected: isRowSelected(rows[3])
+                rowSelected: isRowSelected(rows[3]),
+                rowAria: rows[3].getAttribute('aria-selected'),
+                cellAria: targetCell.getAttribute('aria-selected'),
+                rowSelectedClass: rows[3].classList.contains(
+                    'ezSelectedRow'),
+                cellSelectedClass: targetCell.classList.contains(
+                    'ezETSelectedCell')
             };
 
             clearSelections();
@@ -1024,7 +1037,11 @@ test('native Selection facade exposes legacy row and cell helpers',
         });
         expect(result.rowDeselected).toEqual({
             rowSelected: false,
-            cellSelected: true
+            cellSelected: false,
+            rowAria: 'false',
+            cellAria: 'false',
+            rowSelectedClass: false,
+            cellSelectedClass: false
         });
         expect(result.multipleRows).toEqual({
             firstSelected: false,
@@ -1043,9 +1060,88 @@ test('native Selection facade exposes legacy row and cell helpers',
         });
         expect(result.cellDeselected).toEqual({
             cellSelected: false,
-            rowSelected: true
+            rowSelected: false,
+            rowAria: 'false',
+            cellAria: 'false',
+            rowSelectedClass: false,
+            cellSelectedClass: false
         });
         expect(result.cleared).toEqual({
+            rowSelected: false,
+            cellSelected: false,
+            selectedRows: 0
+        });
+    });
+
+test('native Selection facade pairs row and cell state in cell mode',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: { selection: true, default_selection: 'cell' }
+        });
+
+        const result = await page.evaluate(() => {
+            const tf = window.__tf;
+            const grid = tf.extension('advancedGrid')._impl;
+            const selection = grid.Selection;
+            const {
+                SelectRow: selectRow,
+                SelectCell: selectCell,
+                DeselectRow: deselectRow,
+                DeselectCell: deselectCell,
+                IsRowSelected: isRowSelected,
+                IsCellSelected: isCellSelected
+            } = selection;
+            const row = tf.dom().tBodies[0].rows[0];
+            const cell = row.cells[1];
+
+            selectRow(row);
+            const selectedByRow = {
+                rowSelected: isRowSelected(row),
+                cellSelected: isCellSelected(row.cells[0]),
+                selectedRows: selection.selectedRows.length,
+                rowAria: row.getAttribute('aria-selected'),
+                cellAria: row.cells[0].getAttribute('aria-selected'),
+                cellSelectedClass: row.cells[0].classList.contains(
+                    'ezETSelectedCell')
+            };
+
+            deselectRow(row);
+            const rowDeselected = {
+                rowSelected: isRowSelected(row),
+                cellSelected: isCellSelected(row.cells[0]),
+                selectedRows: selection.selectedRows.length,
+                cellAria: row.cells[0].getAttribute('aria-selected'),
+                cellSelectedClass: row.cells[0].classList.contains(
+                    'ezETSelectedCell')
+            };
+
+            selectCell(cell);
+            deselectCell(cell);
+            const cellDeselected = {
+                rowSelected: isRowSelected(row),
+                cellSelected: isCellSelected(cell),
+                selectedRows: selection.selectedRows.length
+            };
+
+            return { selectedByRow, rowDeselected, cellDeselected };
+        });
+
+        expect(result.selectedByRow).toEqual({
+            rowSelected: true,
+            cellSelected: true,
+            selectedRows: 1,
+            rowAria: null,
+            cellAria: 'true',
+            cellSelectedClass: true
+        });
+        expect(result.rowDeselected).toEqual({
+            rowSelected: false,
+            cellSelected: false,
+            selectedRows: 0,
+            cellAria: 'false',
+            cellSelectedClass: false
+        });
+        expect(result.cellDeselected).toEqual({
             rowSelected: false,
             cellSelected: false,
             selectedRows: 0
