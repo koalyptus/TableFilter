@@ -127,8 +127,15 @@ export default class ApgDataGrid {
             return;
         }
         this.enabled = true;
+        this.selection = Boolean(this.cfg.selection);
+        this.editable = Boolean(this.cfg.editable);
         this.cancelEdit();
         this.clearSelections();
+        if (this.selection) {
+            this._decorate();
+        } else {
+            this._removeSelectionAttributes();
+        }
         this._refresh();
     }
 

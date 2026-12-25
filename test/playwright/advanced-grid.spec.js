@@ -175,8 +175,8 @@ async function mountLegacy(page, overrides = {}) {
                 this.id = id;
                 this.cfg = cfg;
                 this.startRow = startRow;
-                this.selection = false;
-                this.editable = false;
+                this.selection = Boolean(cfg.selection);
+                this.editable = Boolean(cfg.editable);
                 this.defaultSelection = cfg.default_selection || 'row';
                 this.nbRowsPerPage = 0;
                 this.Event = { GetKey: () => 0 };
@@ -189,10 +189,14 @@ async function mountLegacy(page, overrides = {}) {
                         calls.push(name);
                     }
                 };
+                const state = (name, prop, value) => (...args) => {
+                    record(name)(...args);
+                    this[prop] = value;
+                };
                 this.Init = record('Init');
                 this.Selection = {
-                    Set: record('Selection.Set'),
-                    Remove: record('Selection.Remove'),
+                    Set: state('Selection.Set', 'selection', true),
+                    Remove: state('Selection.Remove', 'selection', false),
                     ClearSelections: record('Selection.ClearSelections'),
                     SelectRowByIndex: record('SelectRowByIndex'),
                     SelectCell: record('SelectCell'),
@@ -207,8 +211,8 @@ async function mountLegacy(page, overrides = {}) {
                 };
                 this.ClearSelections = this.Selection.ClearSelections;
                 this.Editable = {
-                    Set: record('Editable.Set'),
-                    Remove: record('Editable.Remove')
+                    Set: state('Editable.Set', 'editable', true),
+                    Remove: state('Editable.Remove', 'editable', false)
                 };
                 window.__editTable = this;
             }
@@ -1054,6 +1058,73 @@ test('toggle off clears selection state and toggle on selects again',
         ]);
     });
 
+test('reset restores configured selection and editable flags',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: { selection: true, default_selection: 'row' }
+        });
+        await page.locator('#grid-engine tbody tr').nth(1)
+            .locator('td').nth(1).click();
+
+        const result = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            const snapshot = () => ({
+                selection: ext.selection,
+                editable: ext.editable,
+                selected: ext.getSelectedValues(),
+                selectedRows: ext.getSelectedRows().length,
+                falseRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="false"]').length,
+                selectedAttrs: table.querySelectorAll(
+                    'tbody tr[aria-selected]').length
+            });
+            const initial = snapshot();
+            ext.toggle();
+            const toggled = snapshot();
+            ext.reset();
+            const reset = snapshot();
+            ext.toggle();
+            const editToggled = snapshot();
+            ext.reset();
+            return { initial, toggled, reset, editToggled };
+        });
+
+        expect(result.initial).toEqual({
+            selection: true,
+            editable: false,
+            selected: [['North', 'Gadget', '3', '240.25']],
+            selectedRows: 1,
+            falseRows: 5,
+            selectedAttrs: 6
+        });
+        expect(result.toggled).toEqual({
+            selection: false,
+            editable: true,
+            selected: [],
+            selectedRows: 0,
+            falseRows: 0,
+            selectedAttrs: 0
+        });
+        expect(result.reset).toEqual({
+            selection: true,
+            editable: false,
+            selected: [],
+            selectedRows: 0,
+            falseRows: 6,
+            selectedAttrs: 6
+        });
+        expect(result.editToggled).toEqual({
+            selection: false,
+            editable: true,
+            selected: [],
+            selectedRows: 0,
+            falseRows: 0,
+            selectedAttrs: 0
+        });
+    });
+
 test('inline editors commit, cancel and move with Tab', async ({ page }) => {
     await mountEngine(page, {
         grid: {
@@ -1761,17 +1832,44 @@ test('legacy mode routes to ezEditTable and preserves its option surface',
             ext.cancelEdit();
             const editCalls = calls.length - editStart;
 
-            const toggleSetStart = calls.length;
+            const propertyOffStart = calls.length;
+            ext.selection = false;
+            ext.editable = false;
+            const propertyOffCalls = calls.slice(propertyOffStart);
+            const propertyOff = {
+                selection: ext.selection,
+                editable: ext.editable
+            };
+            const propertyOnStart = calls.length;
+            ext.selection = true;
+            ext.editable = true;
+            const propertyOnCalls = calls.slice(propertyOnStart);
+            const propertyOn = {
+                selection: ext.selection,
+                editable: ext.editable
+            };
+
+            const toggleOffStart = calls.length;
             ext.toggle();
-            const toggleSet = calls.slice(toggleSetStart);
-            et.editable = true;
-            et.selection = true;
-            const toggleRemoveStart = calls.length;
+            const toggleOff = calls.slice(toggleOffStart);
+            const toggleOffState = {
+                selection: ext.selection,
+                editable: ext.editable
+            };
+            const toggleOnStart = calls.length;
             ext.toggle();
-            const toggleRemove = calls.slice(toggleRemoveStart);
+            const toggleOn = calls.slice(toggleOnStart);
+            const toggleOnState = {
+                selection: ext.selection,
+                editable: ext.editable
+            };
             const resetStart = calls.length;
             ext.reset();
             const resetCalls = calls.slice(resetStart);
+            const resetState = {
+                selection: ext.selection,
+                editable: ext.editable
+            };
 
             const evt = { type: 'keydown' };
             cfg.on_before_selected_row.call(et, et, rows[1], evt);
@@ -1788,8 +1886,9 @@ test('legacy mode routes to ezEditTable and preserves its option surface',
 
             return {
                 initCalls, options, state, delegated, selectionCalls,
-                editCalls, toggleSet, toggleRemove, resetCalls, callbacks,
-                action
+                editCalls, propertyOffCalls, propertyOff, propertyOnCalls,
+                propertyOn, toggleOn, toggleOff, toggleOffState, toggleOnState,
+                resetCalls, resetState, callbacks, action
             };
         });
 
@@ -1830,15 +1929,41 @@ test('legacy mode routes to ezEditTable and preserves its option surface',
             'Selection.ClearSelections'
         ]);
         expect(result.editCalls).toBe(0);
-        expect(result.toggleSet).toEqual([
-            'Editable.Set', 'Selection.Set'
+        expect(result.propertyOffCalls).toEqual([
+            'Selection.Remove', 'Editable.Remove'
         ]);
-        expect(result.toggleRemove).toEqual([
+        expect(result.propertyOff).toEqual({
+            selection: false,
+            editable: false
+        });
+        expect(result.propertyOnCalls).toEqual([
+            'Selection.Set', 'Editable.Set'
+        ]);
+        expect(result.propertyOn).toEqual({
+            selection: true,
+            editable: true
+        });
+        expect(result.toggleOff).toEqual([
             'Editable.Remove', 'Selection.Remove'
         ]);
+        expect(result.toggleOffState).toEqual({
+            selection: false,
+            editable: false
+        });
+        expect(result.toggleOn).toEqual([
+            'Editable.Set', 'Selection.Set'
+        ]);
+        expect(result.toggleOnState).toEqual({
+            selection: true,
+            editable: true
+        });
         expect(result.resetCalls).toEqual([
             'Selection.Set', 'Editable.Set'
         ]);
+        expect(result.resetState).toEqual({
+            selection: true,
+            editable: true
+        });
         expect(result.callbacks).toEqual([
             {
                 name: 'beforeRow',
@@ -1907,6 +2032,28 @@ test('ezEditTable dependency config routes to legacy and retains options',
         });
     });
 
+test('startRow: 0 selects legacy mode and reaches ezEditTable',
+    async ({ page }) => {
+        await mountLegacy(page, { startRow: 0, actions: undefined });
+
+        const result = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const et = window.__editTable;
+            return {
+                legacyInstance: ext._ezEditTable === et,
+                startRow: et.startRow,
+                tableRole: tf.dom().getAttribute('role')
+            };
+        });
+
+        expect(result).toEqual({
+            legacyInstance: true,
+            startRow: 0,
+            tableRole: null
+        });
+    });
+
 test('every ezEditTable dependency option selects legacy mode',
     async ({ page }) => {
         await page.goto(FIXTURE);
@@ -1928,6 +2075,8 @@ test('every ezEditTable dependency option selects legacy mode',
                 stylesheet: { stylesheet: '/vendor/et.css' },
                 stylesheet_name: { stylesheet_name: 'EtCss' },
                 startRow: { startRow: 1 },
+                startRowZero: { startRow: 0 },
+                actions: { actions: { delete: {} } },
                 native: { selection: true }
             };
             const out = {};
@@ -1946,6 +2095,8 @@ test('every ezEditTable dependency option selects legacy mode',
             stylesheet: true,
             stylesheet_name: true,
             startRow: true,
+            startRowZero: true,
+            actions: true,
             native: false
         });
     });

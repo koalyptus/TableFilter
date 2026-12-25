@@ -10,16 +10,16 @@ import AdapterEzEditTable from './adapterEzEditTable.js';
  * PageUp/PageDown, type-ahead), row/cell/both selection with callbacks,
  * and inline cell editors from `cell_editors`.
  *
- * Pass `mode: 'legacy'` or any ezEditTable dependency option (`filename`,
+ * Pass `mode: 'legacy'`, any ezEditTable dependency option (`filename`,
  * `vendor_path`, `load_stylesheet`, `stylesheet`, `stylesheet_name`,
- * `startRow`) to load the external ezEditTable library through its adapter.
- * Removing those dependency options selects the native mode.
+ * `startRow`) or `actions` to load the external ezEditTable library through
+ * its adapter. Removing those options selects the native mode.
  *
- * Both modes expose the legacy option surface: `selection`,
+ * Both modes preserve the legacy option surface: `selection`,
  * `default_selection` (`row`/`cell`/`both`), `editable`,
  * `on_before_selected_row`, `on_after_selected_row`,
  * `on_before_selected_cell`, `on_after_selected_cell`, `on_validate_row`,
- * `editor_model`, `cell_editors`, `actions`.
+ * `cell_editors`. `editor_model` and `actions` apply in legacy mode.
  */
 export default class AdvancedGrid {
 
@@ -38,7 +38,8 @@ export default class AdvancedGrid {
         const legacyMode = Boolean(this.cfg.mode === 'legacy' ||
             this.cfg.filename || this.cfg.vendor_path ||
             this.cfg.load_stylesheet || this.cfg.stylesheet ||
-            this.cfg.stylesheet_name || this.cfg.startRow);
+            this.cfg.stylesheet_name || this.cfg.startRow !== undefined ||
+            this.cfg.actions);
 
         this._legacyMode = legacyMode;
 
@@ -259,15 +260,26 @@ export default class AdvancedGrid {
      * @type {Boolean}
      */
     get selection() {
-        return this._legacyMode ?
-            Boolean(this.cfg.selection) :
-            Boolean(this._impl && this._impl.selection);
+        if (this._legacyMode) {
+            const ezEditTable = this._ezEditTable;
+            return ezEditTable && ezEditTable.selection !== undefined ?
+                Boolean(ezEditTable.selection) :
+                Boolean(this.cfg.selection);
+        }
+        return Boolean(this._impl && this._impl.selection);
     }
 
     set selection(value) {
         const enabled = Boolean(value);
         if (this._legacyMode) {
             this.cfg.selection = enabled;
+            const ezEditTable = this._ezEditTable;
+            const selection = ezEditTable && ezEditTable.Selection;
+            if (selection) {
+                const method = enabled ?
+                    selection['Set'] : selection['Remove'];
+                method.call(selection);
+            }
         } else if (this._impl) {
             this._impl.selection = enabled;
         }
@@ -279,15 +291,26 @@ export default class AdvancedGrid {
      * @type {Boolean}
      */
     get editable() {
-        return this._legacyMode ?
-            Boolean(this.cfg.editable) :
-            Boolean(this._impl && this._impl.editable);
+        if (this._legacyMode) {
+            const ezEditTable = this._ezEditTable;
+            return ezEditTable && ezEditTable.editable !== undefined ?
+                Boolean(ezEditTable.editable) :
+                Boolean(this.cfg.editable);
+        }
+        return Boolean(this._impl && this._impl.editable);
     }
 
     set editable(value) {
         const enabled = Boolean(value);
         if (this._legacyMode) {
             this.cfg.editable = enabled;
+            const ezEditTable = this._ezEditTable;
+            const editable = ezEditTable && ezEditTable.Editable;
+            if (editable) {
+                const method = enabled ?
+                    editable['Set'] : editable['Remove'];
+                method.call(editable);
+            }
         } else if (this._impl) {
             this._impl.editable = enabled;
         }

@@ -124,12 +124,13 @@ export default class AdapterEzEditTable extends Feature {
 
         //if thead exists and startRow not specified, startRow is calculated
         //automatically by EditTable
-        if (thead.length > 0 && !cfg.startRow) {
+        if (thead.length > 0 && cfg.startRow === undefined) {
             startRow = undefined;
         }
         //otherwise startRow config property if any or TableFilter refRow
         else {
-            startRow = cfg.startRow || tf.refRow;
+            startRow = cfg.startRow !== undefined ?
+                cfg.startRow : tf.refRow;
         }
 
         cfg.base_path = cfg.base_path || tf.basePath + 'ezEditTable/';
