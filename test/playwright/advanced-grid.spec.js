@@ -912,6 +912,146 @@ test('callbacks receive ezEditTable-compatible Selection facade',
         ]);
     });
 
+test('native Selection facade exposes legacy row and cell helpers',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: { selection: true, default_selection: 'both' }
+        });
+
+        const result = await page.evaluate(() => {
+            const tf = window.__tf;
+            const grid = tf.extension('advancedGrid')._impl;
+            const selection = grid.Selection;
+            const {
+                GetRowValues: getRowValues,
+                IsRowSelected: isRowSelected,
+                IsCellSelected: isCellSelected,
+                SelectRow: selectRow,
+                SelectCell: selectCell,
+                DeselectRow: deselectRow,
+                DeselectCell: deselectCell,
+                SelectRowsByIndexes: selectRowsByIndexes,
+                ClearSelections: clearSelections,
+                GetSelectedValues: getSelectedValues,
+                GetActiveRowValues: getActiveRowValues
+            } = selection;
+            const table = tf.dom();
+            const rows = table.tBodies[0].rows;
+            const row = rows[0];
+            const cell = row.cells[1];
+
+            const initial = {
+                rowValues: getRowValues(row),
+                nullValues: getRowValues(null),
+                rowSelected: isRowSelected(row),
+                cellSelected: isCellSelected(cell),
+                selectedRows: selection.selectedRows.length
+            };
+
+            const legacyEvt = { type: 'legacy' };
+            selectRow(row, legacyEvt);
+            const selectedRow = {
+                activeRow: selection.activeRow === row,
+                activeCell: selection.activeCell === row.cells[0],
+                rowSelected: isRowSelected(row),
+                cellSelected: isCellSelected(row.cells[0]),
+                selectedRows: selection.selectedRows
+                    .map((item) => item === row),
+                selectedValues: getSelectedValues(),
+                activeRowValues: getActiveRowValues()
+            };
+
+            deselectRow(row);
+            const rowDeselected = {
+                rowSelected: isRowSelected(row),
+                cellSelected: isCellSelected(row.cells[0])
+            };
+
+            selectRowsByIndexes([rows[1].rowIndex, rows[2].rowIndex]);
+            const multipleRows = {
+                firstSelected: isRowSelected(rows[1]),
+                secondSelected: isRowSelected(rows[2]),
+                activeRow: selection.activeRow === rows[2],
+                activeCell: selection.activeCell === rows[2].cells[0],
+                selectedValues: getSelectedValues()
+            };
+
+            const targetCell = rows[3].cells[2];
+            selectCell(targetCell, legacyEvt);
+            const selectedCell = {
+                cellSelected: isCellSelected(targetCell),
+                rowSelected: isRowSelected(rows[3]),
+                activeCell: selection.activeCell === targetCell,
+                rowValues: getRowValues(rows[3])
+            };
+
+            deselectCell(targetCell);
+            const cellDeselected = {
+                cellSelected: isCellSelected(targetCell),
+                rowSelected: isRowSelected(rows[3])
+            };
+
+            clearSelections();
+            const cleared = {
+                rowSelected: isRowSelected(rows[2]),
+                cellSelected: isCellSelected(rows[2].cells[0]),
+                selectedRows: selection.selectedRows.length
+            };
+
+            return {
+                initial, selectedRow, rowDeselected, multipleRows,
+                selectedCell, cellDeselected, cleared
+            };
+        });
+
+        expect(result.initial).toEqual({
+            rowValues: ['North', 'Widget', '2', '125.50'],
+            nullValues: [],
+            rowSelected: false,
+            cellSelected: false,
+            selectedRows: 0
+        });
+        expect(result.selectedRow).toEqual({
+            activeRow: true,
+            activeCell: true,
+            rowSelected: true,
+            cellSelected: true,
+            selectedRows: [true],
+            selectedValues: [
+                ['North', 'Widget', '2', '125.50']
+            ],
+            activeRowValues: ['North', 'Widget', '2', '125.50']
+        });
+        expect(result.rowDeselected).toEqual({
+            rowSelected: false,
+            cellSelected: true
+        });
+        expect(result.multipleRows).toEqual({
+            firstSelected: false,
+            secondSelected: true,
+            activeRow: true,
+            activeCell: true,
+            selectedValues: [
+                ['South', 'Widget', '4', '410.00']
+            ]
+        });
+        expect(result.selectedCell).toEqual({
+            cellSelected: true,
+            rowSelected: true,
+            activeCell: true,
+            rowValues: ['South', 'Gadget', '5', '625.10']
+        });
+        expect(result.cellDeselected).toEqual({
+            cellSelected: false,
+            rowSelected: true
+        });
+        expect(result.cleared).toEqual({
+            rowSelected: false,
+            cellSelected: false,
+            selectedRows: 0
+        });
+    });
+
 test('both selection marks row and cell aria-selected together',
     async ({ page }) => {
         await mountEngine(page, {

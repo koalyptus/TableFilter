@@ -112,8 +112,19 @@ export default class ApgDataGrid {
             GetActiveRowValues: () => this.getActiveRowValues(),
             GetSelectedRows: () => this.getSelectedRows(),
             GetSelectedValues: () => this.getSelectedValues(),
+            GetRowValues: (row) => this.getRowValues(row),
             SelectRowByIndex: (index) => this.selectRow(index),
-            SelectCell: (cell) => this.selectCell(cell),
+            SelectRowsByIndexes: (indexes) => {
+                if (isArray(indexes)) {
+                    indexes.forEach((index) => this.selectRow(index));
+                }
+            },
+            SelectRow: (row, evt) => this.selectRow(row, evt),
+            SelectCell: (cell, evt) => this.selectCell(cell, evt),
+            DeselectRow: (row) => this.deselectRow(row),
+            DeselectCell: (cell) => this.deselectCell(cell),
+            IsRowSelected: (row) => this.isRowSelected(row),
+            IsCellSelected: (cell) => this.isCellSelected(cell),
             ClearSelections: () => this.clearSelections(),
             Set: () => {
                 this.selection = true;
@@ -125,6 +136,20 @@ export default class ApgDataGrid {
                 this._removeSelectionAttributes();
             }
         };
+        Object.defineProperties(this.Selection, {
+            activeRow: {
+                get: () => this.activeRow,
+                enumerable: true
+            },
+            activeCell: {
+                get: () => this.activeCell,
+                enumerable: true
+            },
+            selectedRows: {
+                get: () => this.getSelectedRows(),
+                enumerable: true
+            }
+        });
     }
 
     /**
@@ -198,16 +223,24 @@ export default class ApgDataGrid {
     }
 
     /**
-     * Returns the values of the active row.
+     * Returns the cell texts for a row.
+     * @param {?HTMLTableRowElement} row Table row
      * @returns {Array<String>} Cell texts
      */
-    getActiveRowValues() {
-        const row = this.getActiveRow();
+    getRowValues(row) {
         if (!row) {
             return [];
         }
         return Array.prototype.map.call(row.cells,
             (cell) => getText(cell));
+    }
+
+    /**
+     * Returns the values of the active row.
+     * @returns {Array<String>} Cell texts
+     */
+    getActiveRowValues() {
+        return this.getRowValues(this.getActiveRow());
     }
 
     /**
@@ -230,14 +263,15 @@ export default class ApgDataGrid {
      */
     getSelectedValues() {
         return this.getSelectedRows().map((row) =>
-            Array.prototype.map.call(row.cells, (cell) => getText(cell)));
+            this.getRowValues(row));
     }
 
     /**
      * Selects a row by index or element.
      * @param {Number|HTMLTableRowElement} row Row index or element
+     * @param {?Event} [evt] Originating event
      */
-    selectRow(row) {
+    selectRow(row, evt) {
         if (typeof row === 'number') {
             row = this.tf.dom().rows[row];
         }
@@ -249,14 +283,15 @@ export default class ApgDataGrid {
             return;
         }
         this._setActiveCell(cell);
-        this._applySelection(cell, null);
+        this._applySelection(cell, evt || null);
     }
 
     /**
      * Selects a cell by index or element.
      * @param {Number|HTMLTableCellElement} cell Cell index or element
+     * @param {?Event} [evt] Originating event
      */
-    selectCell(cell) {
+    selectCell(cell, evt) {
         if (typeof cell === 'number') {
             cell = this.activeRow ? this.activeRow.cells[cell] : null;
         }
@@ -264,7 +299,47 @@ export default class ApgDataGrid {
             return;
         }
         this._setActiveCell(cell);
-        this._applySelection(cell, null);
+        this._applySelection(cell, evt || null);
+    }
+
+    /**
+     * Clears selection from a row.
+     * @param {HTMLTableRowElement} row Row to deselect
+     */
+    deselectRow(row) {
+        if (row && this.selectedRow === row) {
+            this._clearRowSelection(row);
+            this.selectedRow = null;
+        }
+    }
+
+    /**
+     * Clears selection from a cell.
+     * @param {HTMLTableCellElement} cell Cell to deselect
+     */
+    deselectCell(cell) {
+        if (cell && this.selectedCell === cell) {
+            this._clearCellSelection(cell);
+            this.selectedCell = null;
+        }
+    }
+
+    /**
+     * Reports whether a row is selected.
+     * @param {HTMLTableRowElement} row Row to test
+     * @returns {Boolean} Whether the row is selected
+     */
+    isRowSelected(row) {
+        return Boolean(row && this.selectedRow === row);
+    }
+
+    /**
+     * Reports whether a cell is selected.
+     * @param {HTMLTableCellElement} cell Cell to test
+     * @returns {Boolean} Whether the cell is selected
+     */
+    isCellSelected(cell) {
+        return Boolean(cell && this.selectedCell === cell);
     }
 
     /**

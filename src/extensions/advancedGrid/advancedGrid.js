@@ -19,7 +19,9 @@ import AdapterEzEditTable from './adapterEzEditTable.js';
  * `default_selection` (`row`/`cell`/`both`), `editable`,
  * `on_before_selected_row`, `on_after_selected_row`,
  * `on_before_selected_cell`, `on_after_selected_cell`, `on_validate_row`,
- * `cell_editors`. `editor_model` and `actions` apply in legacy mode.
+ * `cell_editors`. Native selection and validation callbacks receive the grid
+ * controller with `defaultSelection` and a legacy `Selection` façade.
+ * `editor_model` and `actions` apply in legacy mode.
  */
 export default class AdvancedGrid {
 
