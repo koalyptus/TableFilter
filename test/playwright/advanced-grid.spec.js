@@ -923,6 +923,137 @@ test('both selection marks row and cell aria-selected together',
         expect(cleared.selected).toEqual([]);
     });
 
+test('toggle off clears selection state and toggle on selects again',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: { selection: true, default_selection: 'both' },
+            record: true
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            return {
+                selection: ext.selection,
+                editable: ext.editable,
+                selected: ext.getSelectedValues(),
+                selectedRows: ext.getSelectedRows().length,
+                trueAttrs: table.querySelectorAll(
+                    'tbody [aria-selected="true"]').length,
+                falseRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="false"]').length,
+                falseCells: table.querySelectorAll(
+                    'tbody td[aria-selected="false"]').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length,
+                events: window.__gridEvents.slice()
+            };
+        });
+        const clickSelectedCell = () => page.locator(
+            '#grid-engine tbody tr').nth(1).locator('td').nth(1).click();
+
+        await clickSelectedCell();
+        expect(await read()).toMatchObject({
+            selection: true,
+            editable: false,
+            selected: [['North', 'Gadget', '3', '240.25']],
+            selectedRows: 1,
+            trueAttrs: 2,
+            rowClasses: 1,
+            cellClasses: 1
+        });
+
+        const disabled = await page.evaluate(() => {
+            window.__gridEvents.length = 0;
+            window.__tf.extension('advancedGrid').toggle();
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            return {
+                selection: ext.selection,
+                editable: ext.editable,
+                selected: ext.getSelectedValues(),
+                selectedRows: ext.getSelectedRows().length,
+                selectedAttrs: table.querySelectorAll(
+                    'tbody [aria-selected]').length,
+                rowClasses: table.querySelectorAll(
+                    '.ezSelectedRow').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length
+            };
+        });
+        expect(disabled).toEqual({
+            selection: false,
+            editable: true,
+            selected: [],
+            selectedRows: 0,
+            selectedAttrs: 0,
+            rowClasses: 0,
+            cellClasses: 0
+        });
+        expect(await read()).toMatchObject({ events: [] });
+
+        await clickSelectedCell();
+        expect(await read()).toMatchObject({
+            selection: false,
+            selected: [],
+            selectedRows: 0,
+            trueAttrs: 0,
+            rowClasses: 0,
+            cellClasses: 0,
+            events: []
+        });
+
+        const enabled = await page.evaluate(() => {
+            const ext = window.__tf.extension('advancedGrid');
+            ext.toggle();
+            const table = window.__tf.dom();
+            return {
+                selection: ext.selection,
+                editable: ext.editable,
+                selected: ext.getSelectedValues(),
+                selectedRows: ext.getSelectedRows().length,
+                falseRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="false"]').length,
+                falseCells: table.querySelectorAll(
+                    'tbody td[aria-selected="false"]').length,
+                rowClasses: table.querySelectorAll(
+                    '.ezSelectedRow').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length
+            };
+        });
+        expect(enabled).toEqual({
+            selection: true,
+            editable: false,
+            selected: [],
+            selectedRows: 0,
+            falseRows: 6,
+            falseCells: 24,
+            rowClasses: 0,
+            cellClasses: 0
+        });
+
+        await page.evaluate(() => {
+            window.__gridEvents.length = 0;
+        });
+        await clickSelectedCell();
+        const reselected = await read();
+        expect(reselected).toMatchObject({
+            selection: true,
+            selected: [['North', 'Gadget', '3', '240.25']],
+            selectedRows: 1,
+            trueAttrs: 2,
+            rowClasses: 1,
+            cellClasses: 1
+        });
+        expect(reselected.events.map((entry) => entry.name)).toEqual([
+            'before:cell', 'after:cell'
+        ]);
+    });
+
 test('inline editors commit, cancel and move with Tab', async ({ page }) => {
     await mountEngine(page, {
         grid: {

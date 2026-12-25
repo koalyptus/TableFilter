@@ -53,11 +53,8 @@ export default class ApgDataGrid {
             .toLowerCase();
         this.defaultSelection = SELECTION_MODES.indexOf(mode) !== -1 ?
             mode : 'row';
-        this.selectionModel = defaultsStr(this.cfg.selection_model, 'single');
-        this.editorModel = defaultsStr(this.cfg.editor_model, 'cell');
         this.cellEditors = isArray(this.cfg.cell_editors) ?
             this.cfg.cell_editors : [];
-        this.actions = isObj(this.cfg.actions) ? this.cfg.actions : {};
 
         this.activeRowCss = defaultsStr(this.cfg.active_row_css,
             'ezActiveRow');
@@ -945,9 +942,9 @@ export default class ApgDataGrid {
      */
     _setSelection(row, cell) {
         if (!this.selection) {
-            return;
-        }
-        if (this.defaultSelection === 'row') {
+            row = null;
+            cell = null;
+        } else if (this.defaultSelection === 'row') {
             cell = null;
         } else if (this.defaultSelection === 'cell') {
             row = null;
