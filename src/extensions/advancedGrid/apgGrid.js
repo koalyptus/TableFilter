@@ -100,6 +100,31 @@ export default class ApgDataGrid {
         this._onFocusIn = (evt) => this._handleFocusIn(evt);
         this._onRefresh = () => this._refresh();
         this._onPageChange = () => this._refresh();
+
+        /**
+         * Legacy ezEditTable Selection-compatible facade exposed to
+         * selection and validation callbacks.
+         * @type {Object}
+         */
+        this.Selection = {
+            GetActiveCell: () => this.getActiveCell(),
+            GetActiveRow: () => this.getActiveRow(),
+            GetActiveRowValues: () => this.getActiveRowValues(),
+            GetSelectedRows: () => this.getSelectedRows(),
+            GetSelectedValues: () => this.getSelectedValues(),
+            SelectRowByIndex: (index) => this.selectRow(index),
+            SelectCell: (cell) => this.selectCell(cell),
+            ClearSelections: () => this.clearSelections(),
+            Set: () => {
+                this.selection = true;
+                this._decorate();
+            },
+            Remove: () => {
+                this.selection = false;
+                this.clearSelections();
+                this._removeSelectionAttributes();
+            }
+        };
     }
 
     /**

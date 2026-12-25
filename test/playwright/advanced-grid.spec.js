@@ -82,6 +82,7 @@ async function mountEngine(page, {
         document.body.appendChild(table);
 
         window.__gridEvents = [];
+        window.__callbackArgs = [];
         window.__cellEdits = [];
         const record = (name) => function (grid, element, evt) {
             const row = element && element.parentNode &&
@@ -98,8 +99,28 @@ async function mountEngine(page, {
                 selected: grid && typeof grid.getSelectedValues ===
                     'function' ? grid.getSelectedValues() : null,
                 hasApi: Boolean(grid &&
-                    typeof grid.getSelectedValues === 'function')
+                    typeof grid.getSelectedValues === 'function' &&
+                    grid.Selection &&
+                    typeof grid.Selection.GetActiveRowValues ===
+                        'function' &&
+                    typeof grid.Selection.GetSelectedValues ===
+                        'function')
             });
+            if (grid && grid.Selection) {
+                const selection = grid.Selection;
+                const getActiveRowValues =
+                    selection['GetActiveRowValues'];
+                const getSelectedValues =
+                    selection['GetSelectedValues'];
+                window.__callbackArgs.push({
+                    name,
+                    activeRowValues:
+                        getActiveRowValues.call(selection),
+                    selectedValues:
+                        getSelectedValues.call(selection),
+                    defaultSelection: grid.defaultSelection
+                });
+            }
         };
 
         const gridCfg = Object.assign({ name: 'advancedGrid' }, opts.grid);
@@ -832,6 +853,63 @@ test('cell selection tracks aria-selected and fires cell callbacks',
             .map(() => Array(4).fill('false')));
         expect(cleared.selected).toEqual([]);
         expect(cleared.selectedRows).toBe(0);
+    });
+
+test('callbacks receive ezEditTable-compatible Selection facade',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: { selection: true, default_selection: 'both' },
+            record: true
+        });
+
+        await page.locator('#grid-engine tbody tr').nth(1)
+            .locator('td').nth(1).click();
+        await page.keyboard.press('Enter');
+        await page.locator('#grid-engine tbody tr').nth(2)
+            .locator('td').nth(1).dblclick();
+
+        const args = await page.evaluate(() =>
+            window.__callbackArgs.slice());
+        const firstRow = ['North', 'Gadget', '3', '240.25'];
+        const secondRow = ['South', 'Widget', '4', '410.00'];
+        expect(args).toEqual([
+            {
+                name: 'before:cell',
+                activeRowValues: firstRow,
+                selectedValues: [],
+                defaultSelection: 'both'
+            },
+            {
+                name: 'after:cell',
+                activeRowValues: firstRow,
+                selectedValues: [firstRow],
+                defaultSelection: 'both'
+            },
+            {
+                name: 'validate',
+                activeRowValues: firstRow,
+                selectedValues: [firstRow],
+                defaultSelection: 'both'
+            },
+            {
+                name: 'before:cell',
+                activeRowValues: secondRow,
+                selectedValues: [firstRow],
+                defaultSelection: 'both'
+            },
+            {
+                name: 'after:cell',
+                activeRowValues: secondRow,
+                selectedValues: [secondRow],
+                defaultSelection: 'both'
+            },
+            {
+                name: 'validate',
+                activeRowValues: secondRow,
+                selectedValues: [secondRow],
+                defaultSelection: 'both'
+            }
+        ]);
     });
 
 test('both selection marks row and cell aria-selected together',
