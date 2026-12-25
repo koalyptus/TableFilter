@@ -29,8 +29,10 @@ async function scanStatusBar(page, testInfo) {
     // The scan runs on a displayed message: the bar starts empty, so
     // show the feature's filtering message and wait for its text in
     // the message node.
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
         const statusBar = window.tf.feature('statusBar');
+        statusBar.delay = 60000;
+        await new Promise((resolve) => setTimeout(resolve, 350));
         statusBar.message(statusBar.msgFilter);
     });
     await page.waitForFunction(() => {
