@@ -26,24 +26,41 @@ async function scanStatusBar(page, testInfo) {
     expect(scope.hasMessageNode,
         'status bar scope contains no message node').toBe(true);
 
-    // The scan runs on a displayed message: the bar starts empty, so
-    // show the feature's filtering message and wait for its text in
-    // the message node.
-    await page.evaluate(async () => {
+    // The scan runs on a displayed message. Show the feature's filtering
+    // message, wait for its text in the message node, and re-show it
+    // whenever a pending init clear empties the node.
+    await page.evaluate(() => {
         const statusBar = window.tf.feature('statusBar');
-        statusBar.delay = 60000;
-        await new Promise((resolve) => setTimeout(resolve, 350));
-        statusBar.message(statusBar.msgFilter);
+        const show = () => {
+            const msg = statusBar.msgContainer;
+            if (msg && !msg.textContent) {
+                statusBar.message(statusBar.msgFilter);
+            }
+        };
+        window.__statusMessageObserver = new MutationObserver(show);
+        window.__statusMessageObserver.observe(statusBar.msgContainer, {
+            childList: true,
+            characterData: true,
+            subtree: true
+        });
+        show();
     });
     await page.waitForFunction(() => {
         const msg = window.tf.feature('statusBar').msgContainer;
         return Boolean(msg && msg.textContent);
     }, null, { timeout: 15000 });
 
-    return scanAccessibility(
-        page, testInfo, `status bar on ${DEMO_PAGE}`,
-        { include: scope.selector }
-    );
+    try {
+        return await scanAccessibility(
+            page, testInfo, `status bar on ${DEMO_PAGE}`,
+            { include: scope.selector }
+        );
+    } finally {
+        await page.evaluate(() => {
+            window.__statusMessageObserver.disconnect();
+            delete window.__statusMessageObserver;
+        });
+    }
 }
 
 test(`Axe zero-violations: status bar on ${DEMO_PAGE}`, async (
