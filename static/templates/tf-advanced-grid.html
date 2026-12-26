@@ -19,7 +19,7 @@
     perform type-ahead in the current column. Selection modes: row, cell, or
     both. Inline cell editing via <code>cell_editors</code>;
     <code>Enter</code>, <code>Space</code> and <code>F2</code> open the cell
-    editor.
+    editor. The Year column uses a select filter and a drop-down cell editor.
 </p>
 <p>
     The shipped stylesheet paints the table, filter row and pager; this page
@@ -28,7 +28,8 @@
 
 <table-filter
     base-path="../dist/tablefilter/"
-    col-types='["string","string","number","formatted-number"]'
+    col-types='["string","string","number","formatted-number","number"]'
+    col-4="select"
     paging='{"length":3}'
     btn-reset="true"
     extensions='[
@@ -42,7 +43,8 @@
                 {"type":"input","attributes":[["title","Edit Region"]]},
                 {"type":"input","attributes":[["title","Edit Product"]]},
                 {"type":"input","attributes":[["title","Edit Units"]]},
-                {"type":"input","attributes":[["title","Edit Revenue"]]}
+                {"type":"input","attributes":[["title","Edit Revenue"]]},
+                {"type":"select","attributes":[["title","Edit Year"]]}
             ]
         }
     ]'
@@ -54,6 +56,7 @@
                 <th>Product</th>
                 <th>Units</th>
                 <th>Revenue</th>
+                <th>Year</th>
             </tr>
         </thead>
         <tbody>
@@ -62,36 +65,42 @@
                 <td>Widget</td>
                 <td>2</td>
                 <td>125.50</td>
+                <td>2022</td>
             </tr>
             <tr>
                 <td>North</td>
                 <td>Gadget</td>
                 <td>3</td>
                 <td>240.25</td>
+                <td>2023</td>
             </tr>
             <tr>
                 <td>South</td>
                 <td>Widget</td>
                 <td>4</td>
                 <td>410.00</td>
+                <td>2024</td>
             </tr>
             <tr>
                 <td>South</td>
                 <td>Gadget</td>
                 <td>5</td>
                 <td>625.10</td>
+                <td>2022</td>
             </tr>
             <tr>
                 <td>West</td>
                 <td>Widget</td>
                 <td>6</td>
                 <td>730.20</td>
+                <td>2023</td>
             </tr>
             <tr>
                 <td>West</td>
                 <td>Gadget</td>
                 <td>7</td>
                 <td>840.30</td>
+                <td>2024</td>
             </tr>
         </tbody>
     </table>

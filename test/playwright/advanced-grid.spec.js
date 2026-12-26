@@ -2845,7 +2845,7 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
                 selection: ext.selection,
                 editable: ext.editable,
                 defaultSelection: ext.defaultSelection,
-                filterLabels: [0, 1, 2, 3].map((idx) =>
+                filterLabels: [0, 1, 2, 3, 4].map((idx) =>
                     tf.getFilterElement(idx).getAttribute('aria-label')),
                 sortHeaders: table.querySelectorAll(
                     'thead tf-sort-header').length,
@@ -2874,10 +2874,11 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             defaultSelection: 'both',
             filterLabels: [
                 'Filter by Region', 'Filter by Product',
-                'Filter by Units', 'Filter by Revenue'
+                'Filter by Units', 'Filter by Revenue',
+                'Filter by Year'
             ],
-            sortHeaders: 4,
-            ariaSorts: ['none', 'none', 'none', 'none'],
+            sortHeaders: 5,
+            ariaSorts: ['none', 'none', 'none', 'none', 'none'],
             helpHost: true,
             toolbarSibling: true,
             toolbarInTable: false,
@@ -2988,3 +2989,132 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
         });
         expect(errors).toEqual([]);
     });
+
+test('advancedGrid demo year column uses a select filter and ' +
+    'drop-down editor', async ({ page }) => {
+    await page.goto(`/${DEMO_PAGE}`);
+    await page.waitForFunction(() => {
+        const el = document.querySelector('table-filter');
+        const ext = el && el.tf && el.tf.extension('advancedGrid');
+        return Boolean(el && el.tf && el.tf.isInitialized() &&
+            ext && ext.initialized);
+    }, null, { timeout: 15000 });
+
+    const filter = await page.evaluate(() => {
+        const tf = document.querySelector('table-filter').tf;
+        const filter = tf.getFilterElement(4);
+        return {
+            tag: filter.nodeName,
+            label: filter.getAttribute('aria-label'),
+            options: Array.from(filter.options)
+                .filter((option) => option.value !== '')
+                .map((option) => option.value)
+        };
+    });
+    expect(filter).toEqual({
+        tag: 'SELECT',
+        label: 'Filter by Year',
+        options: ['2022', '2023', '2024']
+    });
+
+    const readEditor = () => page.evaluate(() => {
+        const tf = document.querySelector('table-filter').tf;
+        const ext = tf.extension('advancedGrid');
+        const cell = ext.getActiveCell();
+        const editor = cell && cell.querySelector('select.ezSelectEditor');
+        return {
+            activeRow: cell && cell.parentNode.rowIndex,
+            activeColumn: cell && cell.cellIndex,
+            editing: Boolean(ext._impl.editing),
+            editor: editor && {
+                tag: editor.nodeName,
+                title: editor.getAttribute('title'),
+                label: editor.getAttribute('aria-label'),
+                value: editor.value,
+                options: Array.from(editor.options)
+                    .map((option) => option.value),
+                focused: document.activeElement === editor
+            }
+        };
+    });
+
+    await page.locator('#sales-demo tbody tr').first()
+        .locator('td').nth(4).click();
+    await page.keyboard.press('Enter');
+    expect(await readEditor()).toEqual({
+        activeRow: 2,
+        activeColumn: 4,
+        editing: true,
+        editor: {
+            tag: 'SELECT',
+            title: 'Edit Year',
+            label: 'Edit Year',
+            value: '2022',
+            options: ['2022', '2023', '2024'],
+            focused: true
+        }
+    });
+
+    await page.keyboard.press('ArrowDown');
+    expect(await readEditor()).toMatchObject({
+        activeRow: 2,
+        activeColumn: 4,
+        editing: true,
+        editor: { value: '2023', focused: true }
+    });
+
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Tab');
+    const committed = await page.evaluate(() => {
+        const tf = document.querySelector('table-filter').tf;
+        const ext = tf.extension('advancedGrid');
+        const row = tf.dom().tBodies[0].rows[0];
+        const cell = row.cells[4];
+        const active = ext.getActiveCell();
+        return {
+            text: cell.textContent,
+            modified: cell.classList.contains('ezModifiedCell'),
+            editor: Boolean(cell.querySelector('select')),
+            activeRow: active.parentNode.rowIndex,
+            activeColumn: active.cellIndex,
+            focused: document.activeElement === active
+        };
+    });
+    expect(committed).toEqual({
+        text: '2024',
+        modified: true,
+        editor: false,
+        activeRow: 3,
+        activeColumn: 0,
+        focused: true
+    });
+
+    await page.locator('#sales-demo tbody tr').nth(1)
+        .locator('td').nth(4).click();
+    await page.keyboard.press('Space');
+    expect(await readEditor()).toMatchObject({
+        activeRow: 3,
+        activeColumn: 4,
+        editing: true,
+        editor: { value: '2023', focused: true }
+    });
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    const cancelled = await page.evaluate(() => {
+        const tf = document.querySelector('table-filter').tf;
+        const ext = tf.extension('advancedGrid');
+        const cell = ext.getActiveCell();
+        return {
+            text: cell.textContent,
+            editing: Boolean(ext._impl.editing),
+            editor: Boolean(cell.querySelector('select')),
+            focused: document.activeElement === cell
+        };
+    });
+    expect(cancelled).toEqual({
+        text: '2023',
+        editing: false,
+        editor: false,
+        focused: true
+    });
+});
