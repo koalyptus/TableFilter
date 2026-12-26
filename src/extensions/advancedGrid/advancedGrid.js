@@ -10,10 +10,10 @@ import AdapterEzEditTable from './adapterEzEditTable.js';
  * PageUp/PageDown, type-ahead), row/cell/both selection with callbacks,
  * and inline cell editors from `cell_editors`.
  *
- * Pass `mode: 'legacy'`, any ezEditTable dependency option (`filename`,
- * `vendor_path`, `load_stylesheet`, `stylesheet`, `stylesheet_name`,
- * `startRow`) or `actions` to load the external ezEditTable library through
- * its adapter. Removing those options selects the native mode.
+ * Any ezEditTable dependency option (`filename`, `vendor_path`,
+ * `load_stylesheet`, `stylesheet`, `stylesheet_name`, `startRow`) or
+ * `actions` loads the external ezEditTable library through its adapter.
+ * Removing those options selects the native mode.
  *
  * Both modes preserve the legacy option surface: `selection`,
  * `default_selection` (`row`/`cell`/`both`), `editable`,
@@ -35,9 +35,8 @@ export default class AdvancedGrid {
         this.tf = tf;
         this.cfg = ext || {};
 
-        // Detect legacy mode: explicit `mode: 'legacy'` or ezEditTable
-        // dependency configuration present
-        const legacyMode = Boolean(this.cfg.mode === 'legacy' ||
+        // ezEditTable dependency configuration selects the legacy adapter
+        const legacyMode = Boolean(
             this.cfg.filename || this.cfg.vendor_path ||
             this.cfg.load_stylesheet || this.cfg.stylesheet ||
             this.cfg.stylesheet_name || this.cfg.startRow !== undefined ||

@@ -2071,9 +2071,9 @@ test('keeps tf-sort-header and aria-sort working on plain and grid layouts',
         });
     });
 
-test('legacy mode routes to ezEditTable and preserves its option surface',
+test('legacy config routes to ezEditTable and preserves its option surface',
     async ({ page }) => {
-        await mountLegacy(page, { mode: 'legacy' });
+        await mountLegacy(page);
 
         const result = await page.evaluate(() => {
             const tf = window.__tf;
@@ -2420,7 +2420,6 @@ test('every ezEditTable dependency option selects legacy mode',
                 emitter: { on: () => {} }
             });
             const cases = {
-                explicit: { mode: 'legacy' },
                 filename: { filename: 'ezEditTable.js' },
                 vendor_path: { vendor_path: '/vendor/' },
                 load_stylesheet: { load_stylesheet: true },
@@ -2440,7 +2439,6 @@ test('every ezEditTable dependency option selects legacy mode',
         });
 
         expect(result).toEqual({
-            explicit: true,
             filename: true,
             vendor_path: true,
             load_stylesheet: true,

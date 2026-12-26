@@ -1915,10 +1915,10 @@ asyncTest('destroy restores attributes, classes, listeners and editor',
 
 module('Legacy ezEditTable adapter');
 
-asyncTest('legacy detection covers mode and dependency options', function() {
+asyncTest('legacy detection covers ezEditTable dependency ' +
+    'options', function() {
     installFakeEditTable();
     var cases = [
-        { name: 'explicit', grid: { mode: 'legacy' }, legacy: true },
         { name: 'filename', grid: { filename: 'custom.js' }, legacy: true },
         { name: 'vendor', grid: { vendor_path: '/vendor/' }, legacy: true },
         {
@@ -1929,7 +1929,11 @@ asyncTest('legacy detection covers mode and dependency options', function() {
             },
             legacy: true
         },
-        { name: 'css', grid: { stylesheet: '/vendor/et.css' }, legacy: true },
+        {
+            name: 'css',
+            grid: { stylesheet: '/vendor/et.css' },
+            legacy: true
+        },
         {
             name: 'css-name',
             grid: { stylesheet_name: 'CustomCss' },
@@ -2022,7 +2026,6 @@ asyncTest('legacy adapter preserves options, callbacks and actions',
         };
         setupGrid('ag-legacy-options', {
             grid: {
-                mode: 'legacy',
                 selection: true,
                 editable: true,
                 default_selection: 'row',
@@ -2229,7 +2232,7 @@ asyncTest('legacy reset restores configured off flags and destroy ' +
     setupGrid('ag-legacy-off', {
         config: { col_0: 'select' },
         grid: {
-            mode: 'legacy',
+            filename: 'ezEditTable.js',
             selection: false,
             editable: false
         }
@@ -2321,7 +2324,6 @@ asyncTest('legacy loader imports script and stylesheet and startRow ' +
     var callbacks = {};
     setupGrid('ag-loader', {
         grid: {
-            mode: 'legacy',
             selection: true,
             editable: false,
             filename: 'custom-et.js',
@@ -2368,7 +2370,7 @@ asyncTest('legacy loader imports script and stylesheet and startRow ' +
                 '<tr><td>South</td><td>2</td></tr>' +
                 '</tbody></table>',
             grid: {
-                mode: 'legacy',
+                filename: 'ezEditTable.js',
                 selection: true,
                 editable: false
             }
@@ -2387,7 +2389,6 @@ asyncTest('legacy loader imports script and stylesheet and startRow ' +
             installFakeEditTable();
             setupGrid('ag-start-zero', {
                 grid: {
-                    mode: 'legacy',
                     selection: true,
                     editable: false,
                     startRow: 0
