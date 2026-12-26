@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>{NAME} v{VERSION} - Web Components Advanced Grid Demo</title>
+    <!-- @import partials/style.html -->
+</head>
+<body>
+<h1>{NAME} v{VERSION}</h1>
+<h2>Web Components Advanced Grid demo</h2>
+<p>
+    Native APG <code>role="grid"</code> mode on the light-DOM table wrapped by
+    <code>&lt;table-filter&gt;</code>. Keyboard navigation uses roving tabindex:
+    arrow keys move cell focus and wrap across adjacent rows,
+    <code>Tab</code>/<code>Shift+Tab</code> move to the next/previous cell,
+    <code>Home</code>/<code>End</code> move to row edges,
+    <code>Ctrl+Home</code>/<code>Ctrl+End</code> move to grid edges,
+    <code>PageUp</code>/<code>PageDown</code> move by page, printable characters
+    perform type-ahead in the current column. Selection modes: row, cell, or
+    both. Inline cell editing via <code>cell_editors</code>;
+    <code>Enter</code>, <code>Space</code> and <code>F2</code> open the cell
+    editor. The Year column uses a select filter and a drop-down cell editor.
+</p>
+<p>
+    The shipped stylesheet paints the table, filter row and pager; this page
+    carries no advanced-grid CSS of its own.
+</p>
+
+<table-filter
+    base-path="../dist/tablefilter/"
+    col-types='["string","string","number","formatted-number","number"]'
+    col-4="select"
+    paging='{"length":3}'
+    btn-reset="true"
+    extensions='[
+        {"name":"sort"},
+        {
+            "name":"advancedGrid",
+            "selection": true,
+            "default_selection": "both",
+            "editable": true,
+            "cell_editors": [
+                {"type":"input","attributes":[["title","Edit Region"]]},
+                {"type":"input","attributes":[["title","Edit Product"]]},
+                {"type":"input","attributes":[["title","Edit Units"]]},
+                {"type":"input","attributes":[["title","Edit Revenue"]]},
+                {"type":"select","attributes":[["title","Edit Year"]]}
+            ]
+        }
+    ]'
+>
+    <table id="sales-demo">
+        <thead>
+            <tr>
+                <th>Region</th>
+                <th>Product</th>
+                <th>Units</th>
+                <th>Revenue</th>
+                <th>Year</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>North</td>
+                <td>Widget</td>
+                <td>2</td>
+                <td>125.50</td>
+                <td>2022</td>
+            </tr>
+            <tr>
+                <td>North</td>
+                <td>Gadget</td>
+                <td>3</td>
+                <td>240.25</td>
+                <td>2023</td>
+            </tr>
+            <tr>
+                <td>South</td>
+                <td>Widget</td>
+                <td>4</td>
+                <td>410.00</td>
+                <td>2024</td>
+            </tr>
+            <tr>
+                <td>South</td>
+                <td>Gadget</td>
+                <td>5</td>
+                <td>625.10</td>
+                <td>2022</td>
+            </tr>
+            <tr>
+                <td>West</td>
+                <td>Widget</td>
+                <td>6</td>
+                <td>730.20</td>
+                <td>2023</td>
+            </tr>
+            <tr>
+                <td>West</td>
+                <td>Gadget</td>
+                <td>7</td>
+                <td>840.30</td>
+                <td>2024</td>
+            </tr>
+        </tbody>
+    </table>
+</table-filter>
+
+<div class="panel">
+    <h3>API</h3>
+    <button id="getActiveRow" type="button" class="flt">Get active row values</button>
+    <button id="getSelectedRows" type="button" class="flt">Get selected rows values</button>
+    <button id="clearSelection" type="button" class="flt">Clear selection</button>
+    <button id="editActiveCell" type="button" class="flt">Edit active cell</button>
+    <button id="commitEdit" type="button" class="flt">Commit edit</button>
+    <button id="cancelEdit" type="button" class="flt">Cancel edit</button>
+    <button id="toggleGrid" type="button" class="flt">Toggle selection/editing</button>
+</div>
+
+<!--
+    The element is not part of the legacy bundle yet (see the module
+    header), so load the module source: the Vite dev server that serves
+    the demos (npx vite, the server playwright.config.js starts)
+    compiles it. Shipping the element in a bundle is #965.
+-->
+<script type="module" src="/src/components/tf-clear-button.js"></script>
+<script type="module" src="/src/components/tf-help.js"></script>
+<script type="module" src="/src/components/tf-pager.js"></script>
+<script type="module" src="/src/components/tf-sort-header.js"></script>
+<script type="module" src="/src/components/table-filter.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const el = document.querySelector('table-filter');
+    const getGrid = () => el.tf && el.tf.extension('advancedGrid');
+
+    document.getElementById('getActiveRow').onclick = () => {
+        const grid = getGrid();
+        if (grid) alert(JSON.stringify(grid.getActiveRowValues()));
+    };
+    document.getElementById('getSelectedRows').onclick = () => {
+        const grid = getGrid();
+        if (grid) alert(JSON.stringify(grid.getSelectedValues()));
+    };
+    document.getElementById('clearSelection').onclick = () => {
+        const grid = getGrid();
+        if (grid) grid.clearSelections();
+    };
+    document.getElementById('editActiveCell').onclick = () => {
+        const grid = getGrid();
+        if (grid) {
+            const cell = grid.getActiveCell();
+            if (cell) grid.editCell(cell);
+        }
+    };
+    document.getElementById('commitEdit').onclick = () => {
+        const grid = getGrid();
+        if (grid) grid.commitEdit();
+    };
+    document.getElementById('cancelEdit').addEventListener('mousedown',
+        (evt) => evt.preventDefault());
+    document.getElementById('cancelEdit').onclick = () => {
+        const grid = getGrid();
+        if (grid) grid.cancelEdit();
+    };
+    document.getElementById('toggleGrid').onclick = () => {
+        const grid = getGrid();
+        if (grid) grid.toggle();
+    };
+});
+</script>
+</body>
+</html>
