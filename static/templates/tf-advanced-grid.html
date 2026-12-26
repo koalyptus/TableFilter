@@ -11,11 +11,15 @@
 <p>
     Native APG <code>role="grid"</code> mode on the light-DOM table wrapped by
     <code>&lt;table-filter&gt;</code>. Keyboard navigation uses roving tabindex:
-    arrow keys move cell focus, <code>Home</code>/<code>End</code> move to row
-    edges, <code>Ctrl+Home</code>/<code>Ctrl+End</code> move to grid edges,
+    arrow keys move cell focus and wrap across adjacent rows,
+    <code>Tab</code>/<code>Shift+Tab</code> move to the next/previous cell,
+    <code>Home</code>/<code>End</code> move to row edges,
+    <code>Ctrl+Home</code>/<code>Ctrl+End</code> move to grid edges,
     <code>PageUp</code>/<code>PageDown</code> move by page, printable characters
     perform type-ahead in the current column. Selection modes: row, cell, or
-    both. Inline cell editing via <code>cell_editors</code>.
+    both. Inline cell editing via <code>cell_editors</code>;
+    <code>Enter</code>, <code>Space</code> and <code>F2</code> open the cell
+    editor.
 </p>
 <p>
     The shipped stylesheet paints the table, filter row and pager; this page

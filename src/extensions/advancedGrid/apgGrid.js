@@ -1164,22 +1164,46 @@ export default class ApgDataGrid {
     }
 
     /**
-     * Moves focus horizontally within the current row.
+     * Moves focus horizontally, wrapping to the adjacent row at row edges.
      * @param {HTMLTableCellElement} cell Current cell
      * @param {Number} direction -1 or 1
      * @param {Event} evt Keyboard event
      * @private
      */
     _moveHorizontal(cell, direction, evt) {
-        const cells = this._visibleCells(cell.parentNode);
+        const row = cell.parentNode;
+        const cells = this._visibleCells(row);
         const index = cells.indexOf(cell);
         if (index === -1) {
             return;
         }
-        const target = cells[index + direction];
-        if (target) {
-            this._moveToCell(target, evt);
+        const adjacent = cells[index + direction];
+        if (adjacent) {
+            this._moveToCell(adjacent, evt);
+            return;
         }
+        const visible = this._visibleRows();
+        const visibleIndex = visible.indexOf(row);
+        let nextRow = visibleIndex === -1 ? null :
+            visible[visibleIndex + direction];
+        if (!nextRow) {
+            const all = this._allValidRows();
+            const allIndex = all.indexOf(row);
+            nextRow = allIndex === -1 ? null : all[allIndex + direction];
+        }
+        if (!nextRow) {
+            nextRow = row;
+        }
+        const targetCells = this._rowCells(nextRow);
+        if (targetCells.length === 0) {
+            return;
+        }
+        const target = targetCells[direction > 0 ?
+            0 : targetCells.length - 1];
+        if (target === cell) {
+            return;
+        }
+        this._navigateToCell(target, evt);
     }
 
     /**
@@ -1425,14 +1449,14 @@ export default class ApgDataGrid {
             return;
         }
         this._handleEnterSpaceF2(evt, key, code, ctrl, alt, shift, cell);
-        if (!this.initialized) {
+        if (!this.initialized || this.editing) {
             return;
         }
         this._handleTypeaheadChar(evt, key, code, ctrl, alt, shift, cell);
     }
 
     /**
-     * Handles arrow key navigation within the grid.
+     * Handles arrow and Tab key navigation within the grid.
      * @param {Event} evt Keyboard event
      * @param {String} key Key string
      * @param {Number} code Key code
@@ -1443,6 +1467,14 @@ export default class ApgDataGrid {
      * @private
      */
     _handleArrowKeys(evt, key, code, ctrl, alt, shift, cell) {
+        if (key === 'Tab' || code === KEY_CODE.TAB) {
+            if (ctrl) {
+                return;
+            }
+            cancelEvt(evt);
+            this._moveHorizontal(cell, shift ? -1 : 1, evt);
+            return;
+        }
         if (shift) {
             return;
         }
@@ -1555,6 +1587,9 @@ export default class ApgDataGrid {
             }
             cancelEvt(evt);
             this._applySelection(cell, evt);
+            if (this.editable) {
+                this._startEdit(cell);
+            }
             return;
         }
         if (key === 'F2' || code === KEY_CODE.F2) {
@@ -1578,7 +1613,8 @@ export default class ApgDataGrid {
      * @private
      */
     _handleTypeaheadChar(evt, key, code, ctrl, alt, shift, cell) {
-        if (shift || ctrl || alt || key.length !== 1) {
+        if (shift || ctrl || alt || key.length !== 1 ||
+            key === ' ') {
             return;
         }
         cancelEvt(evt);
@@ -1914,15 +1950,7 @@ export default class ApgDataGrid {
             evt.stopPropagation();
             const cell = state.cell;
             this._finishEdit(true, false);
-            const cells = this._visibleCells(cell.parentNode);
-            const index = cells.indexOf(cell);
-            const next = cells[index + (evt.shiftKey ? -1 : 1)];
-            if (next) {
-                this._moveToCell(next, evt);
-            } else {
-                this._setActiveCell(cell);
-                this._focusCell(cell);
-            }
+            this._moveHorizontal(cell, evt.shiftKey ? -1 : 1, evt);
         }
     }
 

@@ -479,23 +479,24 @@ asyncTest('arrow, Home/End and grid edge keys move focus and tabindex',
             equal(ext.getActiveCell(), rows[0].cells[0], 'ArrowUp');
 
             evt = pressKey(ext.getActiveCell(), 'ArrowLeft');
-            equal(ext.getActiveCell(), rows[0].cells[0],
-                'ArrowLeft at first column stays');
-            equal(evt.defaultPrevented, true, 'Boundary arrow prevented');
-            pressKey(ext.getActiveCell(), 'End');
-            equal(ext.getActiveCell(), rows[0].cells[3], 'End to row edge');
-            evt = pressKey(ext.getActiveCell(), 'ArrowRight');
             equal(ext.getActiveCell(), rows[0].cells[3],
-                'ArrowRight at last column stays');
-            equal(evt.defaultPrevented, true,
-                'Boundary right arrow prevented');
+                'ArrowLeft at first row wraps within row');
+            equal(evt.defaultPrevented, true, 'Boundary arrow prevented');
+            evt = pressKey(ext.getActiveCell(), 'ArrowRight');
+            equal(ext.getActiveCell(), rows[1].cells[0],
+                'ArrowRight at last column wraps to next row');
+            equal(evt.defaultPrevented, true, 'Wrap arrow prevented');
+            pressKey(ext.getActiveCell(), 'ArrowLeft');
+            equal(ext.getActiveCell(), rows[0].cells[3],
+                'ArrowLeft wraps to previous row end');
             pressKey(ext.getActiveCell(), 'Home');
             equal(ext.getActiveCell(), rows[0].cells[0], 'Home row start');
+            pressKey(ext.getActiveCell(), 'End');
+            equal(ext.getActiveCell(), rows[0].cells[3], 'End to row edge');
             pressKey(ext.getActiveCell(), 'ArrowUp');
-            equal(ext.getActiveCell(), rows[0].cells[0],
+            equal(ext.getActiveCell(), rows[0].cells[3],
                 'ArrowUp at first row stays');
 
-            pressKey(ext.getActiveCell(), 'End');
             pressKey(ext.getActiveCell(), 'Ctrl+End', null);
             pressKey(ext.getActiveCell(), 'End', { ctrlKey: true });
             equal(ext.getActiveCell(), rows[5].cells[3],
@@ -503,6 +504,15 @@ asyncTest('arrow, Home/End and grid edge keys move focus and tabindex',
             pressKey(ext.getActiveCell(), 'ArrowDown');
             equal(ext.getActiveCell(), rows[5].cells[3],
                 'ArrowDown at last row stays');
+            pressKey(ext.getActiveCell(), 'ArrowRight');
+            equal(ext.getActiveCell(), rows[5].cells[0],
+                'ArrowRight at grid end wraps within last row');
+            pressKey(ext.getActiveCell(), 'ArrowLeft');
+            equal(ext.getActiveCell(), rows[4].cells[3],
+                'ArrowLeft wraps to previous row end');
+            pressKey(ext.getActiveCell(), 'ArrowDown');
+            equal(ext.getActiveCell(), rows[5].cells[3],
+                'ArrowDown returns to last row end');
             pressKey(ext.getActiveCell(), 'Home', { ctrlKey: true });
             equal(ext.getActiveCell(), rows[0].cells[0],
                 'Ctrl+Home to grid start');
@@ -515,24 +525,24 @@ asyncTest('arrow, Home/End and grid edge keys move focus and tabindex',
             equal(ext.getActiveCell(), rows[5].cells[0],
                 'KeyCode-only Home');
             pressKey(ext.getActiveCell(), '', {}, 37);
-            equal(ext.getActiveCell(), rows[5].cells[0],
-                'KeyCode ArrowLeft boundary');
+            equal(ext.getActiveCell(), rows[4].cells[3],
+                'KeyCode ArrowLeft wraps to previous row');
             pressKey(ext.getActiveCell(), 'Control+Home', {
                 ctrlKey: true
             });
-            equal(ext.getActiveCell(), rows[5].cells[0],
+            equal(ext.getActiveCell(), rows[4].cells[3],
                 'Literal Control+Home key is ignored');
 
             evt = pressKey(ext.getActiveCell(), 'ArrowRight', {
                 shiftKey: true
             });
-            equal(ext.getActiveCell(), rows[5].cells[0],
+            equal(ext.getActiveCell(), rows[4].cells[3],
                 'Shift+ArrowRight ignored');
             equal(evt.defaultPrevented, false, 'Shift arrow not prevented');
             evt = pressKey(ext.getActiveCell(), 'ArrowDown', {
                 altKey: true
             });
-            equal(ext.getActiveCell(), rows[5].cells[0],
+            equal(ext.getActiveCell(), rows[4].cells[3],
                 'Alt+ArrowDown ignored');
             equal(evt.defaultPrevented, false, 'Alt arrow not prevented');
             evt = pressKey(ext.getActiveCell(), 'PageDown', {
@@ -554,29 +564,32 @@ asyncTest('arrow, Home/End and grid edge keys move focus and tabindex',
             equal(evt.defaultPrevented, false, 'Ctrl+Shift End ignored');
 
             pressKey(ext.getActiveCell(), 'ArrowDown', {}, 40);
-            equal(ext.getActiveCell(), rows[5].cells[0],
-                'KeyCode-only ArrowDown at last row stays');
+            equal(ext.getActiveCell(), rows[5].cells[3],
+                'KeyCode-only ArrowDown reaches last row');
             pressKey(ext.getActiveCell(), '', {}, 38);
-            equal(ext.getActiveCell(), rows[4].cells[0],
+            equal(ext.getActiveCell(), rows[4].cells[3],
                 'KeyCode-only ArrowUp');
             pressKey(ext.getActiveCell(), '', {
                 altKey: true
             }, 39);
-            equal(ext.getActiveCell(), rows[4].cells[0],
+            equal(ext.getActiveCell(), rows[4].cells[3],
                 'Alt ArrowRight ignored');
 
             pressKey(ext.getActiveCell(), 'PageDown');
-            equal(ext.getActiveCell(), rows[5].cells[0],
+            equal(ext.getActiveCell(), rows[5].cells[3],
                 'PageDown without paging goes to last row');
             pressKey(ext.getActiveCell(), 'PageDown');
-            equal(ext.getActiveCell(), rows[5].cells[0],
+            equal(ext.getActiveCell(), rows[5].cells[3],
                 'PageDown at end stays');
             pressKey(ext.getActiveCell(), 'PageUp');
-            equal(ext.getActiveCell(), rows[0].cells[0],
+            equal(ext.getActiveCell(), rows[0].cells[3],
                 'PageUp without paging goes to first row');
             pressKey(ext.getActiveCell(), 'PageUp');
-            equal(ext.getActiveCell(), rows[0].cells[0],
+            equal(ext.getActiveCell(), rows[0].cells[3],
                 'PageUp at start stays');
+            pressKey(ext.getActiveCell(), 'Home');
+            equal(ext.getActiveCell(), rows[0].cells[0],
+                'Home resets active column');
 
             var header = tf.dom().tHead.rows[1].cells[0];
             evt = pressKey(header, 'ArrowRight');
@@ -612,6 +625,61 @@ asyncTest('arrow, Home/End and grid edge keys move focus and tabindex',
                 'Enabled grid handles click');
             equal(rows[1].cells[0].getAttribute('tabindex'), '0',
                 'Clicked cell tabindex');
+
+            tf.destroy();
+            start();
+        });
+    });
+
+asyncTest('Tab and Shift+Tab move cells and wrap across rows',
+    function() {
+        setupGrid('ag-tab', {
+            grid: { selection: true, default_selection: 'cell' }
+        }, function(tf, ext) {
+            if (!ext) {
+                ok(false, 'Grid initialized');
+                start();
+                return;
+            }
+            var rows = tf.dom().tBodies[0].rows;
+            var first = rows[0].cells[0];
+            first.focus();
+
+            var evt = pressKey(first, 'Tab');
+            equal(ext.getActiveCell(), rows[0].cells[1],
+                'Tab moves to next cell');
+            equal(evt.defaultPrevented, true, 'Tab prevented');
+            equal(document.activeElement, rows[0].cells[1],
+                'Tab moves focus');
+            equal(rows[0].cells[1].getAttribute('tabindex'), '0',
+                'Tab updates roving tabindex');
+
+            evt = pressKey(ext.getActiveCell(), 'Tab', { shiftKey: true });
+            equal(ext.getActiveCell(), rows[0].cells[0],
+                'Shift+Tab moves to previous cell');
+            equal(evt.defaultPrevented, true, 'Shift+Tab prevented');
+
+            evt = pressKey(ext.getActiveCell(), 'Tab', { shiftKey: true });
+            equal(ext.getActiveCell(), rows[0].cells[3],
+                'Shift+Tab at first row wraps within row');
+            evt = pressKey(ext.getActiveCell(), 'Tab');
+            equal(ext.getActiveCell(), rows[1].cells[0],
+                'Tab at last column wraps to next row');
+            evt = pressKey(ext.getActiveCell(), 'Tab', { shiftKey: true });
+            equal(ext.getActiveCell(), rows[0].cells[3],
+                'Shift+Tab wraps to previous row end');
+
+            rows[1].cells[3].focus();
+            clickCell(rows[1].cells[3]);
+            evt = pressKey(rows[1].cells[3], '', {}, 9);
+            equal(ext.getActiveCell(), rows[2].cells[0],
+                'KeyCode-only Tab wraps to next row');
+
+            evt = pressKey(ext.getActiveCell(), 'Tab', { ctrlKey: true });
+            equal(ext.getActiveCell(), rows[2].cells[0],
+                'Ctrl+Tab ignored');
+            equal(evt.defaultPrevented, false,
+                'Ctrl+Tab not prevented');
 
             tf.destroy();
             start();
@@ -721,6 +789,21 @@ asyncTest('paging navigation keeps column, changes pages and prunes ' +
         pressKey(ext.getActiveCell(), 'PageUp');
         equal(ext.getActiveCell(), rows[0].cells[0],
             'PageUp at start stays');
+
+        rows[2].cells[3].focus();
+        clickCell(rows[2].cells[3]);
+        pressKey(ext.getActiveCell(), 'ArrowRight');
+        equal(ext.getActiveCell(), rows[3].cells[0],
+            'ArrowRight wraps across page boundary');
+        equal(paging.currentPageNb, 2, 'Wrap right changes page');
+        equal(document.activeElement, rows[3].cells[0],
+            'Focus follows page wrap right');
+        pressKey(ext.getActiveCell(), 'ArrowLeft');
+        equal(ext.getActiveCell(), rows[2].cells[3],
+            'ArrowLeft wraps back across page boundary');
+        equal(paging.currentPageNb, 1, 'Wrap left restores page');
+        equal(document.activeElement, rows[2].cells[3],
+            'Focus follows page wrap left');
 
         clickCell(rows[0].cells[0]);
         equal(rows[0].cells[0].getAttribute('aria-selected'), 'true',
@@ -1560,20 +1643,32 @@ asyncTest('inline editors support types, attributes, commit and cancel',
 
             ext.editable = true;
             cell0.focus();
+            var beforeSpace = validated.length;
+            var spaceEvt = pressKey(cell0, ' ');
+            equal(spaceEvt.defaultPrevented, true, 'Space prevented');
+            ok(ext._impl.editing, 'Space starts editing editable cell');
+            equal(ext._impl.editing.editor.nodeName, 'TEXTAREA',
+                'Space opens configured editor');
+            equal(validated.length, beforeSpace,
+                'Space editing does not validate');
+            pressKey(ext._impl.editing.editor, 'Escape');
+            equal(ext._impl.editing, null, 'Space editor cancelled');
+            equal(ext.getActiveCell(), cell0, 'Space keeps active cell');
+
             ext._impl._startEdit(cell3);
             pressKey(cell3.firstChild, 'Tab');
             equal(ext._impl.editing, null, 'Tab at last cell commits');
-            equal(ext.getActiveCell(), cell3,
-                'Tab at last cell stays on cell');
-            equal(document.activeElement, cell3,
-                'Focus returns to last cell');
+            equal(ext.getActiveCell(), rows[1].cells[0],
+                'Tab at last cell wraps to next row');
+            equal(document.activeElement, rows[1].cells[0],
+                'Focus wraps to next row start');
             ext._impl._startEdit(cell0);
             pressKey(cell0.firstChild, 'Tab', { shiftKey: true });
             equal(ext._impl.editing, null, 'Shift+Tab at first commits');
-            equal(ext.getActiveCell(), cell0,
-                'Shift+Tab at first stays on cell');
-            equal(document.activeElement, cell0,
-                'Focus returns to first cell');
+            equal(ext.getActiveCell(), cell3,
+                'Shift+Tab at first row wraps within row');
+            equal(document.activeElement, cell3,
+                'Focus returns to last cell of first row');
 
             equal(ext._impl._editorLabel(99), 'Edit cell',
                 'Editor label fallback for missing header');

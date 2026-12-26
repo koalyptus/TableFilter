@@ -6,9 +6,9 @@ import AdapterEzEditTable from './adapterEzEditTable.js';
  * legacy ezEditTable adapter.
  *
  * The native mode is the default. It applies `role="grid"` with roving
- * tabindex, keyboard navigation (arrows, Home/End, Ctrl+Home/End,
- * PageUp/PageDown, type-ahead), row/cell/both selection with callbacks,
- * and inline cell editors from `cell_editors`.
+ * tabindex, keyboard navigation (arrows, Tab/Shift+Tab, Home/End,
+ * Ctrl+Home/End, PageUp/PageDown, type-ahead), row/cell/both selection with
+ * callbacks, and inline cell editors from `cell_editors`.
  *
  * Any ezEditTable dependency option (`filename`, `vendor_path`,
  * `load_stylesheet`, `stylesheet`, `stylesheet_name`, `startRow`) or

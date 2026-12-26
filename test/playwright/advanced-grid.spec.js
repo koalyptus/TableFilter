@@ -468,6 +468,141 @@ test('arrow, Home/End and Ctrl+Home/End move the roving tab stop',
         expect(await read()).toMatchObject({
             text: 'North', rowIndex: 2, colIndex: 0, focused: true
         });
+
+        await page.keyboard.press('ArrowLeft');
+        expect(await read()).toMatchObject({
+            text: '125.50', rowIndex: 2, colIndex: 3, focused: true
+        });
+
+        await page.keyboard.press('ArrowRight');
+        expect(await read()).toMatchObject({
+            text: 'North', rowIndex: 3, colIndex: 0, focused: true
+        });
+
+        await page.keyboard.press('ArrowLeft');
+        expect(await read()).toMatchObject({
+            text: '125.50', rowIndex: 2, colIndex: 3, focused: true
+        });
+
+        await page.keyboard.press('Control+End');
+        await page.keyboard.press('ArrowRight');
+        expect(await read()).toMatchObject({
+            text: 'West', rowIndex: 7, colIndex: 0, focused: true
+        });
+    });
+
+test('Tab and Shift+Tab navigate cells and wrap across rows',
+    async ({ page }) => {
+        await mount(page, buildAttributes({
+            grid: { selection: true, default_selection: 'cell' }
+        }));
+
+        const read = () => page.evaluate(() => {
+            const ext = document.querySelector('table-filter').tf
+                .extension('advancedGrid');
+            const cell = ext.getActiveCell();
+            return {
+                text: cell.textContent,
+                rowIndex: cell.parentNode.rowIndex,
+                colIndex: cell.cellIndex,
+                focused: document.activeElement === cell,
+                tabbable: document.querySelectorAll(
+                    '#sales-demo tbody td[tabindex="0"]').length
+            };
+        });
+
+        await page.locator('#sales-demo tbody td').first().focus();
+        await page.keyboard.press('Tab');
+        expect(await read()).toMatchObject({
+            text: 'Widget', rowIndex: 2, colIndex: 1,
+            focused: true, tabbable: 1
+        });
+
+        await page.keyboard.press('Shift+Tab');
+        expect(await read()).toMatchObject({
+            text: 'North', rowIndex: 2, colIndex: 0, focused: true
+        });
+
+        await page.keyboard.press('Shift+Tab');
+        expect(await read()).toMatchObject({
+            text: '125.50', rowIndex: 2, colIndex: 3, focused: true
+        });
+
+        await page.keyboard.press('Tab');
+        expect(await read()).toMatchObject({
+            text: 'North', rowIndex: 3, colIndex: 0, focused: true
+        });
+    });
+
+test('Space opens the inline cell editor when editable',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'both',
+                editable: true,
+                cell_editors: [
+                    {
+                        type: 'input',
+                        attributes: [['title', 'Edit Region']]
+                    }
+                ]
+            },
+            record: true
+        });
+
+        await page.locator('#grid-engine tbody td').first().click();
+        await page.keyboard.press('Space');
+
+        const started = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const cell = ext.getActiveCell();
+            const editor = cell &&
+                cell.querySelector('input.ezInputEditor');
+            return {
+                editing: Boolean(ext._impl.editing),
+                editorTag: editor && editor.tagName,
+                editorFocused: Boolean(editor &&
+                    document.activeElement === editor),
+                title: editor && editor.getAttribute('title'),
+                label: editor && editor.getAttribute('aria-label'),
+                selected: cell && cell.getAttribute('aria-selected'),
+                validates: window.__gridEvents.filter((entry) =>
+                    entry.name === 'validate').length
+            };
+        });
+
+        expect(started).toEqual({
+            editing: true,
+            editorTag: 'INPUT',
+            editorFocused: true,
+            title: 'Edit Region',
+            label: 'Edit Region',
+            selected: 'true',
+            validates: 0
+        });
+
+        await page.locator('#grid-engine input.ezInputEditor')
+            .fill('Northeast');
+        await page.keyboard.press('Enter');
+
+        const committed = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const cell = ext.getActiveCell();
+            return {
+                text: cell.textContent,
+                editing: Boolean(ext._impl.editing),
+                focused: document.activeElement === cell
+            };
+        });
+
+        expect(committed).toEqual({
+            text: 'Northeast',
+            editing: false,
+            focused: true
+        });
     });
 
 test('type-ahead selects the next matching cell in the column',
@@ -2636,6 +2771,19 @@ test('tf.destroy tears down the native grid and restores the table',
             toolbarInCaption: false,
             tableInDocument: true
         });
+    });
+
+test('demo index lists advanced grid under the CE bridge entry',
+    async ({ page }) => {
+        await page.goto('/demos/index.html');
+        const links = page.locator('ul li a');
+        const labels = await links.allTextContents();
+        const position = labels.indexOf('table-filter (CE bridge)');
+        expect(position).toBeGreaterThan(-1);
+        expect(labels[position + 1]).toBe(
+            'table-filter - Advanced Grid (native APG role="grid")');
+        expect(await links.nth(position + 1).getAttribute('href')).toBe(
+            'tf-advanced-grid.html');
     });
 
 test('native grid and demo page pass Axe scan', async ({ page }, testInfo) => {
