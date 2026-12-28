@@ -1337,6 +1337,104 @@ asyncTest('both selection pairs row and cell state and facade removal',
         });
     });
 
+asyncTest('multiple selection model supports Ctrl toggle and Shift range',
+    function() {
+        setupGrid('ag-multiple', {
+            grid: {
+                selection: true,
+                default_selection: 'row',
+                selection_model: 'multiple'
+            }
+        }, function(tf, ext) {
+            if (!ext) {
+                ok(false, 'Grid initialized');
+                start();
+                return;
+            }
+            var table = tf.dom();
+            var rows = table.tBodies[0].rows;
+            var click = function(cell, opts) {
+                cell.dispatchEvent(new MouseEvent('click', Object.assign({
+                    bubbles: true,
+                    cancelable: true
+                }, opts || {})));
+            };
+            var selected = function() {
+                return ext.getSelectedRows().map(function(row) {
+                    return Array.prototype.indexOf.call(rows, row);
+                });
+            };
+
+            equal(ext.selectionModel, 'multiple',
+                'Config selects multiple model');
+            equal(ext._impl.selectionModel, 'multiple', 'Native model');
+            equal(table.getAttribute('aria-multiselectable'), 'true',
+                'aria-multiselectable set');
+
+            click(rows[0].cells[0]);
+            deepEqual(selected(), [0], 'Plain click selects one row');
+            click(rows[2].cells[1], { ctrlKey: true });
+            deepEqual(selected(), [0, 2], 'Ctrl+click adds row');
+            equal(rows[2].getAttribute('aria-selected'), 'true',
+                'Ctrl+click sets aria-selected true');
+            click(rows[0].cells[0], { ctrlKey: true });
+            deepEqual(selected(), [2], 'Ctrl+click toggles row off');
+            equal(rows[0].getAttribute('aria-selected'), 'false',
+                'Toggled row aria-selected false');
+            click(rows[0].cells[0]);
+            deepEqual(selected(), [0], 'Plain click replaces selection');
+            click(rows[2].cells[1], { shiftKey: true });
+            deepEqual(selected(), [0, 1, 2], 'Shift+click selects range');
+            equal(rows[1].getAttribute('aria-selected'), 'true',
+                'Range row aria-selected true');
+            equal(rows[3].getAttribute('aria-selected'), 'false',
+                'Out-of-range row aria-selected false');
+            equal(ext.getSelectedValues().length, 3,
+                'Selected values include range');
+            var selection = ext._impl.Selection;
+            equal(selection.IsRowSelected(rows[1]), true,
+                'IsRowSelected true for range row');
+            equal(selection.IsRowSelected(rows[3]), false,
+                'IsRowSelected false outside range');
+            equal(selection.selectedRows.length, 3,
+                'Selection facade reports all selected rows');
+
+            selection.DeselectRow(rows[1]);
+            deepEqual(selected(), [0, 2], 'deselectRow removes one row');
+            ext.clearSelections();
+            deepEqual(selected(), [], 'clearSelections clears rows');
+            equal(ext.getSelectedRows().length, 0,
+                'No rows selected after clear');
+
+            ext.selectionModel = 'single';
+            equal(ext._impl.selectionModel, 'single',
+                'Setter switches to single');
+            equal(table.getAttribute('aria-multiselectable'), null,
+                'aria-multiselectable removed in single model');
+            click(rows[0].cells[0]);
+            click(rows[1].cells[0]);
+            deepEqual(selected(), [1], 'Single model replaces selection');
+
+            ext.selectionModel = 'multiple';
+            deepEqual(selected(), [1], 'Existing row kept in multiple');
+            equal(table.getAttribute('aria-multiselectable'), 'true',
+                'aria-multiselectable restored at runtime');
+            click(rows[2].cells[0], { ctrlKey: true });
+            deepEqual(selected(), [1, 2],
+                'Runtime multiple allows adding rows');
+            ext.selectionModel = 'single';
+            deepEqual(selected(), [2], 'Trimming keeps last selected row');
+            equal(rows[1].getAttribute('aria-selected'), 'false',
+                'Trimmed row aria-selected false');
+            equal(table.querySelectorAll(
+                'tbody tr[aria-selected="true"]').length, 1,
+            'Only one row stays selected after trim');
+
+            tf.destroy();
+            start();
+        });
+    });
+
 asyncTest('toggle and reset restore selection and editing state',
     function() {
         setupGrid('ag-toggle', {

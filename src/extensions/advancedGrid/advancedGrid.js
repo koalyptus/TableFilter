@@ -330,6 +330,28 @@ export default class AdvancedGrid {
     }
 
     /**
+     * Selection model (`single` or `multiple`).
+     *
+     * @type {String}
+     */
+    get selectionModel() {
+        if (this._legacyMode) {
+            return this.cfg.selection_model || 'single';
+        }
+        return this._impl ? this._impl.selectionModel : 'single';
+    }
+
+    set selectionModel(value) {
+        if (this._legacyMode) {
+            this.cfg.selection_model = value;
+            return;
+        }
+        if (this._impl) {
+            this._impl.selectionModel = value;
+        }
+    }
+
+    /**
      * Exposes the legacy ezEditTable instance when in legacy mode.
      * Returns null in native mode.
      *

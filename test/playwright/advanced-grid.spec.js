@@ -1376,6 +1376,167 @@ test('both selection marks row and cell aria-selected together',
         expect(cleared.selected).toEqual([]);
     });
 
+test('multiple selection model toggles rows with Ctrl and ranges with Shift',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'row',
+                selection_model: 'multiple'
+            }
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            return {
+                model: ext.selectionModel,
+                multiselectable: table.getAttribute('aria-multiselectable'),
+                rows: Array.from(table.tBodies[0].rows).map(
+                    (row) => row.getAttribute('aria-selected')),
+                selected: ext.getSelectedValues(),
+                selectedCount: ext.getSelectedRows().length,
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length
+            };
+        });
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+
+        expect(await read()).toMatchObject({
+            model: 'multiple',
+            multiselectable: 'true',
+            selected: [],
+            selectedCount: 0
+        });
+
+        await row(0).click();
+        expect(await read()).toMatchObject({
+            selected: [['North', 'Widget', '2', '125.50']],
+            selectedCount: 1
+        });
+
+        await row(2).click({ modifiers: ['Control'] });
+        expect(await read()).toMatchObject({
+            rows: ['true', 'false', 'true', 'false', 'false', 'false'],
+            selectedCount: 2,
+            trueRows: 2,
+            rowClasses: 2
+        });
+
+        await row(0).click({ modifiers: ['Control'] });
+        expect(await read()).toMatchObject({
+            rows: ['false', 'false', 'true', 'false', 'false', 'false'],
+            selected: [['South', 'Widget', '4', '410.00']],
+            selectedCount: 1,
+            trueRows: 1
+        });
+
+        await row(1).click();
+        await row(3).click({ modifiers: ['Shift'] });
+        expect(await read()).toMatchObject({
+            rows: ['false', 'true', 'true', 'true', 'false', 'false'],
+            selected: [
+                ['North', 'Gadget', '3', '240.25'],
+                ['South', 'Widget', '4', '410.00'],
+                ['South', 'Gadget', '5', '625.10']
+            ],
+            selectedCount: 3,
+            trueRows: 3,
+            rowClasses: 3
+        });
+
+        const trimmed = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            ext.selectionModel = 'single';
+            return {
+                model: ext.selectionModel,
+                multiselectable: table.getAttribute('aria-multiselectable'),
+                rows: Array.from(table.tBodies[0].rows).map(
+                    (row) => row.getAttribute('aria-selected')),
+                selected: ext.getSelectedValues(),
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length
+            };
+        });
+        expect(trimmed).toEqual({
+            model: 'single',
+            multiselectable: null,
+            rows: ['false', 'false', 'false', 'true', 'false', 'false'],
+            selected: [['South', 'Gadget', '5', '625.10']],
+            trueRows: 1,
+            rowClasses: 1
+        });
+    });
+
+test('multiple selection supports cell Ctrl toggle and Shift rectangle',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'cell',
+                selection_model: 'multiple'
+            }
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            return {
+                cells: Array.from(table.tBodies[0].rows).map((row) =>
+                    Array.from(row.cells).map(
+                        (cell) => cell.getAttribute('aria-selected'))),
+                selected: ext.getSelectedValues(),
+                selectedCount: ext.getSelectedRows().length
+            };
+        });
+        const cell = (row, col) => page.locator('#grid-engine tbody tr')
+            .nth(row).locator('td').nth(col);
+
+        await cell(0, 1).click();
+        await cell(1, 2).click({ modifiers: ['Control'] });
+        expect(await read()).toMatchObject({
+            selected: [
+                ['North', 'Widget', '2', '125.50'],
+                ['North', 'Gadget', '3', '240.25']
+            ],
+            selectedCount: 2
+        });
+        expect((await read()).cells[0]).toEqual(
+            ['false', 'true', 'false', 'false']);
+        expect((await read()).cells[1]).toEqual(
+            ['false', 'false', 'true', 'false']);
+
+        await cell(0, 1).click({ modifiers: ['Control'] });
+        expect(await read()).toMatchObject({
+            selected: [['North', 'Gadget', '3', '240.25']],
+            selectedCount: 1
+        });
+        expect((await read()).cells[0]).toEqual(
+            ['false', 'false', 'false', 'false']);
+
+        await cell(0, 1).click();
+        await cell(1, 2).click({ modifiers: ['Shift'] });
+        const ranged = await read();
+        expect(ranged.cells[0]).toEqual(
+            ['false', 'true', 'true', 'false']);
+        expect(ranged.cells[1]).toEqual(
+            ['false', 'true', 'true', 'false']);
+        expect(ranged.cells[2]).toEqual(
+            ['false', 'false', 'false', 'false']);
+        expect(ranged.selected).toEqual([
+            ['North', 'Widget', '2', '125.50'],
+            ['North', 'Gadget', '3', '240.25']
+        ]);
+        expect(ranged.selectedCount).toBe(2);
+    });
+
 test('toggle off clears selection state and toggle on selects again',
     async ({ page }) => {
         await mountEngine(page, {
@@ -2988,6 +3149,71 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             focused: true
         });
         expect(errors).toEqual([]);
+    });
+
+test('advancedGrid demo multiple selection toggle enables Ctrl and Shift',
+    async ({ page }) => {
+        await page.goto(`/${DEMO_PAGE}`);
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const ext = el && el.tf && el.tf.extension('advancedGrid');
+            return Boolean(el && el.tf && el.tf.isInitialized() &&
+                ext && ext.initialized);
+        }, null, { timeout: 15000 });
+
+        const read = () => page.evaluate(() => {
+            const tf = document.querySelector('table-filter').tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            return {
+                model: ext.selectionModel,
+                multiselectable: table.getAttribute('aria-multiselectable'),
+                selectedCount: ext.getSelectedRows().length,
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length
+            };
+        });
+        const row = (index) => page.locator('#sales-demo tbody tr')
+            .nth(index).locator('td').first();
+
+        expect(await read()).toEqual({
+            model: 'single',
+            multiselectable: null,
+            selectedCount: 0,
+            trueRows: 0
+        });
+
+        await page.locator('#toggleMultipleSelection').click();
+        expect(await read()).toMatchObject({
+            model: 'multiple',
+            multiselectable: 'true'
+        });
+
+        await row(0).click();
+        await row(2).click({ modifiers: ['Control'] });
+        expect(await read()).toEqual({
+            model: 'multiple',
+            multiselectable: 'true',
+            selectedCount: 2,
+            trueRows: 2
+        });
+
+        await row(0).click();
+        await row(2).click({ modifiers: ['Shift'] });
+        expect(await read()).toEqual({
+            model: 'multiple',
+            multiselectable: 'true',
+            selectedCount: 3,
+            trueRows: 3
+        });
+
+        await page.locator('#toggleMultipleSelection').click();
+        expect(await read()).toEqual({
+            model: 'single',
+            multiselectable: null,
+            selectedCount: 1,
+            trueRows: 1
+        });
     });
 
 test('advancedGrid demo year column uses a select filter and ' +

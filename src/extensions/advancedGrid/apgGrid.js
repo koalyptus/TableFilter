@@ -53,6 +53,10 @@ export default class ApgDataGrid {
             .toLowerCase();
         this.defaultSelection = SELECTION_MODES.indexOf(mode) !== -1 ?
             mode : 'row';
+        const selectionModel = defaultsStr(
+            this.cfg.selection_model, 'single').toLowerCase();
+        this._selectionModel = selectionModel === 'multiple' ?
+            'multiple' : 'single';
         this.cellEditors = isArray(this.cfg.cell_editors) ?
             this.cfg.cell_editors : [];
 
@@ -78,8 +82,12 @@ export default class ApgDataGrid {
         this.table = null;
         this.activeCell = null;
         this.activeRow = null;
+        this.selectedRows = [];
+        this.selectedCells = [];
         this.selectedRow = null;
         this.selectedCell = null;
+        this._selectionAnchorRow = null;
+        this._selectionAnchorCell = null;
         this.editing = null;
         this.enabled = true;
         this.initialized = false;
@@ -180,6 +188,10 @@ export default class ApgDataGrid {
         this.enabled = true;
         this.selection = Boolean(this.cfg.selection);
         this.editable = Boolean(this.cfg.editable);
+        const selectionModel = defaultsStr(
+            this.cfg.selection_model, 'single').toLowerCase();
+        this._selectionModel = selectionModel === 'multiple' ?
+            'multiple' : 'single';
         this.cancelEdit();
         this.clearSelections();
         if (this.selection) {
@@ -216,6 +228,33 @@ export default class ApgDataGrid {
     }
 
     /**
+     * Gets the selection model (`single` or `multiple`).
+     * @type {String}
+     */
+    get selectionModel() {
+        return this._selectionModel;
+    }
+
+    /**
+     * Sets the selection model (`single` or `multiple`).
+     * @param {String} value Value to set
+     */
+    set selectionModel(value) {
+        const model = defaultsStr(value, 'single').toLowerCase();
+        const next = model === 'multiple' ? 'multiple' : 'single';
+        if (next === this._selectionModel) {
+            return;
+        }
+        this._selectionModel = next;
+        if (next === 'single') {
+            this._trimSelectionToSingle();
+        }
+        if (this.table) {
+            this._syncMultiselectable();
+        }
+    }
+
+    /**
      * Returns the row containing the active cell.
      * @returns {?HTMLTableRowElement} Active row
      */
@@ -249,11 +288,18 @@ export default class ApgDataGrid {
      * @returns {Array<HTMLTableRowElement>} Selected rows
      */
     getSelectedRows() {
-        if (this.selectedRow) {
-            return [this.selectedRow];
+        if (this.selectedRows.length) {
+            return this.selectedRows.slice();
         }
-        if (this.selectedCell && this.selectedCell.parentNode) {
-            return [this.selectedCell.parentNode];
+        if (this.selectedCells.length) {
+            const rows = [];
+            this.selectedCells.forEach((cell) => {
+                const row = cell.parentNode;
+                if (row && rows.indexOf(row) === -1) {
+                    rows.push(row);
+                }
+            });
+            return rows;
         }
         return [];
     }
@@ -283,6 +329,22 @@ export default class ApgDataGrid {
         if (!cell) {
             return;
         }
+        if (this._selectionModel === 'multiple') {
+            this._setActiveCell(cell);
+            if (evt && (evt.ctrlKey || evt.metaKey)) {
+                this._toggleRowSelection(row);
+            } else if (evt && evt.shiftKey && this._selectionAnchorRow) {
+                this._selectRangeRows(this._selectionAnchorRow, row);
+                return;
+            } else {
+                this._addRowSelection(row);
+                if (this.defaultSelection === 'both') {
+                    this._addCellSelection(cell);
+                }
+            }
+            this._selectionAnchorRow = row;
+            return;
+        }
         this._setActiveCell(cell);
         this._applySelection(cell, evt || null);
     }
@@ -299,6 +361,22 @@ export default class ApgDataGrid {
         if (!cell || !this.selection || !this._isCellVisible(cell)) {
             return;
         }
+        if (this._selectionModel === 'multiple') {
+            this._setActiveCell(cell);
+            if (evt && (evt.ctrlKey || evt.metaKey)) {
+                this._toggleCellSelection(cell);
+            } else if (evt && evt.shiftKey && this._selectionAnchorCell) {
+                this._selectRangeCells(this._selectionAnchorCell, cell);
+                return;
+            } else {
+                this._addCellSelection(cell);
+                if (this.defaultSelection === 'both') {
+                    this._addRowSelection(cell.parentNode);
+                }
+            }
+            this._selectionAnchorCell = cell;
+            return;
+        }
         this._setActiveCell(cell);
         this._applySelection(cell, evt || null);
     }
@@ -311,15 +389,22 @@ export default class ApgDataGrid {
         if (!row) {
             return;
         }
-        if (this.selectedRow === row) {
+        if (this.selectedRows.indexOf(row) !== -1) {
+            this.selectedRows = this.selectedRows.filter(
+                (selected) => selected !== row);
             this._clearRowSelection(row);
-            this.selectedRow = null;
         }
-        if (this.selectedCell &&
-            this.selectedCell.parentNode === row) {
-            this._clearCellSelection(this.selectedCell);
-            this.selectedCell = null;
-        }
+        this.selectedCells = this.selectedCells.filter((cell) => {
+            if (cell.parentNode === row) {
+                this._clearCellSelection(cell);
+                return false;
+            }
+            return true;
+        });
+        this.selectedRow = this.selectedRows.length ?
+            this.selectedRows[this.selectedRows.length - 1] : null;
+        this.selectedCell = this.selectedCells.length ?
+            this.selectedCells[this.selectedCells.length - 1] : null;
     }
 
     /**
@@ -327,16 +412,22 @@ export default class ApgDataGrid {
      * @param {HTMLTableCellElement} cell Cell to deselect
      */
     deselectCell(cell) {
-        if (!cell || this.selectedCell !== cell) {
+        if (!cell || this.selectedCells.indexOf(cell) === -1) {
             return;
         }
+        this.selectedCells = this.selectedCells.filter(
+            (selected) => selected !== cell);
         this._clearCellSelection(cell);
-        this.selectedCell = null;
-        if (this.defaultSelection === 'both' &&
-            this.selectedRow === cell.parentNode) {
-            this._clearRowSelection(this.selectedRow);
-            this.selectedRow = null;
+        const row = cell.parentNode;
+        if (row && this.selectedRows.indexOf(row) !== -1) {
+            this.selectedRows = this.selectedRows.filter(
+                (selected) => selected !== row);
+            this._clearRowSelection(row);
         }
+        this.selectedRow = this.selectedRows.length ?
+            this.selectedRows[this.selectedRows.length - 1] : null;
+        this.selectedCell = this.selectedCells.length ?
+            this.selectedCells[this.selectedCells.length - 1] : null;
     }
 
     /**
@@ -355,13 +446,15 @@ export default class ApgDataGrid {
      * @returns {Boolean} Whether the cell is selected
      */
     isCellSelected(cell) {
-        return Boolean(cell && this.selectedCell === cell);
+        return Boolean(cell && this.selectedCells.indexOf(cell) !== -1);
     }
 
     /**
      * Clears the current selection.
      */
     clearSelections() {
+        this._selectionAnchorRow = null;
+        this._selectionAnchorCell = null;
         this._setSelection(null, null);
     }
 
@@ -451,8 +544,12 @@ export default class ApgDataGrid {
 
         this.activeCell = null;
         this.activeRow = null;
+        this.selectedRows = [];
+        this.selectedCells = [];
         this.selectedRow = null;
         this.selectedCell = null;
+        this._selectionAnchorRow = null;
+        this._selectionAnchorCell = null;
         this.table = null;
         this.initialized = false;
     }
@@ -662,6 +759,7 @@ export default class ApgDataGrid {
                 });
             });
         }
+        this._syncMultiselectable();
     }
 
     /**
@@ -685,6 +783,25 @@ export default class ApgDataGrid {
             this.defaultSelection === 'both') && role === GRIDCELL &&
             cell.getAttribute('aria-selected') === null) {
             this._setAttr(cell, 'aria-selected', 'false');
+        }
+    }
+
+    /**
+     * Synchronises aria-multiselectable with the selection model.
+     * @private
+     */
+    _syncMultiselectable() {
+        if (!this.table) {
+            return;
+        }
+        const value = this.selection &&
+            this._selectionModel === 'multiple' ? 'true' : null;
+        this._setAttr(this.table, 'aria-multiselectable', value);
+        const grid = this.tf.gridLayout &&
+            this.tf.feature('gridLayout');
+        const headTbl = grid && grid.headTbl;
+        if (headTbl && headTbl !== this.table) {
+            this._setAttr(headTbl, 'aria-multiselectable', value);
         }
     }
 
@@ -1013,18 +1130,24 @@ export default class ApgDataGrid {
      * @private
      */
     _pruneSelection() {
-        if (this.selectedRow &&
-            (!this._isDataRow(this.selectedRow) ||
-                this.selectedRow.style.display === NONE)) {
-            const row = this.selectedRow;
-            this._clearRowSelection(row);
-            this.selectedRow = null;
-        }
-        if (this.selectedCell && !this._isCellVisible(this.selectedCell)) {
-            const cell = this.selectedCell;
-            this._clearCellSelection(cell);
-            this.selectedCell = null;
-        }
+        this.selectedRows = this.selectedRows.filter((row) => {
+            if (!this._isDataRow(row) || row.style.display === NONE) {
+                this._clearRowSelection(row);
+                return false;
+            }
+            return true;
+        });
+        this.selectedCells = this.selectedCells.filter((cell) => {
+            if (!this._isCellVisible(cell)) {
+                this._clearCellSelection(cell);
+                return false;
+            }
+            return true;
+        });
+        this.selectedRow = this.selectedRows.length ?
+            this.selectedRows[this.selectedRows.length - 1] : null;
+        this.selectedCell = this.selectedCells.length ?
+            this.selectedCells[this.selectedCells.length - 1] : null;
     }
 
     /**
@@ -1073,24 +1196,230 @@ export default class ApgDataGrid {
             row = null;
         }
 
-        if (this.selectedRow && this.selectedRow !== row) {
-            this._clearRowSelection(this.selectedRow);
+        this._clearStoredSelections();
+
+        if (row) {
+            this.selectedRows.push(row);
+            this._setAttr(row, 'aria-selected', 'true');
+            this._setStateClass(row, this.selectedRowCss, true);
         }
-        if (this.selectedCell && this.selectedCell !== cell) {
-            this._clearCellSelection(this.selectedCell);
+        if (cell) {
+            this.selectedCells.push(cell);
+            this._setAttr(cell, 'aria-selected', 'true');
+            this._setStateClass(cell, this.selectedCellCss, true);
         }
         this.selectedRow = row || null;
         this.selectedCell = cell || null;
+    }
 
-        if (this.selectedRow) {
-            this._setAttr(this.selectedRow, 'aria-selected', 'true');
-            this._setStateClass(this.selectedRow, this.selectedRowCss, true);
+    /**
+     * Clears the stored row and cell selection state.
+     * @private
+     */
+    _clearStoredSelections() {
+        this.selectedRows.forEach((selectedRow) => {
+            this._clearRowSelection(selectedRow);
+        });
+        this.selectedCells.forEach((selectedCell) => {
+            this._clearCellSelection(selectedCell);
+        });
+        this.selectedRows = [];
+        this.selectedCells = [];
+        this.selectedRow = null;
+        this.selectedCell = null;
+    }
+
+    /**
+     * Trims the selection down to a single row/cell when switching from
+     * multiple to single selection model.
+     * @private
+     */
+    _trimSelectionToSingle() {
+        const lastRow = this.selectedRows.length ?
+            this.selectedRows[this.selectedRows.length - 1] : null;
+        const lastCell = this.selectedCells.length ?
+            this.selectedCells[this.selectedCells.length - 1] : null;
+        this._clearStoredSelections();
+        if (lastRow) {
+            this._setAttr(lastRow, 'aria-selected', 'true');
+            this._setStateClass(lastRow, this.selectedRowCss, true);
+            this.selectedRow = lastRow;
+            this.selectedRows.push(lastRow);
         }
-        if (this.selectedCell) {
-            this._setAttr(this.selectedCell, 'aria-selected', 'true');
-            this._setStateClass(this.selectedCell, this.selectedCellCss,
-                true);
+        if (lastCell) {
+            this._setAttr(lastCell, 'aria-selected', 'true');
+            this._setStateClass(lastCell, this.selectedCellCss, true);
+            this.selectedCell = lastCell;
+            this.selectedCells.push(lastCell);
         }
+    }
+
+    /**
+     * Adds a row to the selection.
+     * @param {HTMLTableRowElement} row Row to add
+     * @private
+     */
+    _addRowSelection(row) {
+        if (!row || this.selectedRows.includes(row)) {
+            return;
+        }
+        this.selectedRows.push(row);
+        this.selectedRow = row;
+        this._setAttr(row, 'aria-selected', 'true');
+        this._setStateClass(row, this.selectedRowCss, true);
+    }
+
+    /**
+     * Adds a cell to the selection.
+     * @param {HTMLTableCellElement} cell Cell to add
+     * @private
+     */
+    _addCellSelection(cell) {
+        if (!cell || this.selectedCells.includes(cell)) {
+            return;
+        }
+        this.selectedCells.push(cell);
+        this.selectedCell = cell;
+        this._setAttr(cell, 'aria-selected', 'true');
+        this._setStateClass(cell, this.selectedCellCss, true);
+    }
+
+    /**
+     * Toggles selection of a row (Ctrl+click or Ctrl+row click).
+     * @param {HTMLTableRowElement} row Row to toggle
+     */
+    _toggleRowSelection(row) {
+        if (this.selectedRows.includes(row)) {
+            this.selectedRows = this.selectedRows.filter((r) => r !== row);
+            this._clearRowSelection(row);
+            this.selectedRow = this.selectedRows.length ?
+                this.selectedRows[this.selectedRows.length - 1] : null;
+        } else {
+            this._addRowSelection(row);
+        }
+    }
+
+    /**
+     * Toggles selection of a cell (Ctrl+click or Ctrl+cell click).
+     * @param {HTMLTableCellElement} cell Cell to toggle
+     */
+    _toggleCellSelection(cell) {
+        if (this.selectedCells.includes(cell)) {
+            this.selectedCells = this.selectedCells.filter((c) => c !== cell);
+            this._clearCellSelection(cell);
+            this.selectedCell = this.selectedCells.length ?
+                this.selectedCells[this.selectedCells.length - 1] : null;
+        } else {
+            this._addCellSelection(cell);
+        }
+    }
+
+    /**
+     * Selects a range of rows (Shift+click).
+     * @param {HTMLTableRowElement} startRow First row in range
+     * @param {HTMLTableRowElement} endRow Last row in range
+     */
+    _selectRangeRows(startRow, endRow) {
+        const startIdx = this._findRowIndex(startRow);
+        const endIdx = this._findRowIndex(endRow);
+        if (startIdx === -1 || endIdx === -1) {
+            return;
+        }
+        const rows = this.tf.dom().tBodies[0].rows;
+        const minIdx = Math.min(startIdx, endIdx);
+        const maxIdx = Math.max(startIdx, endIdx);
+        const newRows = [];
+        for (let i = minIdx; i <= maxIdx; i++) {
+            if (rows[i] && this._isDataRow(rows[i])) {
+                newRows.push(rows[i]);
+            }
+        }
+        this._clearRowSelections();
+        this.selectedRows = newRows;
+        newRows.forEach((row) => {
+            this._setAttr(row, 'aria-selected', 'true');
+            this._setStateClass(row, this.selectedRowCss, true);
+        });
+        this.selectedRow = newRows.length ?
+            newRows[newRows.length - 1] : null;
+    }
+
+    /**
+     * Selects a range of cells (Shift+click).
+     * @param {HTMLTableCellElement} startCell First cell in range
+     * @param {HTMLTableCellElement} endCell Last cell in range
+     */
+    _selectRangeCells(startCell, endCell) {
+        const startRow = startCell.parentNode;
+        const endRow = endCell.parentNode;
+        const startIdx = this._findRowIndex(startRow);
+        const endIdx = this._findRowIndex(endRow);
+        if (startIdx === -1 || endIdx === -1) {
+            return;
+        }
+        const allRows = this.tf.dom().tBodies[0].rows;
+        const minIdx = Math.min(startIdx, endIdx);
+        const maxIdx = Math.max(startIdx, endIdx);
+        const minCol = Math.min(startCell.cellIndex, endCell.cellIndex);
+        const maxCol = Math.max(startCell.cellIndex, endCell.cellIndex);
+        const newCells = [];
+        for (let i = minIdx; i <= maxIdx; i++) {
+            const row = allRows[i];
+            if (!row) {
+                continue;
+            }
+            for (let j = minCol; j <= maxCol; j++) {
+                const cell = row.cells[j];
+                if (cell && this._isCellVisible(cell)) {
+                    newCells.push(cell);
+                }
+            }
+        }
+        this._clearCellSelections();
+        this.selectedCells = newCells;
+        newCells.forEach((cell) => {
+            this._setAttr(cell, 'aria-selected', 'true');
+            this._setStateClass(cell, this.selectedCellCss, true);
+        });
+        this.selectedCell = newCells.length ?
+            newCells[newCells.length - 1] : null;
+    }
+
+    /**
+     * Clears all row selections and ARIA state.
+     * @private
+     */
+    _clearRowSelections() {
+        this.selectedRows.forEach((selectedRow) => {
+            this._clearRowSelection(selectedRow);
+        });
+        this.selectedRows = [];
+    }
+
+    /**
+     * Clears all cell selections and ARIA state.
+     * @private
+     */
+    _clearCellSelections() {
+        this.selectedCells.forEach((selectedCell) => {
+            this._clearCellSelection(selectedCell);
+        });
+        this.selectedCells = [];
+    }
+
+    /**
+     * Finds the row index of a row (for range selection).
+     * @param {HTMLTableRowElement} row Row to find
+     * @returns {Number} Row index or -1 if not found
+     */
+    _findRowIndex(row) {
+        const rows = this.tf.dom().tBodies[0].rows;
+        for (let i = 0; i < rows.length; i++) {
+            if (rows[i] === row) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     /**
@@ -1106,18 +1435,23 @@ export default class ApgDataGrid {
         }
         const row = cell.parentNode;
         const mode = this.defaultSelection;
+        if (this._selectionModel === 'multiple') {
+            this._applyMultipleSelection(cell, evt);
+            return;
+        }
         let selectedElement;
         let changed;
         if (mode === 'row') {
             selectedElement = row;
-            changed = this.selectedRow !== row;
+            changed = !this.selectedRows.includes(row);
         } else if (mode === 'cell') {
             selectedElement = cell;
-            changed = this.selectedCell !== cell;
+            changed = !this.selectedCells.includes(cell);
         } else {
+            const rowSelected = this.selectedRows.includes(row);
+            const cellSelected = this.selectedCells.includes(cell);
             selectedElement = cell;
-            changed = this.selectedRow !== row ||
-                this.selectedCell !== cell;
+            changed = !rowSelected || !cellSelected;
         }
         if (!changed && !force) {
             return;
@@ -1132,10 +1466,98 @@ export default class ApgDataGrid {
     }
 
     /**
+     * Applies selection in multiple selection mode.
+     * @param {HTMLTableCellElement} cell Target cell
+     * @param {?Event} evt Originating event
+     * @private
+     */
+    _applyMultipleSelection(cell, evt) {
+        const row = cell.parentNode;
+        const mode = this.defaultSelection;
+        const ctrl = Boolean(evt && (evt.ctrlKey || evt.metaKey));
+        const shift = Boolean(evt && evt.shiftKey);
+        const selectedElement = mode === 'row' ? row : cell;
+        const before = mode === 'row' ?
+            this.onBeforeSelectedRow : this.onBeforeSelectedCell;
+        const after = mode === 'row' ?
+            this.onAfterSelectedRow : this.onAfterSelectedCell;
+
+        if (ctrl) {
+            const removing = mode === 'cell' ?
+                this.selectedCells.includes(cell) :
+                this.selectedRows.includes(row) &&
+                    (mode !== 'both' || this.selectedCells.includes(cell));
+            before.call(null, this, selectedElement, evt);
+            if (mode === 'cell') {
+                this._toggleCellSelection(cell);
+                this._selectionAnchorCell = cell;
+            } else if (mode === 'row') {
+                this._toggleRowSelection(row);
+                this._selectionAnchorRow = row;
+            } else {
+                if (removing) {
+                    if (this.selectedRows.includes(row)) {
+                        this._toggleRowSelection(row);
+                    }
+                    if (this.selectedCells.includes(cell)) {
+                        this._toggleCellSelection(cell);
+                    }
+                } else {
+                    this._addRowSelection(row);
+                    this._addCellSelection(cell);
+                }
+                this._selectionAnchorRow = row;
+                this._selectionAnchorCell = cell;
+            }
+            if (!removing) {
+                after.call(null, this, selectedElement, evt);
+            }
+            return;
+        }
+        if (shift) {
+            if (mode === 'cell') {
+                if (this._selectionAnchorCell) {
+                    this._selectRangeCells(this._selectionAnchorCell, cell);
+                }
+            } else if (this._selectionAnchorRow) {
+                this._selectRangeRows(this._selectionAnchorRow, row);
+                if (mode === 'both' && this._selectionAnchorCell) {
+                    this._selectRangeCells(this._selectionAnchorCell, cell);
+                }
+            }
+            return;
+        }
+
+        before.call(null, this, selectedElement, evt);
+        this.clearSelections();
+        if (mode === 'row') {
+            this._setSelection(row, null);
+            this._selectionAnchorRow = row;
+        } else if (mode === 'cell') {
+            this._setSelection(null, cell);
+            this._selectionAnchorCell = cell;
+        } else {
+            this._setSelection(row, cell);
+            this._selectionAnchorRow = row;
+            this._selectionAnchorCell = cell;
+        }
+        after.call(null, this, selectedElement, evt);
+    }
+
+    /**
      * Removes all selection ARIA attributes after disabling selection.
      * @private
      */
     _removeSelectionAttributes() {
+        if (this.table) {
+            this._setAttr(this.table, 'aria-multiselectable', null);
+            const grid = this.tf.gridLayout &&
+                this.tf.feature('gridLayout');
+            const headTbl = grid && grid.headTbl;
+            if (headTbl && headTbl !== this.table) {
+                this._setAttr(headTbl, 'aria-multiselectable', null);
+            }
+        }
         this._dataRows().forEach((row) => {
             if (row.getAttribute('aria-selected') !== null) {
                 this._setAttr(row, 'aria-selected', null);
