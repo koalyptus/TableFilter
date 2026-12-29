@@ -631,7 +631,7 @@ asyncTest('arrow, Home/End and grid edge keys move focus and tabindex',
         });
     });
 
-asyncTest('Tab and Shift+Tab move cells and wrap across rows',
+asyncTest('Tab and Shift+Tab move cells, wrap rows and leave the grid',
     function() {
         setupGrid('ag-tab', {
             grid: { selection: true, default_selection: 'cell' }
@@ -641,8 +641,15 @@ asyncTest('Tab and Shift+Tab move cells and wrap across rows',
                 start();
                 return;
             }
-            var rows = tf.dom().tBodies[0].rows;
+            var table = tf.dom();
+            var rows = table.tBodies[0].rows;
             var first = rows[0].cells[0];
+            var before = document.createElement('button');
+            before.id = 'ag-tab-before';
+            table.parentNode.insertBefore(before, table);
+            var after = document.createElement('button');
+            after.id = 'ag-tab-after';
+            table.parentNode.insertBefore(after, table.nextSibling);
             first.focus();
 
             var evt = pressKey(first, 'Tab');
@@ -660,8 +667,10 @@ asyncTest('Tab and Shift+Tab move cells and wrap across rows',
             equal(evt.defaultPrevented, true, 'Shift+Tab prevented');
 
             evt = pressKey(ext.getActiveCell(), 'Tab', { shiftKey: true });
-            equal(ext.getActiveCell(), rows[0].cells[3],
-                'Shift+Tab at first row wraps within row');
+            equal(document.activeElement, before,
+                'Shift+Tab at first cell leaves grid');
+
+            rows[0].cells[3].focus();
             evt = pressKey(ext.getActiveCell(), 'Tab');
             equal(ext.getActiveCell(), rows[1].cells[0],
                 'Tab at last column wraps to next row');
@@ -680,6 +689,13 @@ asyncTest('Tab and Shift+Tab move cells and wrap across rows',
                 'Ctrl+Tab ignored');
             equal(evt.defaultPrevented, false,
                 'Ctrl+Tab not prevented');
+
+            var lastCell = rows[rows.length - 1].cells[3];
+            lastCell.focus();
+            clickCell(lastCell);
+            evt = pressKey(lastCell, 'Tab');
+            equal(document.activeElement, after,
+                'Tab at last cell leaves grid');
 
             tf.destroy();
             start();
@@ -1399,6 +1415,19 @@ asyncTest('multiple selection model supports Ctrl toggle and Shift range',
             equal(selection.selectedRows.length, 3,
                 'Selection facade reports all selected rows');
 
+            var activeCell = ext.getActiveCell();
+            pressKey(activeCell, 'Enter');
+            deepEqual(selected(), [0, 1, 2],
+                'Enter preserves multiple selection');
+            pressKey(activeCell, ' ');
+            deepEqual(selected(), [0, 1, 2],
+                'Space preserves multiple selection');
+            pressKey(activeCell, 'ArrowDown');
+            deepEqual(selected(), [0, 1, 2],
+                'Arrow keys preserve multiple selection');
+            equal(ext.getActiveCell(), rows[3].cells[1],
+                'Arrow keys move the active cell');
+
             selection.DeselectRow(rows[1]);
             deepEqual(selected(), [0, 2], 'deselectRow removes one row');
             ext.clearSelections();
@@ -1617,11 +1646,14 @@ asyncTest('inline editors support types, attributes, commit and cancel',
                 start();
                 return;
             }
-            var rows = tf.dom().tBodies[0].rows;
+            var table = tf.dom();
+            var rows = table.tBodies[0].rows;
             var cell0 = rows[0].cells[0];
             var cell1 = rows[0].cells[1];
             var cell2 = rows[0].cells[2];
             var cell3 = rows[0].cells[3];
+            var before = table.parentNode.insertBefore(
+                document.createElement('button'), table);
 
             ext.editCell(cell0);
             var textarea = cell0.firstChild;
@@ -1760,13 +1792,13 @@ asyncTest('inline editors support types, attributes, commit and cancel',
                 'Tab at last cell wraps to next row');
             equal(document.activeElement, rows[1].cells[0],
                 'Focus wraps to next row start');
-            ext._impl._startEdit(cell0);
+            ext.editCell(cell0);
             pressKey(cell0.firstChild, 'Tab', { shiftKey: true });
             equal(ext._impl.editing, null, 'Shift+Tab at first commits');
-            equal(ext.getActiveCell(), cell3,
-                'Shift+Tab at first row wraps within row');
-            equal(document.activeElement, cell3,
-                'Focus returns to last cell of first row');
+            equal(ext.getActiveCell(), cell0,
+                'Shift+Tab at first cell keeps active cell');
+            equal(document.activeElement, before,
+                'Shift+Tab at first cell leaves grid');
 
             equal(ext._impl._editorLabel(99), 'Edit cell',
                 'Editor label fallback for missing header');

@@ -491,11 +491,22 @@ test('arrow, Home/End and Ctrl+Home/End move the roving tab stop',
         });
     });
 
-test('Tab and Shift+Tab navigate cells and wrap across rows',
+test('Tab and Shift+Tab navigate cells, wrap rows and leave the grid',
     async ({ page }) => {
         await mount(page, buildAttributes({
             grid: { selection: true, default_selection: 'cell' }
         }));
+        await page.evaluate(() => {
+            const host = document.querySelector('table-filter');
+            const before = document.createElement('button');
+            before.id = 'before-grid';
+            before.textContent = 'Before grid';
+            host.parentNode.insertBefore(before, host);
+            const after = document.createElement('button');
+            after.id = 'after-grid';
+            after.textContent = 'After grid';
+            host.parentNode.insertBefore(after, host.nextSibling);
+        });
 
         const read = () => page.evaluate(() => {
             const ext = document.querySelector('table-filter').tf
@@ -506,6 +517,7 @@ test('Tab and Shift+Tab navigate cells and wrap across rows',
                 rowIndex: cell.parentNode.rowIndex,
                 colIndex: cell.cellIndex,
                 focused: document.activeElement === cell,
+                activeId: document.activeElement.id,
                 tabbable: document.querySelectorAll(
                     '#sales-demo tbody td[tabindex="0"]').length
             };
@@ -524,14 +536,19 @@ test('Tab and Shift+Tab navigate cells and wrap across rows',
         });
 
         await page.keyboard.press('Shift+Tab');
-        expect(await read()).toMatchObject({
-            text: '125.50', rowIndex: 2, colIndex: 3, focused: true
-        });
+        expect(await read()).toMatchObject({ activeId: 'before-grid' });
 
+        await page.locator('#sales-demo tbody tr').first()
+            .locator('td').nth(3).focus();
         await page.keyboard.press('Tab');
         expect(await read()).toMatchObject({
             text: 'North', rowIndex: 3, colIndex: 0, focused: true
         });
+
+        await page.locator('#sales-demo tbody tr').last()
+            .locator('td').nth(3).focus();
+        await page.keyboard.press('Tab');
+        expect(await read()).toMatchObject({ activeId: 'after-grid' });
     });
 
 test('Space opens the inline cell editor when editable',
@@ -1535,6 +1552,146 @@ test('multiple selection supports cell Ctrl toggle and Shift rectangle',
             ['North', 'Gadget', '3', '240.25']
         ]);
         expect(ranged.selectedCount).toBe(2);
+    });
+
+test('Enter, Space and arrows keep multiple selection intact',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'row',
+                selection_model: 'multiple',
+                editable: true,
+                editor_model: 'cell',
+                cell_editors: [{ type: 'input' }]
+            },
+            record: true
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const active = ext.getActiveCell();
+            return {
+                activeText: active ? active.textContent : null,
+                activeValues: active ?
+                    ext.getActiveRowValues() : null,
+                editing: Boolean(ext._impl.editing),
+                selected: ext.getSelectedValues(),
+                selectedCount: ext.getSelectedRows().length,
+                events: window.__gridEvents.map((entry) => entry.name)
+            };
+        });
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+
+        await row(0).click();
+        await row(2).click({ modifiers: ['Control'] });
+        expect(await read()).toMatchObject({
+            selectedCount: 2,
+            selected: [
+                ['North', 'Widget', '2', '125.50'],
+                ['South', 'Widget', '4', '410.00']
+            ]
+        });
+
+        await page.evaluate(() => {
+            window.__gridEvents.length = 0;
+        });
+        await page.keyboard.press('Enter');
+        expect(await read()).toMatchObject({
+            editing: true,
+            selectedCount: 2,
+            events: ['validate']
+        });
+        await page.keyboard.press('Escape');
+
+        await page.keyboard.press('Space');
+        expect(await read()).toMatchObject({
+            editing: true,
+            selectedCount: 2
+        });
+        await page.keyboard.press('Escape');
+
+        const beforeArrow = await read();
+        expect(beforeArrow.activeValues[1]).toBe('Widget');
+        await page.keyboard.press('ArrowDown');
+        const afterArrow = await read();
+        expect(afterArrow.activeValues[1]).toBe('Gadget');
+        expect(afterArrow.selected).toEqual(beforeArrow.selected);
+        expect(afterArrow.selectedCount).toBe(2);
+    });
+
+test('programmatic selectRow and selectCell fire callbacks in multiple mode',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'row',
+                selection_model: 'multiple'
+            },
+            record: true
+        });
+        const rowsResult = await page.evaluate(() => {
+            const ext = window.__tf.extension('advancedGrid');
+            const rows = Array.from(
+                window.__tf.dom().tBodies[0].rows);
+            ext.selectRow(rows[0]);
+            ext.selectRow(rows[2]);
+            const selectRow = ext._impl.Selection.SelectRow;
+            selectRow(rows[4]);
+            window.__gridEvents = window.__gridEvents.filter(
+                (entry) => entry.name.indexOf(':row') !== -1);
+            const selected = ext.getSelectedRows();
+            return {
+                selectedIndexes: selected.map(
+                    (row) => rows.indexOf(row)),
+                events: window.__gridEvents.map((entry) => entry.name)
+            };
+        });
+        expect(rowsResult.selectedIndexes).toEqual([0, 2, 4]);
+        expect(rowsResult.events).toEqual([
+            'before:row', 'after:row',
+            'before:row', 'after:row',
+            'before:row', 'after:row'
+        ]);
+
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'cell',
+                selection_model: 'multiple'
+            },
+            record: true
+        });
+        const cellsResult = await page.evaluate(() => {
+            const ext = window.__tf.extension('advancedGrid');
+            const rows = Array.from(
+                window.__tf.dom().tBodies[0].rows);
+            ext.selectCell(rows[0].cells[1]);
+            ext.selectCell(rows[1].cells[2]);
+            const selectCell = ext._impl.Selection.SelectCell;
+            selectCell(rows[3].cells[3]);
+            window.__gridEvents = window.__gridEvents.filter(
+                (entry) => entry.name.indexOf(':cell') !== -1);
+            const active = ext.getActiveCell();
+            return {
+                selectedCount: ext.getSelectedRows().length,
+                selectedCells: [
+                    rows[0].cells[1], rows[1].cells[2], rows[3].cells[3]
+                ].map((cell) => ext._impl.isCellSelected(cell)),
+                activeText: active.textContent,
+                events: window.__gridEvents.map((entry) => entry.name)
+            };
+        });
+        expect(cellsResult.selectedCount).toBe(3);
+        expect(cellsResult.selectedCells).toEqual([true, true, true]);
+        expect(cellsResult.activeText).toBe('625.10');
+        expect(cellsResult.events).toEqual([
+            'before:cell', 'after:cell',
+            'before:cell', 'after:cell',
+            'before:cell', 'after:cell'
+        ]);
     });
 
 test('toggle off clears selection state and toggle on selects again',

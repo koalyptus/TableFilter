@@ -329,22 +329,6 @@ export default class ApgDataGrid {
         if (!cell) {
             return;
         }
-        if (this._selectionModel === 'multiple') {
-            this._setActiveCell(cell);
-            if (evt && (evt.ctrlKey || evt.metaKey)) {
-                this._toggleRowSelection(row);
-            } else if (evt && evt.shiftKey && this._selectionAnchorRow) {
-                this._selectRangeRows(this._selectionAnchorRow, row);
-                return;
-            } else {
-                this._addRowSelection(row);
-                if (this.defaultSelection === 'both') {
-                    this._addCellSelection(cell);
-                }
-            }
-            this._selectionAnchorRow = row;
-            return;
-        }
         this._setActiveCell(cell);
         this._applySelection(cell, evt || null);
     }
@@ -359,22 +343,6 @@ export default class ApgDataGrid {
             cell = this.activeRow ? this.activeRow.cells[cell] : null;
         }
         if (!cell || !this.selection || !this._isCellVisible(cell)) {
-            return;
-        }
-        if (this._selectionModel === 'multiple') {
-            this._setActiveCell(cell);
-            if (evt && (evt.ctrlKey || evt.metaKey)) {
-                this._toggleCellSelection(cell);
-            } else if (evt && evt.shiftKey && this._selectionAnchorCell) {
-                this._selectRangeCells(this._selectionAnchorCell, cell);
-                return;
-            } else {
-                this._addCellSelection(cell);
-                if (this.defaultSelection === 'both') {
-                    this._addRowSelection(cell.parentNode);
-                }
-            }
-            this._selectionAnchorCell = cell;
             return;
         }
         this._setActiveCell(cell);
@@ -1528,16 +1496,66 @@ export default class ApgDataGrid {
             return;
         }
 
+        this._applyMultiplePlainSelection(row, cell, evt, mode,
+            selectedElement, before, after);
+    }
+
+    /**
+     * Applies selection without modifiers in multiple selection mode.
+     * @param {HTMLTableRowElement} row Target row
+     * @param {HTMLTableCellElement} cell Target cell
+     * @param {?Event} evt Originating event
+     * @param {String} mode Selection mode
+     * @param {Element} selectedElement Element passed to callbacks
+     * @param {Function} before Before-selection callback
+     * @param {Function} after After-selection callback
+     * @private
+     */
+    _applyMultiplePlainSelection(row, cell, evt, mode, selectedElement,
+        before, after) {
+        const isSelected = mode === 'row' ?
+            this.selectedRows.includes(row) :
+            mode === 'cell' ?
+                this.selectedCells.includes(cell) :
+                this.selectedRows.includes(row) &&
+                    this.selectedCells.includes(cell);
+        const isKeydown = Boolean(evt && evt.type === 'keydown');
+        const isPointer = Boolean(evt && !isKeydown);
+        const key = evt && evt.key || '';
+        const code = evt && (evt.keyCode || evt.which) || 0;
+        const activation = !isKeydown || key === 'Enter' || key === ' ' ||
+            key === 'Spacebar' || code === KEY_CODE.ENTER ||
+            code === KEY_CODE.SPACE;
+        if (isKeydown && !activation) {
+            return;
+        }
+        if (!isPointer && isSelected) {
+            return;
+        }
+
         before.call(null, this, selectedElement, evt);
-        this.clearSelections();
-        if (mode === 'row') {
-            this._setSelection(row, null);
+        if (isPointer) {
+            this.clearSelections();
+            if (mode === 'row') {
+                this._setSelection(row, null);
+                this._selectionAnchorRow = row;
+            } else if (mode === 'cell') {
+                this._setSelection(null, cell);
+                this._selectionAnchorCell = cell;
+            } else {
+                this._setSelection(row, cell);
+                this._selectionAnchorRow = row;
+                this._selectionAnchorCell = cell;
+            }
+        } else if (mode === 'row') {
+            this._addRowSelection(row);
             this._selectionAnchorRow = row;
         } else if (mode === 'cell') {
-            this._setSelection(null, cell);
+            this._addCellSelection(cell);
             this._selectionAnchorCell = cell;
         } else {
-            this._setSelection(row, cell);
+            this._addRowSelection(row);
+            this._addCellSelection(cell);
             this._selectionAnchorRow = row;
             this._selectionAnchorCell = cell;
         }
@@ -1590,19 +1608,22 @@ export default class ApgDataGrid {
      * @param {HTMLTableCellElement} cell Current cell
      * @param {Number} direction -1 or 1
      * @param {Event} evt Keyboard event
+     * @param {Boolean} [wrap=true] Whether a grid-edge move wraps within
+     * the current row
+     * @returns {Boolean} Whether focus moved to another cell
      * @private
      */
-    _moveHorizontal(cell, direction, evt) {
+    _moveHorizontal(cell, direction, evt, wrap = true) {
         const row = cell.parentNode;
         const cells = this._visibleCells(row);
         const index = cells.indexOf(cell);
         if (index === -1) {
-            return;
+            return false;
         }
         const adjacent = cells[index + direction];
         if (adjacent) {
             this._moveToCell(adjacent, evt);
-            return;
+            return true;
         }
         const visible = this._visibleRows();
         const visibleIndex = visible.indexOf(row);
@@ -1614,18 +1635,73 @@ export default class ApgDataGrid {
             nextRow = allIndex === -1 ? null : all[allIndex + direction];
         }
         if (!nextRow) {
+            if (!wrap) {
+                return false;
+            }
             nextRow = row;
         }
         const targetCells = this._rowCells(nextRow);
         if (targetCells.length === 0) {
-            return;
+            return false;
         }
         const target = targetCells[direction > 0 ?
             0 : targetCells.length - 1];
         if (target === cell) {
-            return;
+            return false;
         }
         this._navigateToCell(target, evt);
+        return true;
+    }
+
+    /**
+     * Moves focus to the nearest focusable element before or after the grid.
+     * @param {Number} direction -1 for previous, 1 for next
+     * @returns {Boolean} Whether focus moved
+     * @private
+     */
+    _focusOutsideGrid(direction) {
+        const table = this.table;
+        const root = table && table.ownerDocument;
+        if (!root) {
+            return false;
+        }
+        const grid = this.tf.gridLayout && this.tf.feature('gridLayout');
+        const headTbl = grid && grid.headTbl;
+        const selector = 'a[href], button, input, select, textarea, ' +
+            'summary, [tabindex], [contenteditable="true"]';
+        const candidates = Array.prototype.filter.call(
+            root.querySelectorAll(selector),
+            (element) => {
+                if (element.disabled || element.hidden ||
+                    element.tabIndex < 0 || table.contains(element) ||
+                    (headTbl && headTbl.contains(element))) {
+                    return false;
+                }
+                if (element.getAttribute('aria-hidden') === 'true') {
+                    return false;
+                }
+                const view = root.defaultView;
+                const style = view && view.getComputedStyle(element);
+                return !style || (style.display !== 'none' &&
+                    style.visibility !== 'hidden');
+            });
+        let target = null;
+        candidates.forEach((element) => {
+            const position = table.compareDocumentPosition(element);
+            if (direction > 0) {
+                if (!target &&
+                    (position & Node.DOCUMENT_POSITION_FOLLOWING)) {
+                    target = element;
+                }
+            } else if (position & Node.DOCUMENT_POSITION_PRECEDING) {
+                target = element;
+            }
+        });
+        if (!target || typeof target.focus !== 'function') {
+            return false;
+        }
+        target.focus();
+        return true;
     }
 
     /**
@@ -1893,8 +1969,11 @@ export default class ApgDataGrid {
             if (ctrl) {
                 return;
             }
-            cancelEvt(evt);
-            this._moveHorizontal(cell, shift ? -1 : 1, evt);
+            const direction = shift ? -1 : 1;
+            if (this._moveHorizontal(cell, direction, evt, false) ||
+                this._focusOutsideGrid(direction)) {
+                cancelEvt(evt);
+            }
             return;
         }
         if (shift) {
@@ -2368,11 +2447,14 @@ export default class ApgDataGrid {
             return;
         }
         if (key === 'Tab' || code === KEY_CODE.TAB) {
-            cancelEvt(evt);
             evt.stopPropagation();
+            const direction = evt.shiftKey ? -1 : 1;
             const cell = state.cell;
             this._finishEdit(true, false);
-            this._moveHorizontal(cell, evt.shiftKey ? -1 : 1, evt);
+            if (this._moveHorizontal(cell, direction, evt, false) ||
+                this._focusOutsideGrid(direction)) {
+                cancelEvt(evt);
+            }
         }
     }
 
