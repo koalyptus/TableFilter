@@ -1491,6 +1491,69 @@ test('multiple selection model toggles rows with Ctrl and ranges with Shift',
         });
     });
 
+test('multiple selection range skips filtered rows in both mode',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'both',
+                selection_model: 'multiple'
+            }
+        });
+        await page.evaluate(() => {
+            const tf = window.__tf;
+            tf.setFilterValue(1, 'Widget');
+            tf.filter();
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const rows = Array.from(tf.dom().tBodies[0].rows);
+            return {
+                visible: rows.filter(
+                    (row) => row.style.display !== 'none')
+                    .map((row) => row.cells[1].textContent),
+                selectedRows: ext.getSelectedRows().map((row) => [
+                    rows.indexOf(row), row.cells[1].textContent
+                ]),
+                selectedValues: ext.getSelectedValues(),
+                rowAria: rows.map(
+                    (row) => row.getAttribute('aria-selected')),
+                cellAria: rows.map(
+                    (row) => row.cells[0].getAttribute('aria-selected')),
+                trueRows: tf.dom().querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                trueCells: tf.dom().querySelectorAll(
+                    'tbody td[aria-selected="true"]').length
+            };
+        });
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+
+        expect((await read()).visible).toEqual(
+            ['Widget', 'Widget', 'Widget']);
+
+        await row(0).click();
+        await row(4).click({ modifiers: ['Shift'] });
+
+        expect(await read()).toEqual({
+            visible: ['Widget', 'Widget', 'Widget'],
+            selectedRows: [
+                [0, 'Widget'], [2, 'Widget'], [4, 'Widget']
+            ],
+            selectedValues: [
+                ['North', 'Widget', '2', '125.50'],
+                ['South', 'Widget', '4', '410.00'],
+                ['West', 'Widget', '6', '730.20']
+            ],
+            rowAria: ['true', 'false', 'true', 'false', 'true', 'false'],
+            cellAria: ['true', 'false', 'true', 'false', 'true', 'false'],
+            trueRows: 3,
+            trueCells: 3
+        });
+    });
+
 test('multiple selection supports cell Ctrl toggle and Shift rectangle',
     async ({ page }) => {
         await mountEngine(page, {

@@ -1298,8 +1298,10 @@ export default class ApgDataGrid {
         const maxIdx = Math.max(startIdx, endIdx);
         const newRows = [];
         for (let i = minIdx; i <= maxIdx; i++) {
-            if (rows[i] && this._isDataRow(rows[i])) {
-                newRows.push(rows[i]);
+            const row = rows[i];
+            if (row && this._isDataRow(row) && !row.hidden &&
+                row.style.display !== NONE) {
+                newRows.push(row);
             }
         }
         this._clearRowSelections();
