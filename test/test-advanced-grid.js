@@ -1464,6 +1464,74 @@ asyncTest('multiple selection model supports Ctrl toggle and Shift range',
         });
     });
 
+asyncTest('multiple both selection keeps one cell and trims visible',
+    function() {
+        setupGrid('ag-multiple-both', {
+            config: { paging: { length: 3 } },
+            grid: {
+                selection: true,
+                default_selection: 'both',
+                selection_model: 'multiple'
+            }
+        }, function(tf, ext) {
+            if (!ext) {
+                ok(false, 'Grid initialized');
+                start();
+                return;
+            }
+            var table = tf.dom();
+            var rows = table.tBodies[0].rows;
+            var paging = tf.feature('paging');
+            var click = function(cell, opts) {
+                cell.dispatchEvent(new MouseEvent('click', Object.assign({
+                    bubbles: true,
+                    cancelable: true
+                }, opts || {})));
+            };
+
+            click(rows[0].cells[0]);
+            click(rows[2].cells[1], { ctrlKey: true });
+            equal(ext.getSelectedRows().length, 2,
+                'Several rows selected');
+            equal(ext._impl.selectedCells.length, 1,
+                'Only one cell selected');
+            equal(table.querySelectorAll(
+                'tbody tr[aria-selected="true"]').length, 2,
+            'Selected rows keep aria-selected');
+            equal(table.querySelectorAll(
+                'tbody td[aria-selected="true"]').length, 1,
+            'Only one cell has aria-selected true');
+            equal(table.querySelectorAll('.ezETSelectedCell').length, 1,
+                'Only one cell has selected-cell class');
+            equal(rows[0].cells[0].getAttribute('aria-selected'), 'false',
+                'Previous cell selection cleared');
+            equal(rows[2].cells[1].getAttribute('aria-selected'), 'true',
+                'Clicked cell selected');
+
+            ext.clearSelections();
+            click(rows[0].cells[0]);
+            paging.changePage(1);
+            click(rows[3].cells[0], { ctrlKey: true });
+            paging.changePage(0);
+            equal(ext.getSelectedRows().length, 2,
+                'Selections from both pages persist');
+            ext.selectionModel = 'single';
+            deepEqual(ext.getSelectedRows(), [rows[0]],
+                'Trim keeps the visible row');
+            equal(rows[3].getAttribute('aria-selected'), 'false',
+                'Hidden row selection cleared');
+            equal(rows[0].getAttribute('aria-selected'), 'true',
+                'Visible row keeps aria-selected');
+            equal(rows[3].cells[0].getAttribute('aria-selected'), 'false',
+                'Hidden cell selection cleared');
+            equal(rows[0].cells[0].getAttribute('aria-selected'), 'true',
+                'Visible row cell selected for both mode');
+
+            tf.destroy();
+            start();
+        });
+    });
+
 asyncTest('toggle and reset restore selection and editing state',
     function() {
         setupGrid('ag-toggle', {

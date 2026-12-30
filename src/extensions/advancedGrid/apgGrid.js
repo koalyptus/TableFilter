@@ -1285,10 +1285,18 @@ export default class ApgDataGrid {
      * @private
      */
     _trimSelectionToSingle() {
-        const lastRow = this.selectedRows.length ?
-            this.selectedRows[this.selectedRows.length - 1] : null;
-        const lastCell = this.selectedCells.length ?
-            this.selectedCells[this.selectedCells.length - 1] : null;
+        const visibleRows = this.selectedRows.filter((row) =>
+            this._isDataRow(row) && !row.hidden &&
+            row.style.display !== NONE);
+        const visibleCells = this.selectedCells.filter((cell) =>
+            this._isCellVisible(cell));
+        const lastRow = visibleRows.length ?
+            visibleRows[visibleRows.length - 1] : null;
+        let lastCell = visibleCells.length ?
+            visibleCells[visibleCells.length - 1] : null;
+        if (this.defaultSelection === 'both' && lastRow && !lastCell) {
+            lastCell = this._firstVisibleCell(lastRow);
+        }
         this._clearStoredSelections();
         if (lastRow) {
             this._setAttr(lastRow, 'aria-selected', 'true');
@@ -1332,6 +1340,16 @@ export default class ApgDataGrid {
         this.selectedCell = cell;
         this._setAttr(cell, 'aria-selected', 'true');
         this._setStateClass(cell, this.selectedCellCss, true);
+    }
+
+    /**
+     * Replaces cell selection with a single cell.
+     * @param {?HTMLTableCellElement} cell Cell to select
+     * @private
+     */
+    _replaceCellSelection(cell) {
+        this._clearCellSelections();
+        this._addCellSelection(cell);
     }
 
     /**
@@ -1446,6 +1464,7 @@ export default class ApgDataGrid {
             this._clearRowSelection(selectedRow);
         });
         this.selectedRows = [];
+        this.selectedRow = null;
     }
 
     /**
@@ -1457,6 +1476,7 @@ export default class ApgDataGrid {
             this._clearCellSelection(selectedCell);
         });
         this.selectedCells = [];
+        this.selectedCell = null;
     }
 
     /**
@@ -1537,8 +1557,7 @@ export default class ApgDataGrid {
         if (ctrl) {
             const removing = mode === 'cell' ?
                 this.selectedCells.includes(cell) :
-                this.selectedRows.includes(row) &&
-                    (mode !== 'both' || this.selectedCells.includes(cell));
+                this.selectedRows.includes(row);
             before.call(null, this, selectedElement, evt);
             if (mode === 'cell') {
                 this._toggleCellSelection(cell);
@@ -1548,15 +1567,10 @@ export default class ApgDataGrid {
                 this._selectionAnchorRow = row;
             } else {
                 if (removing) {
-                    if (this.selectedRows.includes(row)) {
-                        this._toggleRowSelection(row);
-                    }
-                    if (this.selectedCells.includes(cell)) {
-                        this._toggleCellSelection(cell);
-                    }
+                    this.deselectRow(row);
                 } else {
                     this._addRowSelection(row);
-                    this._addCellSelection(cell);
+                    this._replaceCellSelection(cell);
                 }
                 this._selectionAnchorRow = row;
                 this._selectionAnchorCell = cell;
@@ -1573,8 +1587,13 @@ export default class ApgDataGrid {
                 }
             } else if (this._selectionAnchorRow) {
                 this._selectRangeRows(this._selectionAnchorRow, row);
-                if (mode === 'both' && this._selectionAnchorCell) {
-                    this._selectRangeCells(this._selectionAnchorCell, cell);
+                if (mode === 'both') {
+                    if (this.selectedRows.includes(row)) {
+                        this._replaceCellSelection(cell);
+                    } else {
+                        this._clearCellSelections();
+                    }
+                    this._selectionAnchorCell = cell;
                 }
             }
             return;
@@ -1639,7 +1658,7 @@ export default class ApgDataGrid {
             this._selectionAnchorCell = cell;
         } else {
             this._addRowSelection(row);
-            this._addCellSelection(cell);
+            this._replaceCellSelection(cell);
             this._selectionAnchorRow = row;
             this._selectionAnchorCell = cell;
         }

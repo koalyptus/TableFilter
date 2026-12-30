@@ -1548,9 +1548,9 @@ test('multiple selection range skips filtered rows in both mode',
                 ['West', 'Widget', '6', '730.20']
             ],
             rowAria: ['true', 'false', 'true', 'false', 'true', 'false'],
-            cellAria: ['true', 'false', 'true', 'false', 'true', 'false'],
+            cellAria: ['false', 'false', 'false', 'false', 'true', 'false'],
             trueRows: 3,
-            trueCells: 3
+            trueCells: 1
         });
     });
 
@@ -1612,7 +1612,7 @@ test('multiple selection persists across pages and prunes filtered rows',
         expect(await read()).toEqual({
             page: 1,
             rowAria: ['true', 'false', 'false', 'true', 'false', 'false'],
-            cellAria: ['true', 'false', 'false', 'true', 'false', 'false'],
+            cellAria: ['false', 'false', 'false', 'true', 'false', 'false'],
             selected: [
                 ['North', 'Widget', '2', '125.50'],
                 ['South', 'Gadget', '5', '625.10']
@@ -1620,8 +1620,8 @@ test('multiple selection persists across pages and prunes filtered rows',
             selectedCount: 2,
             trueRows: 2,
             rowClasses: 2,
-            trueCells: 2,
-            cellClasses: 2
+            trueCells: 1,
+            cellClasses: 1
         });
 
         await page.evaluate(() => {
@@ -1632,9 +1632,151 @@ test('multiple selection persists across pages and prunes filtered rows',
         expect(await read()).toEqual({
             page: 1,
             rowAria: ['true', 'false', 'false', 'false', 'false', 'false'],
-            cellAria: ['true', 'false', 'false', 'false', 'false', 'false'],
+            cellAria: ['false', 'false', 'false', 'false', 'false', 'false'],
             selected: [['North', 'Widget', '2', '125.50']],
             selectedCount: 1,
+            trueRows: 1,
+            rowClasses: 1,
+            trueCells: 0,
+            cellClasses: 0
+        });
+    });
+
+test('multiple selection in both mode keeps one selected cell',
+    async ({ page }) => {
+        await mountEngine(page, {
+            grid: {
+                selection: true,
+                default_selection: 'both',
+                selection_model: 'multiple'
+            }
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            const rows = Array.from(table.tBodies[0].rows);
+            return {
+                selectedRows: ext.getSelectedRows().map(
+                    (row) => rows.indexOf(row)),
+                selectedCells: ext._impl.selectedCells.map((cell) => [
+                    rows.indexOf(cell.parentNode), cell.cellIndex
+                ]),
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                trueCells: table.querySelectorAll(
+                    'tbody td[aria-selected="true"]').length,
+                activeRows: table.querySelectorAll('.ezActiveRow').length,
+                activeCells: table.querySelectorAll('.ezActiveCell').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length
+            };
+        });
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+
+        await row(0).click();
+        expect(await read()).toEqual({
+            selectedRows: [0],
+            selectedCells: [[0, 0]],
+            trueRows: 1,
+            trueCells: 1,
+            activeRows: 1,
+            activeCells: 1,
+            rowClasses: 1,
+            cellClasses: 1
+        });
+
+        await row(2).click({ modifiers: ['Control'] });
+        await row(4).click({ modifiers: ['Control'] });
+        expect(await read()).toEqual({
+            selectedRows: [0, 2, 4],
+            selectedCells: [[4, 0]],
+            trueRows: 3,
+            trueCells: 1,
+            activeRows: 1,
+            activeCells: 1,
+            rowClasses: 3,
+            cellClasses: 1
+        });
+
+        await row(1).click();
+        await row(3).click({ modifiers: ['Shift'] });
+        expect(await read()).toEqual({
+            selectedRows: [1, 2, 3],
+            selectedCells: [[3, 0]],
+            trueRows: 3,
+            trueCells: 1,
+            activeRows: 1,
+            activeCells: 1,
+            rowClasses: 3,
+            cellClasses: 1
+        });
+    });
+
+test('switching to single drops hidden-by-paging selection',
+    async ({ page }) => {
+        await mountEngine(page, {
+            paging: true,
+            grid: {
+                selection: true,
+                default_selection: 'both',
+                selection_model: 'multiple'
+            }
+        });
+
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+        const changePage = (index) => page.evaluate((pageIndex) => {
+            window.__tf.feature('paging').changePage(pageIndex);
+        }, index);
+
+        await row(0).click();
+        await changePage(1);
+        await row(3).click({ modifiers: ['Control'] });
+        await changePage(0);
+
+        const result = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            const rows = Array.from(table.tBodies[0].rows);
+            const before = {
+                selectedRows: ext.getSelectedRows().map(
+                    (row) => rows.indexOf(row))
+            };
+            ext.selectionModel = 'single';
+            return {
+                before,
+                model: ext.selectionModel,
+                multiselectable: table.getAttribute('aria-multiselectable'),
+                selectedRows: ext.getSelectedRows().map(
+                    (row) => rows.indexOf(row)),
+                selectedCells: ext._impl.selectedCells.length,
+                rowAria: rows.map(
+                    (row) => row.getAttribute('aria-selected')),
+                cellAria: rows.map(
+                    (row) => row.cells[0].getAttribute('aria-selected')),
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length,
+                trueCells: table.querySelectorAll(
+                    'tbody td[aria-selected="true"]').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length
+            };
+        });
+
+        expect(result).toEqual({
+            before: { selectedRows: [0, 3] },
+            model: 'single',
+            multiselectable: null,
+            selectedRows: [0],
+            selectedCells: 1,
+            rowAria: ['true', 'false', 'false', 'false', 'false', 'false'],
+            cellAria: ['true', 'false', 'false', 'false', 'false', 'false'],
             trueRows: 1,
             rowClasses: 1,
             trueCells: 1,
