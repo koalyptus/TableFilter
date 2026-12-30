@@ -46,8 +46,8 @@ export default class ApgDataGrid {
         this.tf = tf;
         this.cfg = isObj(cfg) ? cfg : {};
 
-        this.selection = Boolean(this.cfg.selection);
-        this.editable = Boolean(this.cfg.editable);
+        this._selection = Boolean(this.cfg.selection);
+        this._editable = Boolean(this.cfg.editable);
 
         const mode = defaultsStr(this.cfg.default_selection, 'row')
             .toLowerCase();
@@ -186,8 +186,8 @@ export default class ApgDataGrid {
             return;
         }
         this.enabled = true;
-        this.selection = Boolean(this.cfg.selection);
-        this.editable = Boolean(this.cfg.editable);
+        this._selection = Boolean(this.cfg.selection);
+        this._editable = Boolean(this.cfg.editable);
         const selectionModel = defaultsStr(
             this.cfg.selection_model, 'single').toLowerCase();
         this._selectionModel = selectionModel === 'multiple' ?
@@ -203,20 +203,58 @@ export default class ApgDataGrid {
     }
 
     /**
-     * Toggles selection and inline editing.
+     * Whether selection is enabled.
+     * @type {Boolean}
      */
-    toggle() {
-        this.selection = !this.selection;
-        this.editable = !this.editable;
-        if (!this.editable) {
-            this.cancelEdit();
+    get selection() {
+        return this._selection;
+    }
+
+    set selection(value) {
+        const enabled = Boolean(value);
+        if (enabled === this._selection) {
+            return;
         }
-        if (this.selection) {
+        this._selection = enabled;
+        if (!this.table) {
+            return;
+        }
+        if (enabled) {
             this._decorate();
         } else {
             this.clearSelections();
             this._removeSelectionAttributes();
         }
+        this._syncActiveClasses();
+    }
+
+    /**
+     * Whether inline editing is enabled.
+     * @type {Boolean}
+     */
+    get editable() {
+        return this._editable;
+    }
+
+    set editable(value) {
+        const enabled = Boolean(value);
+        if (enabled === this._editable) {
+            return;
+        }
+        if (!enabled) {
+            this.cancelEdit();
+        }
+        this._editable = enabled;
+    }
+
+    /**
+     * Toggles selection and inline editing.
+     */
+    toggle() {
+        const selection = !this.selection;
+        const editable = !this.editable;
+        this.editable = editable;
+        this.selection = selection;
     }
 
     /**
@@ -1036,11 +1074,21 @@ export default class ApgDataGrid {
         this.activeCell = cell || null;
         this.activeRow = cell ? cell.parentNode : null;
         this._syncTabindexes(this.activeCell);
-        if (this.activeCell) {
-            this._setStateClass(this.activeCell.parentNode,
-                this.activeRowCss, true);
-            this._setStateClass(this.activeCell, this.activeCellCss, true);
+        this._syncActiveClasses();
+    }
+
+    /**
+     * Applies the active row and cell classes while selection is enabled.
+     * @private
+     */
+    _syncActiveClasses() {
+        if (!this.activeCell) {
+            return;
         }
+        const active = this.selection;
+        this._setStateClass(this.activeCell.parentNode, this.activeRowCss,
+            active);
+        this._setStateClass(this.activeCell, this.activeCellCss, active);
     }
 
     /**

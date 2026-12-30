@@ -19,7 +19,8 @@
     <code>PageUp</code>/<code>PageDown</code> move by page, printable characters
     perform type-ahead in the current column. Selection modes: row, cell, or
     both. Toggle multiple selection to select several rows with Ctrl/Cmd-click
-    or Shift-click. Inline cell editing via <code>cell_editors</code>;
+    or Shift-click; selection and editing can be toggled independently.
+    Inline cell editing via <code>cell_editors</code>;
     <code>Enter</code>, <code>Space</code> and <code>F2</code> open the cell
     editor. The Year column uses a select filter and a drop-down cell editor.
 </p>
@@ -113,11 +114,12 @@
     <button id="getActiveRow" type="button" class="flt">Get active row values</button>
     <button id="getSelectedRows" type="button" class="flt">Get selected rows values</button>
     <button id="clearSelection" type="button" class="flt">Clear selection</button>
-    <button id="toggleMultipleSelection" type="button" class="flt">Toggle multiple selection</button>
+    <label><input id="toggleSelection" type="checkbox" checked> Selection</label>
+    <label><input id="toggleEditing" type="checkbox" checked> Editing</label>
+    <label><input id="toggleMultipleSelection" type="checkbox"> Multiple selection</label>
     <button id="editActiveCell" type="button" class="flt">Edit active cell</button>
     <button id="commitEdit" type="button" class="flt">Commit edit</button>
     <button id="cancelEdit" type="button" class="flt">Cancel edit</button>
-    <button id="toggleGrid" type="button" class="flt">Toggle selection/editing</button>
 </div>
 
 <!--
@@ -148,12 +150,29 @@ document.addEventListener('DOMContentLoaded', () => {
         const grid = getGrid();
         if (grid) grid.clearSelections();
     };
-    document.getElementById('toggleMultipleSelection').onclick = () => {
+    document.getElementById('toggleSelection').onchange = (evt) => {
         const grid = getGrid();
-        if (grid) {
-            grid.selectionModel = grid.selectionModel === 'multiple' ?
-                'single' : 'multiple';
+        if (!grid) {
+            return;
         }
+        grid.selection = evt.target.checked;
+        evt.target.checked = grid.selection;
+    };
+    document.getElementById('toggleEditing').onchange = (evt) => {
+        const grid = getGrid();
+        if (!grid) {
+            return;
+        }
+        grid.editable = evt.target.checked;
+        evt.target.checked = grid.editable;
+    };
+    document.getElementById('toggleMultipleSelection').onchange = (evt) => {
+        const grid = getGrid();
+        if (!grid) {
+            return;
+        }
+        grid.selectionModel = evt.target.checked ? 'multiple' : 'single';
+        evt.target.checked = grid.selectionModel === 'multiple';
     };
     document.getElementById('editActiveCell').onclick = () => {
         const grid = getGrid();
@@ -171,10 +190,6 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('cancelEdit').onclick = () => {
         const grid = getGrid();
         if (grid) grid.cancelEdit();
-    };
-    document.getElementById('toggleGrid').onclick = () => {
-        const grid = getGrid();
-        if (grid) grid.toggle();
     };
 });
 </script>

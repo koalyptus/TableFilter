@@ -1870,6 +1870,8 @@ test('toggle off clears selection state and toggle on selects again',
                 rowClasses: table.querySelectorAll('.ezSelectedRow').length,
                 cellClasses: table.querySelectorAll(
                     '.ezETSelectedCell').length,
+                activeClasses: table.querySelectorAll(
+                    '.ezActiveRow, .ezActiveCell').length,
                 events: window.__gridEvents.slice()
             };
         });
@@ -1903,7 +1905,9 @@ test('toggle off clears selection state and toggle on selects again',
                 rowClasses: table.querySelectorAll(
                     '.ezSelectedRow').length,
                 cellClasses: table.querySelectorAll(
-                    '.ezETSelectedCell').length
+                    '.ezETSelectedCell').length,
+                activeClasses: table.querySelectorAll(
+                    '.ezActiveRow, .ezActiveCell').length
             };
         });
         expect(disabled).toEqual({
@@ -1913,7 +1917,8 @@ test('toggle off clears selection state and toggle on selects again',
             selectedRows: 0,
             selectedAttrs: 0,
             rowClasses: 0,
-            cellClasses: 0
+            cellClasses: 0,
+            activeClasses: 0
         });
         expect(await read()).toMatchObject({ events: [] });
 
@@ -1925,6 +1930,7 @@ test('toggle off clears selection state and toggle on selects again',
             trueAttrs: 0,
             rowClasses: 0,
             cellClasses: 0,
+            activeClasses: 0,
             events: []
         });
 
@@ -1944,7 +1950,9 @@ test('toggle off clears selection state and toggle on selects again',
                 rowClasses: table.querySelectorAll(
                     '.ezSelectedRow').length,
                 cellClasses: table.querySelectorAll(
-                    '.ezETSelectedCell').length
+                    '.ezETSelectedCell').length,
+                activeClasses: table.querySelectorAll(
+                    '.ezActiveRow, .ezActiveCell').length
             };
         });
         expect(enabled).toEqual({
@@ -1955,7 +1963,8 @@ test('toggle off clears selection state and toggle on selects again',
             falseRows: 6,
             falseCells: 24,
             rowClasses: 0,
-            cellClasses: 0
+            cellClasses: 0,
+            activeClasses: 2
         });
 
         await page.evaluate(() => {
@@ -3490,12 +3499,17 @@ test('advancedGrid demo multiple selection toggle enables Ctrl and Shift',
             selectedCount: 0,
             trueRows: 0
         });
+        await expect(page.locator('#toggleSelection')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).toBeChecked();
+        await expect(page.locator('#toggleMultipleSelection'))
+            .not.toBeChecked();
 
         await page.locator('#toggleMultipleSelection').click();
         expect(await read()).toMatchObject({
             model: 'multiple',
             multiselectable: 'true'
         });
+        await expect(page.locator('#toggleMultipleSelection')).toBeChecked();
 
         await row(0).click();
         await row(2).click({ modifiers: ['Control'] });
@@ -3522,6 +3536,128 @@ test('advancedGrid demo multiple selection toggle enables Ctrl and Shift',
             selectedCount: 1,
             trueRows: 1
         });
+        await expect(page.locator('#toggleMultipleSelection'))
+            .not.toBeChecked();
+    });
+
+test('advancedGrid demo multiple selection works with editing off',
+    async ({ page }) => {
+        await page.goto(`/${DEMO_PAGE}`);
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const ext = el && el.tf && el.tf.extension('advancedGrid');
+            return Boolean(el && el.tf && el.tf.isInitialized() &&
+                ext && ext.initialized);
+        }, null, { timeout: 15000 });
+
+        const read = () => page.evaluate(() => {
+            const tf = document.querySelector('table-filter').tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            return {
+                selection: ext.selection,
+                editable: ext.editable,
+                model: ext.selectionModel,
+                multiselectable: table.getAttribute('aria-multiselectable'),
+                selectedCount: ext.getSelectedRows().length,
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                activeClasses: table.querySelectorAll(
+                    '.ezActiveRow, .ezActiveCell').length,
+                editor: Boolean(table.querySelector(
+                    'input.ezInputEditor, select.ezInputEditor'))
+            };
+        });
+        const row = (index) => page.locator('#sales-demo tbody tr')
+            .nth(index).locator('td').first();
+
+        await expect(page.locator('#toggleSelection')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).toBeChecked();
+        await expect(page.locator('#toggleMultipleSelection'))
+            .not.toBeChecked();
+
+        await page.locator('#toggleMultipleSelection').click();
+        await page.locator('#toggleEditing').click();
+        expect(await read()).toEqual({
+            selection: true,
+            editable: false,
+            model: 'multiple',
+            multiselectable: 'true',
+            selectedCount: 0,
+            trueRows: 0,
+            activeClasses: 2,
+            editor: false
+        });
+        await expect(page.locator('#toggleSelection')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).not.toBeChecked();
+        await expect(page.locator('#toggleMultipleSelection')).toBeChecked();
+
+        await row(0).click();
+        await row(2).click({ modifiers: ['Control'] });
+        await page.keyboard.press('Enter');
+        expect(await read()).toEqual({
+            selection: true,
+            editable: false,
+            model: 'multiple',
+            multiselectable: 'true',
+            selectedCount: 2,
+            trueRows: 2,
+            activeClasses: 2,
+            editor: false
+        });
+
+        await page.locator('#toggleSelection').click();
+        expect(await read()).toEqual({
+            selection: false,
+            editable: false,
+            model: 'multiple',
+            multiselectable: null,
+            selectedCount: 0,
+            trueRows: 0,
+            activeClasses: 0,
+            editor: false
+        });
+        await expect(page.locator('#toggleSelection')).not.toBeChecked();
+
+        await row(1).click();
+        expect(await read()).toEqual({
+            selection: false,
+            editable: false,
+            model: 'multiple',
+            multiselectable: null,
+            selectedCount: 0,
+            trueRows: 0,
+            activeClasses: 0,
+            editor: false
+        });
+
+        await page.locator('#toggleSelection').click();
+        expect(await read()).toEqual({
+            selection: true,
+            editable: false,
+            model: 'multiple',
+            multiselectable: 'true',
+            selectedCount: 0,
+            trueRows: 0,
+            activeClasses: 2,
+            editor: false
+        });
+        await row(0).click();
+        await row(2).click({ modifiers: ['Control'] });
+        await page.locator('#toggleEditing').click();
+        expect(await read()).toEqual({
+            selection: true,
+            editable: true,
+            model: 'multiple',
+            multiselectable: 'true',
+            selectedCount: 2,
+            trueRows: 2,
+            activeClasses: 2,
+            editor: false
+        });
+        await expect(page.locator('#toggleSelection')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).toBeChecked();
+        await expect(page.locator('#toggleMultipleSelection')).toBeChecked();
     });
 
 test('advancedGrid demo year column uses a select filter and ' +

@@ -1560,6 +1560,8 @@ asyncTest('reset clears toggled flags when configured off', function() {
             'Invalid selection mode falls back to row');
         equal(ext.selection, false, 'Initial selection off');
         equal(ext.editable, false, 'Initial editable off');
+        equal(tf.dom().querySelector('.ezActiveRow, .ezActiveCell'), null,
+            'Disabled selection omits active classes');
         ext.editCell(rows[0].cells[0]);
         equal(ext._impl.editing, null, 'Disabled editor does nothing');
 
@@ -1583,6 +1585,8 @@ asyncTest('reset clears toggled flags when configured off', function() {
         equal(tf.dom().tBodies[0].querySelector(
             '[aria-selected]'), null,
         'Reset removes all row/cell aria');
+        equal(tf.dom().querySelector('.ezActiveRow, .ezActiveCell'), null,
+            'Reset removes active classes when selection is off');
         ext.editCell(rows[0].cells[0]);
         equal(ext._impl.editing, null,
             'Disabled editor stays inactive after reset');
