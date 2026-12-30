@@ -1094,19 +1094,53 @@ export default class ApgDataGrid {
     }
 
     /**
+     * Checks whether a row is hidden by paging while still part of the
+     * filtered result set.
+     * @param {HTMLTableRowElement} row Row
+     * @returns {Boolean} True for a row on another page
+     * @private
+     */
+    _isRowHiddenByPaging(row) {
+        if (this._selectionModel !== 'multiple' ||
+            !this.tf.paging || !this._isDataRow(row) || row.hidden ||
+            row.style.display !== NONE) {
+            return false;
+        }
+        const validRows = this.tf.validRowsIndex || [];
+        return validRows.indexOf(row.rowIndex) !== -1;
+    }
+
+    /**
+     * Checks whether a selected cell is hidden only because its row is on
+     * another page.
+     * @param {HTMLTableCellElement} cell Cell
+     * @returns {Boolean} True for a cell on another page
+     * @private
+     */
+    _isCellHiddenByPaging(cell) {
+        const row = cell && cell.parentNode;
+        return Boolean(cell && this._isRowHiddenByPaging(row) &&
+            (cell.nodeName === 'TD' || cell.nodeName === 'TH') &&
+            cell.style.display !== NONE && !cell.hidden);
+    }
+
+    /**
      * Clears a selection whose row or cell is no longer visible.
      * @private
      */
     _pruneSelection() {
         this.selectedRows = this.selectedRows.filter((row) => {
-            if (!this._isDataRow(row) || row.style.display === NONE) {
+            if (!this._isDataRow(row) ||
+                (row.style.display === NONE &&
+                    !this._isRowHiddenByPaging(row))) {
                 this._clearRowSelection(row);
                 return false;
             }
             return true;
         });
         this.selectedCells = this.selectedCells.filter((cell) => {
-            if (!this._isCellVisible(cell)) {
+            if (!this._isCellVisible(cell) &&
+                !this._isCellHiddenByPaging(cell)) {
                 this._clearCellSelection(cell);
                 return false;
             }

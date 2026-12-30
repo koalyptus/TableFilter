@@ -1554,6 +1554,94 @@ test('multiple selection range skips filtered rows in both mode',
         });
     });
 
+test('multiple selection persists across pages and prunes filtered rows',
+    async ({ page }) => {
+        await mountEngine(page, {
+            paging: true,
+            grid: {
+                selection: true,
+                default_selection: 'both',
+                selection_model: 'multiple'
+            }
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            const rows = Array.from(table.tBodies[0].rows);
+            return {
+                page: tf.feature('paging').currentPageNb,
+                rowAria: rows.map(
+                    (row) => row.getAttribute('aria-selected')),
+                cellAria: rows.map(
+                    (row) => row.cells[0].getAttribute('aria-selected')),
+                selected: ext.getSelectedValues(),
+                selectedCount: ext.getSelectedRows().length,
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length,
+                trueCells: table.querySelectorAll(
+                    'tbody td[aria-selected="true"]').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length
+            };
+        });
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+        const changePage = (index) => page.evaluate((pageIndex) => {
+            window.__tf.feature('paging').changePage(pageIndex);
+        }, index);
+
+        await row(0).click();
+        await changePage(1);
+        expect(await read()).toEqual({
+            page: 2,
+            rowAria: ['true', 'false', 'false', 'false', 'false', 'false'],
+            cellAria: ['true', 'false', 'false', 'false', 'false', 'false'],
+            selected: [['North', 'Widget', '2', '125.50']],
+            selectedCount: 1,
+            trueRows: 1,
+            rowClasses: 1,
+            trueCells: 1,
+            cellClasses: 1
+        });
+
+        await row(3).click({ modifiers: ['Control'] });
+        await changePage(0);
+        expect(await read()).toEqual({
+            page: 1,
+            rowAria: ['true', 'false', 'false', 'true', 'false', 'false'],
+            cellAria: ['true', 'false', 'false', 'true', 'false', 'false'],
+            selected: [
+                ['North', 'Widget', '2', '125.50'],
+                ['South', 'Gadget', '5', '625.10']
+            ],
+            selectedCount: 2,
+            trueRows: 2,
+            rowClasses: 2,
+            trueCells: 2,
+            cellClasses: 2
+        });
+
+        await page.evaluate(() => {
+            const tf = window.__tf;
+            tf.setFilterValue(1, 'Widget');
+            tf.filter();
+        });
+        expect(await read()).toEqual({
+            page: 1,
+            rowAria: ['true', 'false', 'false', 'false', 'false', 'false'],
+            cellAria: ['true', 'false', 'false', 'false', 'false', 'false'],
+            selected: [['North', 'Widget', '2', '125.50']],
+            selectedCount: 1,
+            trueRows: 1,
+            rowClasses: 1,
+            trueCells: 1,
+            cellClasses: 1
+        });
+    });
+
 test('multiple selection supports cell Ctrl toggle and Shift rectangle',
     async ({ page }) => {
         await mountEngine(page, {
