@@ -1805,6 +1805,49 @@ test('multiple selection in both mode keeps one selected cell',
             rowClasses: 3,
             cellClasses: 1
         });
+
+        await row(3).click();
+        await row(0).click({ modifiers: ['Shift'] });
+        expect(await read()).toEqual({
+            selectedRows: [0, 1, 2, 3],
+            selectedCells: [[0, 0]],
+            trueRows: 4,
+            trueCells: 1,
+            activeRows: 1,
+            activeCells: 1,
+            rowClasses: 4,
+            cellClasses: 1
+        });
+
+        const trimmed = await page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            ext.selectionModel = 'single';
+            const table = tf.dom();
+            const rows = Array.from(table.tBodies[0].rows);
+            return {
+                selectedRows: ext.getSelectedRows().map(
+                    (row) => rows.indexOf(row)),
+                selectedCells: ext._impl.selectedCells.map((cell) => [
+                    rows.indexOf(cell.parentNode), cell.cellIndex
+                ]),
+                trueRows: table.querySelectorAll(
+                    'tbody tr[aria-selected="true"]').length,
+                trueCells: table.querySelectorAll(
+                    'tbody td[aria-selected="true"]').length,
+                rowClasses: table.querySelectorAll('.ezSelectedRow').length,
+                cellClasses: table.querySelectorAll(
+                    '.ezETSelectedCell').length
+            };
+        });
+        expect(trimmed).toEqual({
+            selectedRows: [0],
+            selectedCells: [[0, 0]],
+            trueRows: 1,
+            trueCells: 1,
+            rowClasses: 1,
+            cellClasses: 1
+        });
     });
 
 test('switching to single drops hidden-by-paging selection',

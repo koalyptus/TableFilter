@@ -1537,6 +1537,22 @@ asyncTest('multiple both selection keeps one cell and trims visible',
             equal(rows[0].cells[0].getAttribute('aria-selected'), 'true',
                 'Visible row cell selected for both mode');
 
+            ext.selectionModel = 'multiple';
+            ext.clearSelections();
+            click(rows[2].cells[0]);
+            click(rows[0].cells[0], { shiftKey: true });
+            equal(ext.getSelectedRows().length, 3,
+                'Upward Shift+click selects row range');
+            equal(rows[0].cells[0].getAttribute('aria-selected'), 'true',
+                'Upward range cell in clicked row selected');
+            ext.selectionModel = 'single';
+            deepEqual(ext.getSelectedRows(), [rows[0]],
+                'Trim keeps clicked row paired with selected cell');
+            equal(ext._impl.selectedCells[0], rows[0].cells[0],
+                'Trimmed cell belongs to selected row');
+            equal(ext._impl.isRowSelected(rows[2]), false,
+                'Unselected range row cleared');
+
             tf.destroy();
             start();
         });

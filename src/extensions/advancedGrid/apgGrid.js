@@ -1306,15 +1306,22 @@ export default class ApgDataGrid {
             visibleRows[visibleRows.length - 1] : null;
         let lastCell = visibleCells.length ?
             visibleCells[visibleCells.length - 1] : null;
-        if (this.defaultSelection === 'both' && lastRow && !lastCell) {
-            lastCell = this._firstVisibleCell(lastRow);
+        let row = lastRow;
+        if (this.defaultSelection === 'both' && lastCell) {
+            const cellRow = lastCell.parentNode;
+            if (visibleRows.includes(cellRow)) {
+                row = cellRow;
+            }
+        } else if (this.defaultSelection === 'both' && row &&
+            !lastCell) {
+            lastCell = this._firstVisibleCell(row);
         }
         this._clearStoredSelections();
-        if (lastRow) {
-            this._setAttr(lastRow, 'aria-selected', 'true');
-            this._setStateClass(lastRow, this.selectedRowCss, true);
-            this.selectedRow = lastRow;
-            this.selectedRows.push(lastRow);
+        if (row) {
+            this._setAttr(row, 'aria-selected', 'true');
+            this._setStateClass(row, this.selectedRowCss, true);
+            this.selectedRow = row;
+            this.selectedRows.push(row);
         }
         if (lastCell) {
             this._setAttr(lastCell, 'aria-selected', 'true');
@@ -1322,8 +1329,8 @@ export default class ApgDataGrid {
             this.selectedCell = lastCell;
             this.selectedCells.push(lastCell);
         }
-        if (lastCell || lastRow) {
-            this._setActiveCell(lastCell || this._firstVisibleCell(lastRow));
+        if (lastCell || row) {
+            this._setActiveCell(lastCell || this._firstVisibleCell(row));
         }
     }
 
