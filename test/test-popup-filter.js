@@ -21,6 +21,8 @@ test('Pop-up filter component', function() {
         true,
         'Popup filter width adjusts to container'
     );
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.headersRow, 1, 'Headers row index');
     // issue 99: getHeadersText for pick-list filter types
     deepEqual(

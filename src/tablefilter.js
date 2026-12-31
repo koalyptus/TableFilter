@@ -2958,8 +2958,7 @@ export class TableFilter {
      * the grid-layout header table when grid layout is active, otherwise in
      * the working table.
      * @param {Number} [rowIndex] Optional row index, defaults to
-     * getFiltersRowIndex(). The filtersVisibility extension passes its
-     * configured filters_row_index.
+     * getFiltersRowIndex().
      * @return {HTMLTableRowElement|undefined} Filters row element, undefined
      * when no row exists at the index
      */
