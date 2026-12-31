@@ -3645,6 +3645,24 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             inlineSelectors: ['body', 'pre', '.panel']
         });
 
+        const panelControls = await page.evaluate(() => Array.from(
+            document.querySelectorAll('.panel > button, .panel > label'))
+            .map((control) => ({
+                id: control.id || control.querySelector('input').id,
+                display: getComputedStyle(control).display
+            })));
+        expect(panelControls).toEqual([
+            { id: 'getActiveRow', display: 'block' },
+            { id: 'getSelectedRows', display: 'block' },
+            { id: 'clearSelection', display: 'block' },
+            { id: 'editActiveCell', display: 'block' },
+            { id: 'commitEdit', display: 'block' },
+            { id: 'cancelEdit', display: 'block' },
+            { id: 'toggleSelection', display: 'block' },
+            { id: 'toggleEditing', display: 'block' },
+            { id: 'toggleMultipleSelection', display: 'block' }
+        ]);
+
         await page.locator('#sales-demo tbody td').first().focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Enter');
