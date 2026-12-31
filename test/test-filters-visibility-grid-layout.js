@@ -19,6 +19,8 @@ test('Filters visibility extension', function() {
     notEqual(ext, null, 'Extension instanciated');
     deepEqual(ext.initialized, true, 'Extension initialized');
     deepEqual(tf.getFiltersRow(), filtersRow, 'Filters row element');
+    deepEqual(ext._filtersRow(), filtersRow,
+        'Extension filters row element');
 });
 
 module('UI');

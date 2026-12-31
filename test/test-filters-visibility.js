@@ -58,8 +58,24 @@ test('Toggle filters', function() {
 test('Filters row resolution delegates to TableFilter.getFiltersRow',
     function() {
         var ext = tf.extension('filtersVisibility');
-        deepEqual(ext._filtersRow(), tf.getFiltersRow(),
-            'Filters row element');
+        var originalGetFiltersRow = tf.getFiltersRow;
+        var originalIndex = ext.filtersRowIndex;
+        var sentinel = {};
+        var requestedIndex;
+        ext.filtersRowIndex = 7;
+        tf.getFiltersRow = function(rowIndex) {
+            requestedIndex = rowIndex;
+            return sentinel;
+        };
+        try {
+            var row = ext._filtersRow();
+        } finally {
+            tf.getFiltersRow = originalGetFiltersRow;
+            ext.filtersRowIndex = originalIndex;
+        }
+        deepEqual(requestedIndex, 7,
+            'Passes the extension filters row index');
+        deepEqual(row, sentinel, 'Returns the getFiltersRow result');
     });
 
 test('Show filters fires callbacks and emits filters-toggled', function() {
@@ -143,6 +159,7 @@ asyncTest('Extension resolves its configured filters row index', function() {
     tf.destroy();
     tf = new TableFilter('demo', {
         base_path: '../dist/tablefilter/',
+        grid_layout: true,
         extensions: [{
             name: 'filtersVisibility',
             filters_row_index: 1
@@ -156,17 +173,18 @@ asyncTest('Extension resolves its configured filters row index', function() {
             setTimeout(waitForExtension, 10);
             return;
         }
+        var gridLayout = tf.feature('gridLayout');
         var row = tf.getFiltersRow(1);
-        notDeepEqual(row, tf.getFiltersRow(),
-            'Overridden row differs from default filters row');
-        deepEqual(row, tf.dom().rows[1], 'Overridden filters row element');
+        deepEqual(tf.getHeadersRowIndex(), 0, 'Headers row index');
+        deepEqual(row, gridLayout.headTbl.rows[1],
+            'Configured filters row element');
         deepEqual(ext.filtersRowIndex, 1, 'Extension filters row index');
         deepEqual(ext._filtersRow(), row,
-            'Extension resolves the overridden row');
+            'Extension resolves the configured row');
         ext.show(false);
-        deepEqual(row.style.display, 'none', 'Overridden row hidden');
+        deepEqual(row.style.display, 'none', 'Configured row hidden');
         ext.show(true);
-        deepEqual(row.style.display, '', 'Overridden row displayed');
+        deepEqual(row.style.display, '', 'Configured row displayed');
         start();
     })();
 });
