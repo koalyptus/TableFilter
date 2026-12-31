@@ -757,6 +757,97 @@ test('arrow keys and grid edges cross page boundaries',
         });
     });
 
+test('paging keeps active cell and selection on their page',
+    async ({ page }) => {
+        await mountEngine(page, {
+            paging: true,
+            grid: { selection: true, default_selection: 'both' }
+        });
+
+        const read = () => page.evaluate(() => {
+            const tf = window.__tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            const rows = Array.from(table.tBodies[0].rows);
+            const active = ext.getActiveCell();
+            const visible = (el) => {
+                const row = el.nodeName === 'TD' ? el.parentNode : el;
+                return row.style.display !== 'none';
+            };
+            const firstVisible = rows.find(visible);
+            return {
+                page: tf.feature('paging').currentPageNb,
+                selectedRows: ext.getSelectedRows().map(
+                    (row) => rows.indexOf(row)),
+                active: active ? [
+                    rows.indexOf(active.parentNode), active.cellIndex
+                ] : null,
+                visibleActiveRows: Array.from(
+                    table.querySelectorAll('.ezActiveRow'))
+                    .filter(visible)
+                    .map((row) => rows.indexOf(row)),
+                visibleActiveCells: Array.from(
+                    table.querySelectorAll('.ezActiveCell'))
+                    .filter(visible)
+                    .map((cell) => [
+                        rows.indexOf(cell.parentNode), cell.cellIndex
+                    ]),
+                firstCellSelected: firstVisible.cells[0]
+                    .getAttribute('aria-selected'),
+                firstCellClasses: firstVisible.cells[0].className,
+                firstRowClasses: firstVisible.className,
+                tabStop: Array.from(table.querySelectorAll(
+                    'tbody td[tabindex="0"]')).map((cell) => [
+                    rows.indexOf(cell.parentNode), cell.cellIndex
+                ])
+            };
+        });
+        const row = (index) => page.locator('#grid-engine tbody tr')
+            .nth(index).locator('td').first();
+        const changePage = (index) => page.evaluate((pageIndex) => {
+            window.__tf.feature('paging').changePage(pageIndex);
+        }, index);
+
+        await row(0).click();
+        expect(await read()).toEqual({
+            page: 1,
+            selectedRows: [0],
+            active: [0, 0],
+            visibleActiveRows: [0],
+            visibleActiveCells: [[0, 0]],
+            firstCellSelected: 'true',
+            firstCellClasses: 'ezActiveCell ezETSelectedCell',
+            firstRowClasses: 'ezActiveRow ezSelectedRow',
+            tabStop: [[0, 0]]
+        });
+
+        await changePage(1);
+        expect(await read()).toEqual({
+            page: 2,
+            selectedRows: [0],
+            active: [0, 0],
+            visibleActiveRows: [],
+            visibleActiveCells: [],
+            firstCellSelected: 'false',
+            firstCellClasses: '',
+            firstRowClasses: '',
+            tabStop: [[3, 0]]
+        });
+
+        await changePage(0);
+        expect(await read()).toEqual({
+            page: 1,
+            selectedRows: [0],
+            active: [0, 0],
+            visibleActiveRows: [0],
+            visibleActiveCells: [[0, 0]],
+            firstCellSelected: 'true',
+            firstCellClasses: 'ezActiveCell ezETSelectedCell',
+            firstRowClasses: 'ezActiveRow ezSelectedRow',
+            tabStop: [[0, 0]]
+        });
+    });
+
 test('row selection tracks aria-selected and fires row callbacks',
     async ({ page }) => {
         await mountEngine(page, {
@@ -1748,6 +1839,7 @@ test('switching to single drops hidden-by-paging selection',
                     (row) => rows.indexOf(row))
             };
             ext.selectionModel = 'single';
+            const active = ext.getActiveCell();
             return {
                 before,
                 model: ext.selectionModel,
@@ -1755,6 +1847,9 @@ test('switching to single drops hidden-by-paging selection',
                 selectedRows: ext.getSelectedRows().map(
                     (row) => rows.indexOf(row)),
                 selectedCells: ext._impl.selectedCells.length,
+                active: active ? [
+                    rows.indexOf(active.parentNode), active.cellIndex
+                ] : null,
                 rowAria: rows.map(
                     (row) => row.getAttribute('aria-selected')),
                 cellAria: rows.map(
@@ -1775,6 +1870,7 @@ test('switching to single drops hidden-by-paging selection',
             multiselectable: null,
             selectedRows: [0],
             selectedCells: 1,
+            active: [0, 0],
             rowAria: ['true', 'false', 'false', 'false', 'false', 'false'],
             cellAria: ['true', 'false', 'false', 'false', 'false', 'false'],
             trueRows: 1,
@@ -3608,6 +3704,90 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             focused: true
         });
         expect(errors).toEqual([]);
+    });
+
+test('advancedGrid demo paging does not select first row on new page',
+    async ({ page }) => {
+        await page.goto(`/${DEMO_PAGE}`);
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const ext = el && el.tf && el.tf.extension('advancedGrid');
+            return Boolean(el && el.tf && el.tf.isInitialized() &&
+                ext && ext.initialized);
+        }, null, { timeout: 15000 });
+
+        const read = () => page.evaluate(() => {
+            const tf = document.querySelector('table-filter').tf;
+            const ext = tf.extension('advancedGrid');
+            const table = tf.dom();
+            const rows = Array.from(table.tBodies[0].rows);
+            const active = ext.getActiveCell();
+            const visible = (el) => el.style.display !== 'none';
+            return {
+                page: tf.feature('paging').currentPageNb,
+                selectedRows: ext.getSelectedRows().map(
+                    (row) => rows.indexOf(row)),
+                selectedValues: ext.getSelectedValues(),
+                active: active ? [
+                    rows.indexOf(active.parentNode), active.cellIndex
+                ] : null,
+                visibleActiveRows: Array.from(
+                    table.querySelectorAll('.ezActiveRow'))
+                    .filter(visible)
+                    .map((row) => rows.indexOf(row)),
+                visibleSelectedRows: Array.from(
+                    table.querySelectorAll('.ezSelectedRow'))
+                    .filter(visible)
+                    .map((row) => rows.indexOf(row)),
+                firstCellSelected: rows[3].cells[0]
+                    .getAttribute('aria-selected'),
+                firstCellClasses: rows[3].cells[0].className,
+                firstRowClasses: rows[3].className,
+                tabStop: Array.from(table.querySelectorAll(
+                    'tbody td[tabindex="0"]')).map((cell) => [
+                    rows.indexOf(cell.parentNode), cell.cellIndex
+                ])
+            };
+        });
+        const row0 = page.locator('#sales-demo tbody tr').nth(0)
+            .locator('td').first();
+        const next = page.locator('tf-pager').getByRole('button',
+            { name: /next/i });
+        const prev = page.locator('tf-pager').getByRole('button',
+            { name: /previous/i });
+
+        await row0.click();
+        expect(await read()).toMatchObject({
+            page: 1,
+            selectedRows: [0],
+            active: [0, 0],
+            visibleActiveRows: [0],
+            visibleSelectedRows: [0]
+        });
+
+        await next.click();
+        expect(await read()).toEqual({
+            page: 2,
+            selectedRows: [0],
+            selectedValues: [['North', 'Widget', '2', '125.50', '2022']],
+            active: [0, 0],
+            visibleActiveRows: [],
+            visibleSelectedRows: [],
+            firstCellSelected: 'false',
+            firstCellClasses: '',
+            firstRowClasses: '',
+            tabStop: [[3, 0]]
+        });
+
+        await prev.click();
+        expect(await read()).toMatchObject({
+            page: 1,
+            selectedRows: [0],
+            active: [0, 0],
+            visibleActiveRows: [0],
+            visibleSelectedRows: [0],
+            tabStop: [[0, 0]]
+        });
     });
 
 test('advancedGrid demo multiple selection toggle enables Ctrl and Shift',

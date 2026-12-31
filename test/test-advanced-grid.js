@@ -745,7 +745,7 @@ asyncTest('type-ahead matches repeated, multi-character and reset buffers',
         });
     });
 
-asyncTest('paging navigation keeps column, changes pages and prunes ' +
+asyncTest('paging navigation keeps column, changes pages and preserves ' +
     'hidden selection', function() {
     setupGrid('ag-page', {
         config: { paging: { length: 3 } },
@@ -825,21 +825,31 @@ asyncTest('paging navigation keeps column, changes pages and prunes ' +
         equal(rows[0].cells[0].getAttribute('aria-selected'), 'true',
             'Cell selected on first page');
         paging.changePage(1);
-        equal(ext.getSelectedRows().length, 0,
-            'Hidden cell selection pruned');
-        equal(rows[0].cells[0].getAttribute('aria-selected'), 'false',
-            'Pruned cell aria-selected');
+        equal(ext.getSelectedRows().length, 1,
+            'Hidden cell selection preserved across pages');
+        equal(rows[0].cells[0].getAttribute('aria-selected'), 'true',
+            'Hidden cell keeps aria-selected');
         equal(rows[0].cells[0].classList.contains('ezETSelectedCell'),
-            false, 'Pruned cell class removed');
-        equal(ext.getActiveCell(), rows[3].cells[0],
-            'Active cell moves to current page column');
+            true, 'Hidden cell keeps selected class');
+        equal(ext.getActiveCell(), rows[0].cells[0],
+            'Active cell stays on its page');
+        equal(rows[3].classList.contains('ezActiveRow'), false,
+            'New page first row is not active');
+        equal(rows[3].cells[0].classList.contains('ezActiveCell'), false,
+            'New page first cell is not active');
         equal(rows[3].cells[0].getAttribute('tabindex'), '0',
-            'Roving tabindex follows refresh');
-        equal(document.activeElement, rows[3].cells[0],
-            'Focus moves with active cell');
+            'Roving tabindex moves to current page');
+        equal(rows[0].cells[0].getAttribute('tabindex'), '-1',
+            'Hidden active cell is not a tab stop');
+        notEqual(document.activeElement, rows[3].cells[0],
+            'Focus does not jump to next page first cell');
         paging.changePage(0);
         equal(ext.getActiveCell(), rows[0].cells[0],
             'Active cell returns with page');
+        equal(rows[0].cells[0].classList.contains('ezActiveCell'), true,
+            'Active cell highlight returns with page');
+        equal(rows[0].cells[0].getAttribute('tabindex'), '0',
+            'Roving tabindex returns with active cell');
 
         tf.destroy();
         start();

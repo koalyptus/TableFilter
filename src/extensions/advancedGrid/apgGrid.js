@@ -1122,10 +1122,23 @@ export default class ApgDataGrid {
         const activeWasFocused = Boolean(previous && previous.ownerDocument &&
             previous.ownerDocument.activeElement === previous);
 
+        const pending = this._pendingFocusCell &&
+            this._isCellVisible(this._pendingFocusCell) ?
+            this._pendingFocusCell : null;
+        if (!pending && previous &&
+            this._isCellHiddenByPaging(previous)) {
+            // Leaves the active cell on its page and moves only the roving
+            // tab stop to the current page.
+            const rows = this._visibleRows();
+            const tabStop = rows.length ?
+                this._cellForColumn(rows[0], previousColumn) : null;
+            this._syncTabindexes(tabStop);
+            return;
+        }
+
         let target = null;
-        if (this._pendingFocusCell &&
-            this._isCellVisible(this._pendingFocusCell)) {
-            target = this._pendingFocusCell;
+        if (pending) {
+            target = pending;
         } else if (previous && this._isCellVisible(previous)) {
             target = previous;
         } else {
@@ -1149,8 +1162,7 @@ export default class ApgDataGrid {
      * @private
      */
     _isRowHiddenByPaging(row) {
-        if (this._selectionModel !== 'multiple' ||
-            !this.tf.paging || !this._isDataRow(row) || row.hidden ||
+        if (!this.tf.paging || !this._isDataRow(row) || row.hidden ||
             row.style.display !== NONE) {
             return false;
         }
@@ -1309,6 +1321,9 @@ export default class ApgDataGrid {
             this._setStateClass(lastCell, this.selectedCellCss, true);
             this.selectedCell = lastCell;
             this.selectedCells.push(lastCell);
+        }
+        if (lastCell || lastRow) {
+            this._setActiveCell(lastCell || this._firstVisibleCell(lastRow));
         }
     }
 
