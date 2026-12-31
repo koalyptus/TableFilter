@@ -9,6 +9,9 @@
             display:flex;
             align-items:center;
         }
+        .grid-container{
+            display:inline-block;
+        }
     </style>
 </head>
 <body>
@@ -58,61 +61,63 @@
         }
     ]'
 >
-    <table id="sales-demo">
-        <thead>
-            <tr>
-                <th>Region</th>
-                <th>Product</th>
-                <th>Units</th>
-                <th>Revenue</th>
-                <th>Year</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr>
-                <td>North</td>
-                <td>Widget</td>
-                <td>2</td>
-                <td>125.50</td>
-                <td>2022</td>
-            </tr>
-            <tr>
-                <td>North</td>
-                <td>Gadget</td>
-                <td>3</td>
-                <td>240.25</td>
-                <td>2023</td>
-            </tr>
-            <tr>
-                <td>South</td>
-                <td>Widget</td>
-                <td>4</td>
-                <td>410.00</td>
-                <td>2024</td>
-            </tr>
-            <tr>
-                <td>South</td>
-                <td>Gadget</td>
-                <td>5</td>
-                <td>625.10</td>
-                <td>2022</td>
-            </tr>
-            <tr>
-                <td>West</td>
-                <td>Widget</td>
-                <td>6</td>
-                <td>730.20</td>
-                <td>2023</td>
-            </tr>
-            <tr>
-                <td>West</td>
-                <td>Gadget</td>
-                <td>7</td>
-                <td>840.30</td>
-                <td>2024</td>
-            </tr>
-        </tbody>
-    </table>
+    <div class="grid-container">
+        <table id="sales-demo">
+            <thead>
+                <tr>
+                    <th>Region</th>
+                    <th>Product</th>
+                    <th>Units</th>
+                    <th>Revenue</th>
+                    <th>Year</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>North</td>
+                    <td>Widget</td>
+                    <td>2</td>
+                    <td>125.50</td>
+                    <td>2022</td>
+                </tr>
+                <tr>
+                    <td>North</td>
+                    <td>Gadget</td>
+                    <td>3</td>
+                    <td>240.25</td>
+                    <td>2023</td>
+                </tr>
+                <tr>
+                    <td>South</td>
+                    <td>Widget</td>
+                    <td>4</td>
+                    <td>410.00</td>
+                    <td>2024</td>
+                </tr>
+                <tr>
+                    <td>South</td>
+                    <td>Gadget</td>
+                    <td>5</td>
+                    <td>625.10</td>
+                    <td>2022</td>
+                </tr>
+                <tr>
+                    <td>West</td>
+                    <td>Widget</td>
+                    <td>6</td>
+                    <td>730.20</td>
+                    <td>2023</td>
+                </tr>
+                <tr>
+                    <td>West</td>
+                    <td>Gadget</td>
+                    <td>7</td>
+                    <td>840.30</td>
+                    <td>2024</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
 </table-filter>
 
 <div class="panel">

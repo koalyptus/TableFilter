@@ -3642,7 +3642,31 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             toolbarSibling: true,
             toolbarInTable: false,
             stylesheet: ['../dist/tablefilter/style/tablefilter.css'],
-            inlineSelectors: ['body', 'pre', '.panel', '.panel label.flt']
+            inlineSelectors: [
+                'body', 'pre', '.panel', '.panel label.flt', '.grid-container'
+            ]
+        });
+
+        const gridLayout = await page.evaluate(() => {
+            const table = document.querySelector('#sales-demo');
+            const container = table.parentElement;
+            const toolbar = container.querySelector('.inf');
+            const tableWidth = table.getBoundingClientRect().width;
+            const containerWidth = container.getBoundingClientRect().width;
+            const toolbarWidth = toolbar.getBoundingClientRect().width;
+            return {
+                containerClass: container.className,
+                containerDisplay: getComputedStyle(container).display,
+                toolbarInContainer: container.contains(toolbar),
+                widthsMatch: Math.abs(tableWidth - containerWidth) < 1 &&
+                    Math.abs(tableWidth - toolbarWidth) < 1
+            };
+        });
+        expect(gridLayout).toEqual({
+            containerClass: 'grid-container',
+            containerDisplay: 'inline-block',
+            toolbarInContainer: true,
+            widthsMatch: true
         });
 
         const panelControls = await page.evaluate(() => Array.from(
