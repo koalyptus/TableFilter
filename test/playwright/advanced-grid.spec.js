@@ -3629,7 +3629,7 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             activeRowIndex: 2,
             tabbable: 1,
             selection: true,
-            editable: true,
+            editable: false,
             defaultSelection: 'both',
             filterLabels: [
                 'Filter by Region', 'Filter by Product',
@@ -3690,6 +3690,7 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             { id: 'toggleMultipleSelection', display: 'flex' }
         ]);
 
+        await page.locator('#toggleEditing').click();
         await page.locator('#sales-demo tbody td').first().focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Enter');
@@ -3910,7 +3911,21 @@ test('advancedGrid demo multiple selection toggle enables Ctrl and Shift',
             trueRows: 0
         });
         await expect(page.locator('#toggleSelection')).toBeChecked();
-        await expect(page.locator('#toggleEditing')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).not.toBeChecked();
+        await expect(page.locator('#toggleMultipleSelection'))
+            .not.toBeChecked();
+
+        await page.locator('#toggleEditing').click();
+        await page.locator('#toggleMultipleSelection').click();
+        await page.reload();
+        await page.waitForFunction(() => {
+            const el = document.querySelector('table-filter');
+            const ext = el && el.tf && el.tf.extension('advancedGrid');
+            return Boolean(el && el.tf && el.tf.isInitialized() &&
+                ext && ext.initialized);
+        }, null, { timeout: 15000 });
+        await expect(page.locator('#toggleSelection')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).not.toBeChecked();
         await expect(page.locator('#toggleMultipleSelection'))
             .not.toBeChecked();
 
@@ -3982,12 +3997,11 @@ test('advancedGrid demo multiple selection works with editing off',
             .nth(index).locator('td').first();
 
         await expect(page.locator('#toggleSelection')).toBeChecked();
-        await expect(page.locator('#toggleEditing')).toBeChecked();
+        await expect(page.locator('#toggleEditing')).not.toBeChecked();
         await expect(page.locator('#toggleMultipleSelection'))
             .not.toBeChecked();
 
         await page.locator('#toggleMultipleSelection').click();
-        await page.locator('#toggleEditing').click();
         expect(await read()).toEqual({
             selection: true,
             editable: false,
@@ -4118,6 +4132,7 @@ test('advancedGrid demo year column uses a select filter and ' +
         };
     });
 
+    await page.locator('#toggleEditing').click();
     await page.locator('#sales-demo tbody tr').first()
         .locator('td').nth(4).click();
     await page.keyboard.press('Enter');

@@ -50,7 +50,7 @@
             "name":"advancedGrid",
             "selection": true,
             "default_selection": "both",
-            "editable": true,
+            "editable": false,
             "cell_editors": [
                 {"type":"input","attributes":[["title","Edit Region"]]},
                 {"type":"input","attributes":[["title","Edit Product"]]},
@@ -128,9 +128,9 @@
     <button id="editActiveCell" type="button" class="flt">Edit active cell</button>
     <button id="commitEdit" type="button" class="flt">Commit edit</button>
     <button id="cancelEdit" type="button" class="flt">Cancel edit</button>
-    <label class="flt"><input id="toggleSelection" type="checkbox" checked> Selection</label>
-    <label class="flt"><input id="toggleEditing" type="checkbox" checked> Editing</label>
-    <label class="flt"><input id="toggleMultipleSelection" type="checkbox"> Multiple selection</label>
+    <label class="flt"><input id="toggleSelection" type="checkbox" autocomplete="off" checked> Selection</label>
+    <label class="flt"><input id="toggleEditing" type="checkbox" autocomplete="off"> Editing</label>
+    <label class="flt"><input id="toggleMultipleSelection" type="checkbox" autocomplete="off"> Multiple selection</label>
 </div>
 
 <!--
@@ -148,6 +148,22 @@
 document.addEventListener('DOMContentLoaded', () => {
     const el = document.querySelector('table-filter');
     const getGrid = () => el.tf && el.tf.extension('advancedGrid');
+    const selectionToggle = document.getElementById('toggleSelection');
+    const editingToggle = document.getElementById('toggleEditing');
+    const multipleToggle =
+        document.getElementById('toggleMultipleSelection');
+    const syncToggles = () => {
+        const grid = getGrid();
+        if (!grid) {
+            return;
+        }
+        selectionToggle.checked = grid.selection;
+        editingToggle.checked = grid.editable;
+        multipleToggle.checked = grid.selectionModel === 'multiple';
+    };
+    el.addEventListener('initialized', syncToggles);
+    window.addEventListener('pageshow', syncToggles);
+    syncToggles();
 
     document.getElementById('getActiveRow').onclick = () => {
         const grid = getGrid();
