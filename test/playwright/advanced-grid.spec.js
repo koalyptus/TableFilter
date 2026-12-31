@@ -3642,15 +3642,18 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             toolbarSibling: true,
             toolbarInTable: false,
             stylesheet: ['../dist/tablefilter/style/tablefilter.css'],
-            inlineSelectors: ['body', 'pre', '.panel']
+            inlineSelectors: ['body', 'pre', '.panel', '.panel label.flt']
         });
 
         const panelControls = await page.evaluate(() => Array.from(
             document.querySelectorAll('.panel > button, .panel > label'))
-            .map((control) => ({
-                id: control.id || control.querySelector('input').id,
-                display: getComputedStyle(control).display
-            })));
+            .map((control) => {
+                const input = control.querySelector('input');
+                return {
+                    id: control.id || (input ? input.id : ''),
+                    display: getComputedStyle(control).display
+                };
+            }));
         expect(panelControls).toEqual([
             { id: 'getActiveRow', display: 'block' },
             { id: 'getSelectedRows', display: 'block' },
@@ -3658,9 +3661,9 @@ test('advancedGrid demo renders with zero consumer CSS and interactions',
             { id: 'editActiveCell', display: 'block' },
             { id: 'commitEdit', display: 'block' },
             { id: 'cancelEdit', display: 'block' },
-            { id: 'toggleSelection', display: 'block' },
-            { id: 'toggleEditing', display: 'block' },
-            { id: 'toggleMultipleSelection', display: 'block' }
+            { id: 'toggleSelection', display: 'flex' },
+            { id: 'toggleEditing', display: 'flex' },
+            { id: 'toggleMultipleSelection', display: 'flex' }
         ]);
 
         await page.locator('#sales-demo tbody td').first().focus();
