@@ -55,6 +55,13 @@ test('Toggle filters', function() {
     deepEqual(filtersRow.style.display, '', 'Filters displayed');
 });
 
+test('Filters row resolution delegates to TableFilter.getFiltersRow',
+    function() {
+        var ext = tf.extension('filtersVisibility');
+        deepEqual(ext._filtersRow(), tf.getFiltersRow(),
+            'Filters row element');
+    });
+
 test('Show filters fires callbacks and emits filters-toggled', function() {
     var ext = tf.extension('filtersVisibility');
     var filtersRow = tf.dom().rows[tf.getFiltersRowIndex()];
@@ -129,4 +136,37 @@ test('Remove extension', function() {
         'show-filters does nothing after destroy');
     deepEqual(filtersVisibilityEvents, [],
         'No callbacks or event after destroy');
+});
+
+module('Filters row index override');
+asyncTest('Extension resolves its configured filters row index', function() {
+    tf.destroy();
+    tf = new TableFilter('demo', {
+        base_path: '../dist/tablefilter/',
+        extensions: [{
+            name: 'filtersVisibility',
+            filters_row_index: 1
+        }]
+    });
+    tf.init();
+
+    (function waitForExtension() {
+        var ext = tf.extension('filtersVisibility');
+        if (!ext) {
+            setTimeout(waitForExtension, 10);
+            return;
+        }
+        var row = tf.getFiltersRow(1);
+        notDeepEqual(row, tf.getFiltersRow(),
+            'Overridden row differs from default filters row');
+        deepEqual(row, tf.dom().rows[1], 'Overridden filters row element');
+        deepEqual(ext.filtersRowIndex, 1, 'Extension filters row index');
+        deepEqual(ext._filtersRow(), row,
+            'Extension resolves the overridden row');
+        ext.show(false);
+        deepEqual(row.style.display, 'none', 'Overridden row hidden');
+        ext.show(true);
+        deepEqual(row.style.display, '', 'Overridden row displayed');
+        start();
+    })();
 });

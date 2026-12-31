@@ -10,6 +10,10 @@ module('Sanity checks');
 test('Grouped headers', function() {
     deepEqual(tf instanceof TableFilter, true, 'TableFilter instanciated');
     deepEqual(tf.getFiltersRowIndex(), 3, 'Filters row index');
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
+    deepEqual(tf.getFiltersRow(2), tf.dom().rows[2],
+        'Filters row element from explicit index');
     deepEqual(tf.getHeadersRowIndex(), 2, 'Headers row index');
     deepEqual(tf.getStartRowIndex(), 4, 'Reference row index');
 });

@@ -293,15 +293,12 @@ export default class FiltersVisibility extends Feature {
     }
 
     /**
-     * The filters row element, from the grid layout header table when
-     * grid layout is active.
+     * The filters row element at the extension's filters row index.
      * @returns {DOMElement} Filters row
      * @private
      */
     _filtersRow() {
-        let tf = this.tf;
-        let tbl = tf.gridLayout ? tf.feature('gridLayout').headTbl : tf.dom();
-        return tbl.rows[this.filtersRowIndex];
+        return this.tf.getFiltersRow(this.filtersRowIndex);
     }
 
     /**

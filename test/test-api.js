@@ -29,6 +29,10 @@ test('TableFilter object', function() {
     deepEqual(tf instanceof TableFilter, true, 'TableFilter instanciated');
     deepEqual(tf.id, 'demo', 'id check');
     deepEqual(tf.getFiltersRowIndex(), 0, 'Filters row index');
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
+    deepEqual(tf.getFiltersRow(99), undefined,
+        'Filters row element for missing index');
     deepEqual(tf.getHeadersRowIndex(), 1, 'Headers row index');
     deepEqual(tf.getCellsNb(), 5, 'Cells collection length');
     deepEqual(tf.getRowsNb(), 7, 'Rows collection length');
@@ -450,6 +454,8 @@ test('Sanity checks', function() {
     tf.init();
 
     deepEqual(tf.getFiltersRowIndex(), 0, 'Filters row index');
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.getHeadersRowIndex(), 1, 'Headers row index');
     deepEqual(tf.getFilterElement(1).nodeName, 'INPUT',
         'Filter\'s DOM element');
@@ -512,6 +518,9 @@ test('Sanity checks', function() {
         'Get input filter(s)');
 
     deepEqual(tf.getFiltersRowIndex(), 1, 'Filters row index');
+    deepEqual(tf.getFiltersRow(),
+        tf.feature('gridLayout').headTbl.rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.getHeadersRowIndex(), 0, 'Headers row index');
     deepEqual(tf.getFilterElement(1).nodeName, 'SELECT',
         'Filter\'s DOM element');
