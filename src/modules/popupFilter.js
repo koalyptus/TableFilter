@@ -239,7 +239,9 @@ export class PopupFilter extends Feature {
         tf.externalFltIds = [''];
 
         // Override filters row index supplied by configuration
-        tf.filtersRowIndex = 0;
+        if (!tf.gridLayout) {
+            tf.filtersRowIndex = 0;
+        }
 
         // Override headers row index if no grouped headers
         // TODO: Because of the filters row generation, headers row index needs

@@ -154,6 +154,44 @@ test('Remove extension', function() {
         'No callbacks or event after destroy');
 });
 
+module('Popup filters with grid layout');
+asyncTest('Extension resolves the rendered filters row', function() {
+    tf.destroy();
+    tf = new TableFilter('demo', {
+        base_path: '../dist/tablefilter/',
+        grid_layout: true,
+        popup_filters: true,
+        extensions: [{
+            name: 'filtersVisibility'
+        }]
+    });
+    tf.init();
+
+    (function waitForExtension() {
+        var ext = tf.extension('filtersVisibility');
+        if (!ext) {
+            setTimeout(waitForExtension, 10);
+            return;
+        }
+        var gridLayout = tf.feature('gridLayout');
+        var filtersRow = gridLayout.headTbl.rows[1];
+        var headersRow = gridLayout.headTbl.rows[0];
+        deepEqual(tf.getFiltersRow(), filtersRow,
+            'Popup filters row element in grid layout');
+        deepEqual(ext.filtersRowIndex, 1, 'Extension filters row index');
+        deepEqual(ext._filtersRow(), filtersRow,
+            'Extension filters row element');
+        ext.show(false);
+        deepEqual(filtersRow.style.display, 'none',
+            'Rendered filters row hidden');
+        deepEqual(headersRow.style.display, '', 'Headers row displayed');
+        ext.show(true);
+        deepEqual(filtersRow.style.display, '',
+            'Rendered filters row displayed');
+        start();
+    })();
+});
+
 module('Filters row index override');
 asyncTest('Extension resolves its configured filters row index', function() {
     tf.destroy();
