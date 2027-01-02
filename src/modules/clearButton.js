@@ -1,6 +1,6 @@
 import {Feature} from '../feature';
 import {createElm, createText, elm, removeElm} from '../dom';
-import {addEvt} from '../event';
+import {addEvt, removeEvt} from '../event';
 import {defaultsStr} from '../settings';
 import {isNull} from '../types';
 import {RIGHT} from './toolbar';
@@ -78,6 +78,12 @@ export class ClearButton extends Feature {
          * @private
          */
         this.element = null;
+
+        /**
+         * Bound click handler
+         * @private
+         */
+        this._onClick = () => this.onClick();
     }
 
     /**
@@ -154,7 +160,7 @@ export class ClearButton extends Feature {
             resetEl = cont;
         }
         if (resetEl) {
-            addEvt(resetEl, 'click', () => this.onClick());
+            addEvt(resetEl, 'click', this._onClick);
         }
         this.element = resetEl;
         this.container = cont;
@@ -174,11 +180,11 @@ export class ClearButton extends Feature {
             fltReset.className = this.cssClass;
             fltReset.appendChild(createText(this.text));
             cont.appendChild(fltReset);
-            addEvt(fltReset, 'click', () => this.onClick());
+            addEvt(fltReset, 'click', this._onClick);
         } else {
             cont.innerHTML = this.html;
             let resetElLegacy = cont.firstChild;
-            addEvt(resetElLegacy, 'click', () => this.onClick());
+            addEvt(resetElLegacy, 'click', this._onClick);
         }
         this.element = cont.firstChild;
         this.container = cont;
@@ -191,6 +197,7 @@ export class ClearButton extends Feature {
         if (!this.initialized) {
             return;
         }
+        removeEvt(this.element, 'click', this._onClick);
         removeElm(this.container);
         this.element = null;
         this.container = null;

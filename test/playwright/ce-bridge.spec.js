@@ -246,6 +246,62 @@ test('custom clear button html stays on the legacy path',
         expect(result.customValue).toBe('Clear');
     });
 
+test('clear button bridge removes its click handler on destroy',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-clear-button.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-clear-unsub';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            let resetCalls = 0;
+            const tf = new TableFilter('ce-clear-unsub', {
+                base_path: '/dist/tablefilter/',
+                btn_reset: { text: 'Clear' },
+                on_before_reset() { resetCalls++; }
+            });
+            tf.init();
+
+            const clearButton = tf.feature('clearButton');
+            const host = clearButton.container;
+            const button = host.shadowRoot.querySelector('button');
+
+            button.click();
+            const afterClick = resetCalls;
+
+            clearButton.destroy();
+            button.click();
+            const afterDestroy = resetCalls;
+
+            clearButton.init();
+            button.click();
+            const oldButtonAfterReinit = resetCalls;
+            const rebuiltButton = clearButton.container.shadowRoot
+                .querySelector('button');
+            rebuiltButton.click();
+            const afterReinit = resetCalls;
+
+            clearButton.destroy();
+            tf.destroy();
+            table.remove();
+            return {
+                afterClick,
+                afterDestroy,
+                oldButtonAfterReinit,
+                afterReinit
+            };
+        }, TABLE_HTML);
+
+        expect(result.afterClick).toBe(1);
+        expect(result.afterDestroy).toBe(1);
+        expect(result.oldButtonAfterReinit).toBe(1);
+        expect(result.afterReinit).toBe(2);
+    });
+
 test('status bar bridge uses tf-status', async ({ page }) => {
     await page.goto(FIXTURE);
 
@@ -281,6 +337,79 @@ test('status bar bridge uses tf-status', async ({ page }) => {
     expect(result.message).toBe('hello');
     expect(result.removed).toBe(true);
 });
+
+test('status bar bridge unsubscribes its handlers on destroy',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-status.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-status-unsub';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            let beforeCalls = 0;
+            const tf = new TableFilter('ce-status-unsub', {
+                base_path: '/dist/tablefilter/',
+                status_bar: {
+                    on_before_show_msg() { beforeCalls++; }
+                }
+            });
+            tf.init();
+
+            const statusBar = tf.feature('statusBar');
+            let unrelatedBefore = 0;
+            let unrelatedAfter = 0;
+            tf.emitter.on(['before-filtering'], () => { unrelatedBefore++; });
+            tf.emitter.on(['after-filtering'], () => { unrelatedAfter++; });
+
+            tf.emitter.emit('before-filtering', tf);
+            tf.emitter.emit('after-filtering', tf);
+            const afterEmit = {
+                beforeCalls,
+                unrelatedBefore,
+                unrelatedAfter
+            };
+
+            statusBar.destroy();
+            tf.emitter.emit('before-filtering', tf);
+            tf.emitter.emit('after-filtering', tf);
+            const afterDestroy = {
+                beforeCalls,
+                unrelatedBefore,
+                unrelatedAfter
+            };
+
+            statusBar.init();
+            beforeCalls = 0;
+            unrelatedBefore = 0;
+            unrelatedAfter = 0;
+            tf.emitter.emit('before-filtering', tf);
+            tf.emitter.emit('after-filtering', tf);
+            const afterReinit = {
+                beforeCalls,
+                unrelatedBefore,
+                unrelatedAfter
+            };
+
+            statusBar.destroy();
+            tf.destroy();
+            table.remove();
+            return { afterEmit, afterDestroy, afterReinit };
+        }, TABLE_HTML);
+
+        expect(result.afterEmit).toEqual({
+            beforeCalls: 2, unrelatedBefore: 1, unrelatedAfter: 1
+        });
+        expect(result.afterDestroy).toEqual({
+            beforeCalls: 2, unrelatedBefore: 2, unrelatedAfter: 2
+        });
+        expect(result.afterReinit).toEqual({
+            beforeCalls: 2, unrelatedBefore: 1, unrelatedAfter: 1
+        });
+    });
 
 test('rows counter bridge uses tf-rows-counter', async ({ page }) => {
     await page.goto(FIXTURE);
@@ -318,6 +447,103 @@ test('rows counter bridge uses tf-rows-counter', async ({ page }) => {
     expect(result.countText).toBe('1');
     expect(result.removed).toBe(true);
 });
+
+test('rows counter bridge unsubscribes its handlers on destroy',
+    async ({ page }) => {
+        await page.goto(FIXTURE);
+
+        const result = await page.evaluate(async (tableHtml) => {
+            await import('/src/components/tf-rows-counter.js');
+
+            const table = document.createElement('table');
+            table.id = 'ce-rows-unsub';
+            table.innerHTML = tableHtml;
+            document.body.appendChild(table);
+
+            let beforeCalls = 0;
+            const tf = new TableFilter('ce-rows-unsub', {
+                base_path: '/dist/tablefilter/',
+                rows_counter: {
+                    on_before_refresh_counter() { beforeCalls++; }
+                }
+            });
+            tf.init();
+
+            const rowsCounter = tf.feature('rowsCounter');
+            const refresh = rowsCounter.refresh;
+            let refreshCalls = 0;
+            rowsCounter.refresh = function(...args) {
+                refreshCalls++;
+                return refresh.apply(rowsCounter, args);
+            };
+
+            let unrelatedAfter = 0;
+            let unrelatedRows = 0;
+            tf.emitter.on(['after-filtering'], () => { unrelatedAfter++; });
+            tf.emitter.on(['rows-changed'], () => { unrelatedRows++; });
+
+            beforeCalls = 0;
+            refreshCalls = 0;
+            tf.emitter.emit('after-filtering', tf);
+            tf.emitter.emit('rows-changed', tf);
+            const afterEmit = {
+                beforeCalls,
+                refreshCalls,
+                unrelatedAfter,
+                unrelatedRows
+            };
+
+            rowsCounter.destroy();
+            tf.emitter.emit('after-filtering', tf);
+            tf.emitter.emit('rows-changed', tf);
+            const afterDestroy = {
+                beforeCalls,
+                refreshCalls,
+                unrelatedAfter,
+                unrelatedRows
+            };
+
+            rowsCounter.init();
+            const afterInit = { beforeCalls, refreshCalls };
+            beforeCalls = 0;
+            refreshCalls = 0;
+            tf.emitter.emit('after-filtering', tf);
+            tf.emitter.emit('rows-changed', tf);
+            const afterReinit = {
+                beforeCalls,
+                refreshCalls,
+                unrelatedAfter,
+                unrelatedRows
+            };
+
+            rowsCounter.destroy();
+            tf.destroy();
+            table.remove();
+            return { afterEmit, afterDestroy, afterInit, afterReinit };
+        }, TABLE_HTML);
+
+        expect(result.afterEmit).toEqual({
+            beforeCalls: 2,
+            refreshCalls: 2,
+            unrelatedAfter: 1,
+            unrelatedRows: 1
+        });
+        expect(result.afterDestroy).toEqual({
+            beforeCalls: 2,
+            refreshCalls: 2,
+            unrelatedAfter: 2,
+            unrelatedRows: 2
+        });
+        expect(result.afterInit).toEqual({
+            beforeCalls: 3, refreshCalls: 3
+        });
+        expect(result.afterReinit).toEqual({
+            beforeCalls: 2,
+            refreshCalls: 2,
+            unrelatedAfter: 3,
+            unrelatedRows: 3
+        });
+    });
 
 // Paging bridge (#926): the feature routes through <tf-pager> and the
 // legacy paging config reaches it — the button captions, the text

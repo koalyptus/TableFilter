@@ -88,6 +88,18 @@ export class RowsCounter extends Feature {
          */
         this.onAfterRefreshCounter = defaultsFn(f.on_after_refresh_counter,
             EMPTY_FN);
+
+        /**
+         * Bound refresh handler
+         * @private
+         */
+        this._onRefresh = () => this.refresh(this.tf.getValidRowsNb());
+
+        /**
+         * Bound rows-changed handler
+         * @private
+         */
+        this._onRowsChanged = () => this.refresh();
     }
 
     /**
@@ -121,8 +133,8 @@ export class RowsCounter extends Feature {
 
         // subscribe to events
         this.emitter.on(['after-filtering', 'grouped-by-page'],
-            () => this.refresh(tf.getValidRowsNb()));
-        this.emitter.on(['rows-changed'], () => this.refresh());
+            this._onRefresh);
+        this.emitter.on(['rows-changed'], this._onRowsChanged);
 
         /** @inherited */
         this.initialized = true;
@@ -222,8 +234,8 @@ export class RowsCounter extends Feature {
 
         // unsubscribe to events
         this.emitter.off(['after-filtering', 'grouped-by-page'],
-            () => this.refresh(tf.getValidRowsNb()));
-        this.emitter.off(['rows-changed'], () => this.refresh());
+            this._onRefresh);
+        this.emitter.off(['rows-changed'], this._onRowsChanged);
 
         this.initialized = false;
     }
