@@ -285,14 +285,21 @@ test('clear button bridge removes its click handler on destroy',
             rebuiltButton.click();
             const afterReinit = resetCalls;
 
-            clearButton.destroy();
+            clearButton.element = null;
+            let threw = null;
+            try {
+                clearButton.destroy();
+            } catch (e) {
+                threw = e.message;
+            }
             tf.destroy();
             table.remove();
             return {
                 afterClick,
                 afterDestroy,
                 oldButtonAfterReinit,
-                afterReinit
+                afterReinit,
+                threw
             };
         }, TABLE_HTML);
 
@@ -300,6 +307,7 @@ test('clear button bridge removes its click handler on destroy',
         expect(result.afterDestroy).toBe(1);
         expect(result.oldButtonAfterReinit).toBe(1);
         expect(result.afterReinit).toBe(2);
+        expect(result.threw).toBeNull();
     });
 
 test('status bar bridge uses tf-status', async ({ page }) => {

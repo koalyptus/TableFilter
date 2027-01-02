@@ -197,7 +197,9 @@ export class ClearButton extends Feature {
         if (!this.initialized) {
             return;
         }
-        removeEvt(this.element, 'click', this._onClick);
+        if (this.element) {
+            removeEvt(this.element, 'click', this._onClick);
+        }
         removeElm(this.container);
         this.element = null;
         this.container = null;
