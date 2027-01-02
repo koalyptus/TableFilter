@@ -171,6 +171,26 @@ export class StatusBar extends Feature {
          * @type {String}
          */
         this.toolbarPosition = defaultsStr(f.toolbar_position, LEFT);
+
+        /**
+         * Bound emitter handlers
+         * @private
+         */
+        this._onBeforeFiltering = () => this.message(this.msgFilter);
+        this._onBeforePopulatingFilter =
+            () => this.message(this.msgPopulate);
+        this._onBeforePageChange = () => this.message(this.msgChangePage);
+        this._onBeforeClearingFilters = () => this.message(this.msgClear);
+        this._onBeforePageLengthChange =
+            () => this.message(this.msgChangeResults);
+        this._onBeforeResetPage = () => this.message(this.msgResetPage);
+        this._onBeforeResetPageLength =
+            () => this.message(this.msgResetPageLength);
+        this._onBeforeLoadingExtensions =
+            () => this.message(this.msgLoadExtensions);
+        this._onBeforeLoadingThemes =
+            () => this.message(this.msgLoadThemes);
+        this._onClearMessage = () => this.message('');
     }
 
     /**
@@ -204,25 +224,23 @@ export class StatusBar extends Feature {
         }
 
         // subscribe to events
-        emitter.on(['before-filtering'], () => this.message(this.msgFilter));
+        emitter.on(['before-filtering'], this._onBeforeFiltering);
         emitter.on(['before-populating-filter'],
-            () => this.message(this.msgPopulate));
-        emitter.on(['before-page-change'],
-            () => this.message(this.msgChangePage));
-        emitter.on(['before-clearing-filters'], () =>
-            this.message(this.msgClear));
+            this._onBeforePopulatingFilter);
+        emitter.on(['before-page-change'], this._onBeforePageChange);
+        emitter.on(['before-clearing-filters'],
+            this._onBeforeClearingFilters);
         emitter.on(['before-page-length-change'],
-            () => this.message(this.msgChangeResults));
-        emitter.on(['before-reset-page'],
-            () => this.message(this.msgResetPage));
+            this._onBeforePageLengthChange);
+        emitter.on(['before-reset-page'], this._onBeforeResetPage);
         emitter.on(['before-reset-page-length'],
-            () => this.message(this.msgResetPageLength));
+            this._onBeforeResetPageLength);
         emitter.on(['before-loading-extensions'],
-            () => this.message(this.msgLoadExtensions));
+            this._onBeforeLoadingExtensions);
         emitter.on(['before-loading-themes'],
-            () => this.message(this.msgLoadThemes));
+            this._onBeforeLoadingThemes);
 
-        emitter.on(EVENTS, () => this.message(''));
+        emitter.on(EVENTS, this._onClearMessage);
 
         /** @inherited */
         this.initialized = true;
@@ -315,25 +333,23 @@ export class StatusBar extends Feature {
         this.container = null;
 
         // Unsubscribe to events
-        emitter.off(['before-filtering'], () => this.message(this.msgFilter));
+        emitter.off(['before-filtering'], this._onBeforeFiltering);
         emitter.off(['before-populating-filter'],
-            () => this.message(this.msgPopulate));
-        emitter.off(['before-page-change'],
-            () => this.message(this.msgChangePage));
+            this._onBeforePopulatingFilter);
+        emitter.off(['before-page-change'], this._onBeforePageChange);
         emitter.off(['before-clearing-filters'],
-            () => this.message(this.msgClear));
+            this._onBeforeClearingFilters);
         emitter.off(['before-page-length-change'],
-            () => this.message(this.msgChangeResults));
-        emitter.off(['before-reset-page'], () =>
-            this.message(this.msgResetPage));
+            this._onBeforePageLengthChange);
+        emitter.off(['before-reset-page'], this._onBeforeResetPage);
         emitter.off(['before-reset-page-length'],
-            () => this.message(this.msgResetPageLength));
+            this._onBeforeResetPageLength);
         emitter.off(['before-loading-extensions'],
-            () => this.message(this.msgLoadExtensions));
+            this._onBeforeLoadingExtensions);
         emitter.off(['before-loading-themes'],
-            () => this.message(this.msgLoadThemes));
+            this._onBeforeLoadingThemes);
 
-        emitter.off(EVENTS, () => this.message(''));
+        emitter.off(EVENTS, this._onClearMessage);
 
         this.initialized = false;
     }
