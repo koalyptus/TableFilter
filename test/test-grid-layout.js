@@ -18,6 +18,9 @@ test('GridLayout component', function() {
     deepEqual(tf.refRow, 0, 'Reference row index');
     deepEqual(tf.headersRow, 0, 'Headers row index');
     deepEqual(tf.filtersRowIndex, 1, 'Filters row index');
+    deepEqual(tf.getFiltersRow(),
+        gridLayout.headTbl.rows[tf.getFiltersRowIndex()],
+        'Filters row element');
 });
 
 test('Destroy TableFilter', function() {

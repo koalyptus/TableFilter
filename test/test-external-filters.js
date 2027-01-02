@@ -24,6 +24,8 @@ test('External filters', function() {
     deepEqual(tf.externalFltIds.length, 5,
         'External filters ids length');
     deepEqual(tf.getFiltersRowIndex(), 0, 'Filters row index');
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.getHeadersRowIndex(), 1, 'Headers row index');
     deepEqual(tf.getStartRowIndex(), 2, 'Reference row index');
     deepEqual(id('extFrom').childNodes.length>0, true,
@@ -97,6 +99,9 @@ test('Sanity checks', function() {
     deepEqual(tf.externalFltIds.length, 5,
         'External filters ids length');
     deepEqual(tf.getFiltersRowIndex(), 1, 'Filters row index');
+    deepEqual(tf.getFiltersRow(),
+        tf.feature('gridLayout').headTbl.rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.getHeadersRowIndex(), 0, 'Headers row index');
     deepEqual(tf.getStartRowIndex(), 0, 'Reference row index');
     deepEqual(id('extFrom').childNodes.length, 0,
@@ -168,6 +173,8 @@ test('Sanity checks', function() {
     deepEqual(tf.externalFltIds.length, 5,
         'External filters ids length');
     deepEqual(tf.getFiltersRowIndex(), 0, 'Filters row index');
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.getHeadersRowIndex(), 1, 'Headers row index');
     deepEqual(tf.getStartRowIndex(), 2, 'Reference row index');
     deepEqual(id('extFrom').childNodes.length, 0,

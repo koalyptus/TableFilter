@@ -2954,6 +2954,29 @@ export class TableFilter {
     }
 
     /**
+     * Get the DOM row element containing the filters. The row is resolved in
+     * the grid-layout header table when grid layout is active, otherwise in
+     * the working table.
+     * @param {Number} [rowIndex] Optional row index, defaults to
+     * getFiltersRowIndex().
+     * @return {HTMLTableRowElement|undefined} Filters row element, undefined
+     * when no row exists at the index
+     */
+    getFiltersRow(rowIndex = this.getFiltersRowIndex()) {
+        let table = this._getHeaderTable();
+        return table.rows[rowIndex];
+    }
+
+    /**
+     * Return the table element containing the headers and filters rows
+     * @return {HTMLTableElement}
+     * @private
+     */
+    _getHeaderTable() {
+        return this.gridLayout ? this.Mod.gridLayout.headTbl : this.dom();
+    }
+
+    /**
      * Get the index of the headers row
      * @return {Number}
      */
@@ -3002,7 +3025,7 @@ export class TableFilter {
      * @return {Element}
      */
     getHeaderElement(colIndex) {
-        let table = this.gridLayout ? this.Mod.gridLayout.headTbl : this.dom();
+        let table = this._getHeaderTable();
         let tHead = tag(table, 'thead');
         let rowIdx = this.getHeadersRowIndex();
         let header;

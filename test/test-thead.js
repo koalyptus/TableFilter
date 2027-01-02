@@ -8,6 +8,9 @@ module('Sanity checks');
 test('thead', function() {
     deepEqual(tf instanceof TableFilter, true, 'TableFilter instanciated');
     deepEqual(tf.getFiltersRowIndex(), 0, 'Filters row index');
+    deepEqual(tf.getFiltersRow(),
+        tf.dom().tHead.rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.refRow, 2, 'Reference row index');
     deepEqual(tf.getRowsNb(), 7, 'nb working rows');
     deepEqual(tf.getRowsNb(true), 9, 'nb working rows with headers');
@@ -50,6 +53,9 @@ test('thead with grid-layout', function() {
 
     deepEqual(tf instanceof TableFilter, true, 'TableFilter instanciated');
     deepEqual(tf.getFiltersRowIndex(), 1, 'Filters row index');
+    deepEqual(tf.getFiltersRow(),
+        tf.feature('gridLayout').headTbl.rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.refRow, 0, 'Reference row index');
     deepEqual(tf.getRowsNb(), 7, 'nb working rows');
     deepEqual(tf.getRowsNb(true), 7, 'nb working rows with headers');

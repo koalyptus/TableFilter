@@ -21,6 +21,8 @@ test('Pop-up filter component', function() {
         true,
         'Popup filter width adjusts to container'
     );
+    deepEqual(tf.getFiltersRow(), tf.dom().rows[tf.getFiltersRowIndex()],
+        'Filters row element');
     deepEqual(tf.headersRow, 1, 'Headers row index');
     // issue 99: getHeadersText for pick-list filter types
     deepEqual(
@@ -271,6 +273,13 @@ test('Re-instantiated with grid-layout', function() {
     deepEqual(popupFilter.fltElms instanceof Array,
         true, 'Type of fltElms property');
     deepEqual(tf.headersRow, 0, 'Headers row index');
+    deepEqual(tf.getFiltersRowIndex(), 1, 'Grid-layout filters row index');
+    var gridLayout = tf.feature('gridLayout');
+    deepEqual(tf.getFiltersRow(), gridLayout.headTbl.rows[1],
+        'Grid-layout filters row element');
+    notDeepEqual(tf.getFiltersRow(), tf.getHeaderElement(0).parentNode,
+        'Grid-layout filters row is not the header row');
+
     // issue 99: getHeadersText for pick-list filter types
     deepEqual(
         tf.getHeadersText()[2],
